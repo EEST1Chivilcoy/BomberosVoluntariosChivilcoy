@@ -9,7 +9,7 @@ public enum EscalafonJerarquico
     Segundojefe = 2,
     [Display(Name = "1° Oficial")]
     PrimerOficial = 3,
-    [Display(Name = "2° Ofical")]
+    [Display(Name = "2° Oficial")]
     SegundoOficial = 4,
     [Display(Name = "3° Oficial")]
     TercerOficial = 5,

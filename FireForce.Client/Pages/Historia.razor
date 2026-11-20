@@ -3,75 +3,100 @@
 @using Microsoft.AspNetCore.Authorization
 @attribute [AllowAnonymous]
 
-<Content Class="contact-section">
-    <div class="contact-container">
-        <div class="contact-header">
-            <Title Level="1" Class="contact-title">
-                NUESTRA HISTORIA
-            </Title>
-            <div class="contact-separator"></div>
-            <Paragraph Style="font-size: 1.2rem; color: #666; letter-spacing: 1px; margin: 0;">
-                Sociedad de Bomberos Voluntarios de Chivilcoy
-            </Paragraph>
-        </div>
+<PageTitle>Nuestra historia · Bomberos Voluntarios de Chivilcoy</PageTitle>
 
-        <Row Style="display: flex; justify-content: center;">
-            <AntDesign.Col Xs="24" Sm="22" Md="20" Lg="18" Xl="16">
-                <Card Style="background: rgba(255, 255, 255, 0.9); border-radius: 20px; box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1); border: 1px solid rgba(139, 0, 0, 0.1); padding: 40px;">
-                    <Title Level="2" Style="color: #8b0000; margin-bottom: 30px; text-align: center; font-size: 2rem; font-weight: 700;">
-                        Reseña Histórica
-                    </Title>
+<EncabezadoPagina Titulo="Nuestra historia"
+                  Antetitulo="Desde 1945"
+                  Bajada="Desde las primeras gestiones de 1944 hasta el edificio propio de 1971."
+                  Imagen="/Imagenes/1eros_BOMBEROS.jpg"
+                  ImagenAlt="Los primeros bomberos voluntarios de Chivilcoy"
+                  PosicionImagen="50% 40%"
+                  MinAlto="420" />
 
-                    <div style="line-height: 1.8; font-size: 1.1rem; color: #444; text-align: justify;">
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            En los últimos meses de 1944 por inquietud de un grupo de vecinos, se inician en Chivilcoy las primeras gestiones para la formación de un cuerpo de bomberos voluntarios. Iniciativa que es tomada por el Centro Comercial e Industrial de Chivilcoy que brinda su apoyo para concretarlo, con tal éxito que se logra una inscripción de 60 personas de las cuales se formarían cuatro dotaciones.
-                        </Paragraph>
+<div class="sp-wrap sp-hist">
+    <nav class="sp-tl-index" aria-label="Momentos de la historia">
+        <a href="historia#h-1944"><b>1944</b><span>Un grupo de vecinos</span></a>
+        <a href="historia#h-1945"><b>1945</b><span>Nace la Sociedad</span></a>
+        <a href="historia#h-bautismo"><b>1945</b><span>El bautismo de fuego</span></a>
+        <a href="historia#h-1950"><b>1950</b><span>Nueva sede en Lavalle 28</span></a>
+        <a href="historia#h-1971"><b>1971</b><span>Edificio propio</span></a>
+        <a href="historia#h-hoy"><b>Hoy</b><span>Autoridades</span></a>
+    </nav>
 
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            En 1945 se cristaliza este intento formándose el cuerpo activo y posteriormente el <Text Strong Style="color: #8b0000;">7 de julio del mismo año</Text>, surge la Institución con el nombre de <Text Strong Style="color: #8b0000;">Sociedad de Bomberos Voluntarios de Chivilcoy</Text>, cuya sede era el edificio del Centro Comercial e Industrial de Chivilcoy, ubicado en la Avenida Soarez Nº 33.
-                        </Paragraph>
+    <ol class="sp-tl">
+        <li class="sp-tl-line" aria-hidden="true" style="list-style: none"><i></i></li>
 
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            Fue precisamente el edificio de este organismo la primer sede utilizada como cuartel por el Cuerpo de Bomberos Voluntarios de Chivilcoy y casi como por obra del destino el grupo tuvo su <Text Strong Style="color: #b22222;">bautismo de fuego</Text>, en la Iglesia Parroquial Nuestra Señora del Rosario, cinco meses después de su creación.
-                        </Paragraph>
+        <li class="sp-tl-item sp-reveal" id="h-1944">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">1944</span><span class="sp-tl-date">Últimos meses</span></div>
+            <h2>Un grupo de vecinos</h2>
+            <p>En los últimos meses de 1944, por inquietud de un grupo de vecinos, se inician en Chivilcoy las primeras gestiones para formar un cuerpo de bomberos voluntarios.</p>
+            <p>La iniciativa la toma el <strong>Centro Comercial e Industrial de Chivilcoy</strong>, que le da su apoyo con tal éxito que se inscriben <strong>60 personas</strong>, con las que se forman cuatro dotaciones.</p>
+        </li>
 
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            Él <Text Strong>8 de diciembre de ese año a las 06.15 Hs.</Text> ardió el cielorraso de la sacristía mientras se ofrecía la misa de la 1º comunión. Los daños que originó el incendio fueron evaluados en aquella oportunidad en 4000 pesos.
-                        </Paragraph>
+        <li class="sp-tl-item sp-reveal" id="h-1945">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">1945</span><span class="sp-tl-date">7 de julio</span></div>
+            <h2>Nace la Sociedad de Bomberos Voluntarios</h2>
+            <p>En 1945 se concreta el intento: primero se forma el cuerpo activo y el <strong>7 de julio</strong> surge la institución con el nombre de <strong>Sociedad de Bomberos Voluntarios de Chivilcoy</strong>.</p>
+            <p>Su primera sede, y primer cuartel, es el edificio del Centro Comercial e Industrial, en Avenida Soarez Nº 33.</p>
+            <figure class="sp-tl-fig">
+                <img src="/Imagenes/1eros_BOMBEROS.jpg" alt="Los primeros bomberos voluntarios de Chivilcoy" loading="lazy" />
+                <figcaption>Los primeros años de la institución.</figcaption>
+            </figure>
+        </li>
 
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            La Institución se trasladó posteriormente el <Text Strong>6 de agosto de 1950</Text> a la calle Lavalle 28 entre las calles San Martín y la Avenida Villarino, en un inmueble cedido por la Municipalidad de Chivilcoy. En dicha oportunidad, conjuntamente con la inauguración de la sede, se procede a bendecir el <Text Strong Style="color: #8b0000;">autobomba Nº 1</Text> construido sobre un chasis Diamond modelo 1945, el acto religioso estuvo a cargo del Presbítero Luis Conti.
-                        </Paragraph>
+        <li class="sp-tl-item sp-reveal" id="h-bautismo">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">1945</span><span class="sp-tl-date">8 de diciembre · 06.15 h</span></div>
+            <h2>El bautismo de fuego</h2>
+            <p>Cinco meses después de su creación, el cuerpo tiene su bautismo de fuego en la <strong>Iglesia Parroquial Nuestra Señora del Rosario</strong>.</p>
+            <p>Ardió el cielorraso de la sacristía mientras se ofrecía la misa de la primera comunión. Los daños se evaluaron en aquella oportunidad en 4000 pesos.</p>
+        </li>
 
-                        <Paragraph Style="margin-bottom: 20px; text-indent: 2rem;">
-                            En ese local permanece la Institución hasta el <Text Strong>21 de noviembre de 1971</Text> fecha en que pasa a ocupar definitivamente su edificio propio ubicado en las intersecciones de las calles Gral. Pueyrredón y Gral. Rodríguez.
-                        </Paragraph>
+        <li class="sp-tl-item sp-reveal" id="h-1950">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">1950</span><span class="sp-tl-date">6 de agosto</span></div>
+            <h2>Nueva sede en Lavalle 28</h2>
+            <p>La institución se traslada a Lavalle 28, entre San Martín y la Avenida Villarino, a un inmueble cedido por la Municipalidad de Chivilcoy.</p>
+            <p>Junto con la inauguración de la sede se bendice la <strong>autobomba Nº 1</strong>, construida sobre un chasis Diamond modelo 1945. El acto estuvo a cargo del Presbítero Luis Conti.</p>
+            <figure class="sp-tl-fig">
+                <img src="/Imagenes/MOVIL3.jpg" alt="Uno de los primeros móviles del cuartel" loading="lazy" />
+                <figcaption>Uno de los primeros móviles del cuartel.</figcaption>
+            </figure>
+        </li>
 
-                        <Paragraph Style="margin-bottom: 0; text-indent: 2rem;">
-                            El presidente de la Comisión Directiva actual es el Sr. <Text Strong Style="color: #8b0000;">Lizaur Jorge</Text> y el Jefe a Cargo del Cuerpo Activo es el Sr. <Text Strong Style="color: #8b0000;">Alagia Héctor</Text>.
-                        </Paragraph>
-                    </div>
+        <li class="sp-tl-item sp-reveal" id="h-1971">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">1971</span><span class="sp-tl-date">21 de noviembre</span></div>
+            <h2>Edificio propio</h2>
+            <p>La institución permanece en Lavalle 28 hasta el 21 de noviembre de 1971, cuando pasa a ocupar definitivamente su <strong>edificio propio</strong>, en la intersección de Gral. Pueyrredón y Gral. Rodríguez.</p>
+            <figure class="sp-tl-fig">
+                <img src="/Imagenes/FondoInicio.jpg" alt="Frente del cuartel de Bomberos Voluntarios de Chivilcoy con una autobomba antigua" loading="lazy" />
+                <figcaption>El cuartel hoy.</figcaption>
+            </figure>
+        </li>
 
-                    <div style="text-align: center; margin-top: 40px; padding-top: 30px; border-top: 2px solid rgba(139, 0, 0, 0.2);">
-                        <Title Level="3" Style="color: #8b0000; margin: 0; font-style: italic;">
-                            "Desde 1945 al Servicio de la Comunidad"
-                        </Title>
-                        <Text Style="color: #666; font-size: 1rem; margin-top: 10px; display: block;">
-                            ABNEGACIÓN – DESINTERÉS – SACRIFICIO
-                        </Text>
-                    </div>
-                </Card>
-            </AntDesign.Col>
-        </Row>
+        <li class="sp-tl-item sp-reveal" id="h-hoy">
+            <span class="sp-tl-dot" aria-hidden="true"></span>
+            <div class="sp-tl-when"><span class="sp-tl-year">Hoy</span><span class="sp-tl-date">Autoridades</span></div>
+            <h2>Quiénes conducen la institución</h2>
+            <div class="sp-who">
+                <div><small>Presidente de la Comisión Directiva</small><b>Jorge Lizaur</b></div>
+                <div><small>Jefe a cargo del Cuerpo Activo</small><b>Héctor Alagia</b></div>
+            </div>
+        </li>
+    </ol>
+</div>
 
-        <div style="text-align: center; margin-top: 60px; opacity: 0; animation: fadeInUp 1s ease 1s forwards;">
-            <img src="/Imagenes/Logos.png"
-                 alt="Logo Bomberos Voluntarios Chivilcoy"
-                 style="max-width: 200px; width: 100%; height: auto; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.2)); animation: float 3s ease-in-out infinite;" />
-        </div>
+<section class="sp-quote">
+    <div class="sp-wrap sp-quote-in sp-reveal">
+        <div class="sp-quote-txt">“Desde 1945 al servicio de la comunidad”</div>
+        <div class="sp-motto"><span>Abnegación</span><i>·</i><span>Desinterés</span><i>·</i><span>Sacrificio</span></div>
     </div>
-</Content>
+</section>
 
-@code {
-
-}
+<SiguientePaso Titulo="Conocé a quienes salen a cada llamado"
+               Texto="El cuerpo activo, la reserva, la comisión directiva y los aspirantes de la institución."
+               RutaPrincipal="/cuerpo-activo" TextoPrincipal="Ver el cuerpo activo"
+               RutaSecundaria="/contacto" TextoSecundario="Contacto" />
