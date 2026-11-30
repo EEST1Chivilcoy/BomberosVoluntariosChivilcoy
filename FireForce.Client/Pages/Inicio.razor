@@ -37,7 +37,7 @@
             var indice = i;
             var foto = fotos[i];
             <figure class="sp-tile sp-reveal @(foto.Ancha ? "sp-tile-wide" : "sp-tile-narrow")">
-                <button type="button" class="sp-tile-open" @onclick="() => AbrirFoto(indice)" aria-label="Ver en pantalla completa: @foto.Titulo"></button>
+                <button type="button" class="sp-tile-open" @ref="aperturas[indice]" @onclick="() => AbrirFoto(indice)" aria-label="Ver en pantalla completa: @foto.Titulo"></button>
                 <div class="sp-tile-media">
                     <img src="@foto.Imagen" alt="@foto.Alt" loading="lazy" />
                     <span class="sp-tile-zoom" aria-hidden="true"><SpIcono Nombre="ampliar" Tamano="16" /></span>
@@ -78,7 +78,11 @@
 {
     var foto = fotos[actual];
     <div class="sp-lb" role="dialog" aria-modal="true" aria-label="Foto @(actual + 1) de @fotos.Length: @foto.Titulo"
-         tabindex="-1" @ref="visor" @onkeydown="TeclaEnVisor">
+         tabindex="-1" @onkeydown="TeclaEnVisor">
+        @* Los dos "topes" mantienen el Tab dentro del visor: al llegar a uno, el foco da la vuelta.
+           El rebote se hace en el navegador (onfocus sin @): si pasara por el servidor, un Tab
+           rápido se escaparía a la página de fondo antes de que llegue la respuesta. *@
+        <span class="sp-lb-tope" tabindex="0" aria-hidden="true" onfocus="this.parentElement.querySelector('.sp-lb-close').focus()"></span>
         <button type="button" class="sp-lb-bg" tabindex="-1" aria-hidden="true" @onclick="CerrarFoto"></button>
         <figure class="sp-lb-fig" @key="actual">
             <img src="@foto.Imagen" alt="@foto.Alt" />
@@ -92,7 +96,8 @@
         </figure>
         <button type="button" class="sp-lb-btn sp-lb-prev" aria-label="Foto anterior" @onclick="() => Mover(-1)"><SpIcono Nombre="anterior" Tamano="20" /></button>
         <button type="button" class="sp-lb-btn sp-lb-next" aria-label="Foto siguiente" @onclick="() => Mover(1)"><SpIcono Nombre="siguiente" Tamano="20" /></button>
-        <button type="button" class="sp-lb-btn sp-lb-close" aria-label="Cerrar" @onclick="CerrarFoto"><SpIcono Nombre="cerrar" Tamano="18" /></button>
+        <button type="button" class="sp-lb-btn sp-lb-close" aria-label="Cerrar" @ref="botonCerrar" @onclick="CerrarFoto"><SpIcono Nombre="cerrar" Tamano="18" /></button>
+        <span class="sp-lb-tope" tabindex="0" aria-hidden="true" onfocus="this.parentElement.querySelector('.sp-lb-prev').focus()"></span>
     </div>
 }
 
@@ -117,16 +122,26 @@
     };
 
     private int? fotoAbierta;
-    private ElementReference visor;
     private bool enfocarVisor;
+
+    // El botón que recibe el foco al abrir, y los de la galería para devolverlo al cerrar.
+    private ElementReference botonCerrar;
+    private readonly ElementReference[] aperturas = new ElementReference[fotos.Length];
+    private int abiertaDesde;
+    private bool devolverFoco;
 
     private void AbrirFoto(int indice)
     {
         fotoAbierta = indice;
+        abiertaDesde = indice;
         enfocarVisor = true;
     }
 
-    private void CerrarFoto() => fotoAbierta = null;
+    private void CerrarFoto()
+    {
+        fotoAbierta = null;
+        devolverFoco = true;
+    }
 
     private void Mover(int paso)
     {
@@ -148,8 +163,16 @@
     {
         if (enfocarVisor && fotoAbierta is not null)
         {
+            // El foco entra a un botón del visor y no al contenedor: así Tab y Shift+Tab
+            // siempre pasan por un tope y no se escapan a la página de fondo.
             enfocarVisor = false;
-            await visor.FocusAsync();
+            await botonCerrar.FocusAsync();
+        }
+        else if (devolverFoco && fotoAbierta is null)
+        {
+            // Al cerrar, el foco vuelve a la foto de la galería desde la que se abrió.
+            devolverFoco = false;
+            await aperturas[abiertaDesde].FocusAsync();
         }
     }
 }
