@@ -5,7 +5,7 @@ namespace FireForce.Core.Services
     /// <summary>
     /// Implementación basada en la fecha de modificación del archivo dentro del wwwroot.
     /// Es el equivalente casero de <c>asp-append-version</c> para los links declarados en
-    /// componentes Blazor (por ejemplo el de institucional.css en InicioLayout).
+    /// componentes Blazor (por ejemplo el de sitio-publico.css en InicioLayout).
     /// </summary>
     public class VersionadorEstaticos : IVersionadorEstaticos
     {

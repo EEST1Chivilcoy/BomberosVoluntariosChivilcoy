@@ -7,8 +7,8 @@
             <div class="sp-em-title" id="em-titulo">Llamá solo por emergencias: incendios, accidentes o rescates.</div>
         </div>
 
-        <a href="tel:100" class="sp-em-100" aria-label="Llamar al 100, línea de emergencias">
-            <span class="sp-em-num">100</span>
+        <a href="tel:@DatosDeContacto.Emergencias" class="sp-em-100" aria-label="Llamar al @DatosDeContacto.Emergencias, línea de emergencias">
+            <span class="sp-em-num">@DatosDeContacto.Emergencias</span>
             <span class="sp-em-lbl">
                 <span><strong class="sp-ul">Línea de emergencias</strong></span>
                 <span>Bomberos y emergencias generales</span>
@@ -18,8 +18,10 @@
 
         <div class="sp-em-fijas">
             <div class="sp-em-fijas-lbl">Consultas y trámites (no emergencias)</div>
-            <a href="tel:+542346424319" class="sp-em-fijo"><small>(02346)</small><span class="sp-ul">42-4319</span></a>
-            <a href="tel:+542346426066" class="sp-em-fijo"><small>(02346)</small><span class="sp-ul">42-6066</span></a>
+            @foreach (var telefono in DatosDeContacto.Telefonos)
+            {
+                <a href="@telefono.Enlace" class="sp-em-fijo"><small>@telefono.CodigoDeArea</small><span class="sp-ul">@telefono.Numero</span></a>
+            }
         </div>
     </div>
 </section>

@@ -24,10 +24,10 @@
                 <span class="sp-dl-ic"><SpIcono Nombre="ubicacion" Tamano="18" Grosor="2" /></span>
                 <div>
                     <div class="sp-dl-k">Dirección</div>
-                    <div class="sp-dl-v">Gral. Pueyrredón N° 162</div>
-                    <div class="sp-dl-s">Chivilcoy, Buenos Aires, Argentina</div>
+                    <div class="sp-dl-v">@DatosDeContacto.Direccion</div>
+                    <div class="sp-dl-s">@DatosDeContacto.Localidad</div>
                 </div>
-                <a class="sp-more" href="@Mapa" target="_blank" rel="noopener"><span class="sp-ul">Cómo llegar</span><SpIcono Nombre="externo" Tamano="13" /></a>
+                <a class="sp-more" href="@DatosDeContacto.Mapa" target="_blank" rel="noopener"><span class="sp-ul">Cómo llegar</span><SpIcono Nombre="externo" Tamano="13" /></a>
             </div>
 
             <div class="sp-dl-row">
@@ -35,11 +35,18 @@
                 <div>
                     <div class="sp-dl-k">Teléfonos · no emergencias</div>
                     <div class="sp-dl-v">
-                        <a class="sp-tel" href="tel:+542346424319"><span class="sp-ul">(02346) 42-4319</span></a>
-                        ·
-                        <a class="sp-tel" href="tel:+542346426066"><span class="sp-ul">42-6066</span></a>
+                        @* El código de área se escribe una sola vez: el segundo número va sin él. *@
+                        @for (var i = 0; i < DatosDeContacto.Telefonos.Length; i++)
+                        {
+                            var telefono = DatosDeContacto.Telefonos[i];
+                            if (i > 0)
+                            {
+                                <text> · </text>
+                            }
+                            <a class="sp-tel" href="@telefono.Enlace"><span class="sp-ul">@(i == 0 ? telefono.Completo : telefono.Numero)</span></a>
+                        }
                     </div>
-                    <div class="sp-dl-s">Para emergencias, llamá al 100.</div>
+                    <div class="sp-dl-s">Para emergencias, llamá al @(DatosDeContacto.Emergencias).</div>
                 </div>
             </div>
 
@@ -48,7 +55,7 @@
                 <div>
                     <div class="sp-dl-k">Correo electrónico</div>
                     <div class="sp-dl-v" style="overflow-wrap: anywhere">
-                        <a href="mailto:@Correo"><span class="sp-ul">@Correo</span></a>
+                        <a href="mailto:@DatosDeContacto.Correo"><span class="sp-ul">@DatosDeContacto.Correo</span></a>
                     </div>
                 </div>
             </div>
@@ -58,15 +65,15 @@
                 <div>
                     <div class="sp-dl-k">Redes</div>
                     <div class="sp-soc">
-                        <a href="@InicioLayout.Facebook" target="_blank" rel="noopener noreferrer"><SpIcono Nombre="facebook" Tamano="16" Grosor="2" />Facebook</a>
-                        <a href="@InicioLayout.Instagram" target="_blank" rel="noopener noreferrer"><SpIcono Nombre="instagram" Tamano="16" Grosor="2" />Instagram</a>
+                        <a href="@DatosDeContacto.Facebook" target="_blank" rel="noopener noreferrer"><SpIcono Nombre="facebook" Tamano="16" Grosor="2" />Facebook</a>
+                        <a href="@DatosDeContacto.Instagram" target="_blank" rel="noopener noreferrer"><SpIcono Nombre="instagram" Tamano="16" Grosor="2" />Instagram</a>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <a class="sp-mapcard sp-reveal" href="@Mapa" target="_blank" rel="noopener" aria-label="Abrir la ubicación del cuartel en Google Maps">
+    <a class="sp-mapcard sp-reveal" href="@DatosDeContacto.Mapa" target="_blank" rel="noopener" aria-label="Abrir la ubicación del cuartel en Google Maps">
         <img src="/Imagenes/FondoInicio.jpg" alt="" loading="lazy" />
         <div class="sp-mapcard-b">
             <div class="sp-mapcard-k"><SpIcono Nombre="ubicacion" Tamano="14" />Cuartel central</div>
@@ -76,7 +83,3 @@
     </a>
 </section>
 
-@code {
-    private const string Correo = "bomberosvoluntarioschivilcoy@gmail.com";
-    private const string Mapa = "https://www.google.com/maps/search/?api=1&query=Gral.+Pueyrredon+162,+Chivilcoy,+Buenos+Aires";
-}

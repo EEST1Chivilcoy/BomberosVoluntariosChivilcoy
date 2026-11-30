@@ -1,14 +1,19 @@
 ﻿@inherits LayoutComponentBase
+@using FireForce.Shared.Services
 @inject NavigationManager NavManager
+@inject IVersionadorEstaticos Versionador
 @implements IDisposable
 
 <PageTitle>Bomberos Voluntarios de Chivilcoy</PageTitle>
 
 <HeadContent>
+    @* Las fuentes se piden a Google Fonts, igual que las del resto de la aplicación (_Host.cshtml). *@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link href="css/sitio-publico.css" rel="stylesheet" />
+    @* La versión en la query hace de cache-busting (equivalente casero de asp-append-version,
+       que no está disponible dentro de componentes Blazor). *@
+    <link href="css/sitio-publico.css?v=@Versionador.ObtenerVersion("css/sitio-publico.css")" rel="stylesheet" />
 </HeadContent>
 
 <div class="sp">
@@ -32,7 +37,7 @@
             </nav>
 
             <div class="sp-actions">
-                <a href="tel:100" class="sp-chip-100" aria-label="Emergencias: llamar al 100. Solo para emergencias">
+                <a href="tel:@DatosDeContacto.Emergencias" class="sp-chip-100" aria-label="Emergencias: llamar al 100. Solo para emergencias">
                     <SpIcono Nombre="telefono" Tamano="14" Grosor="2.4" />
                     Emergencias 100
                 </a>
@@ -66,22 +71,21 @@
         </div>
         <div class="sp-footer-row">
             <div class="sp-footer-tels">
-                <a href="tel:100" class="sp-footer-tel"><span class="sp-footer-100">100</span><span class="sp-ul">Solo emergencias</span></a>
+                <a href="tel:@DatosDeContacto.Emergencias" class="sp-footer-tel"><span class="sp-footer-100">@DatosDeContacto.Emergencias</span><span class="sp-ul">Solo emergencias</span></a>
                 <span style="color: var(--sp-texto-2)">Consultas:</span>
-                <a href="tel:+542346424319" class="sp-footer-tel">
-                    <span style="color: var(--sp-rojo)"><SpIcono Nombre="telefono" Tamano="15" /></span>
-                    <span class="sp-ul">(02346) 42-4319</span>
-                </a>
-                <a href="tel:+542346426066" class="sp-footer-tel">
-                    <span style="color: var(--sp-rojo)"><SpIcono Nombre="telefono" Tamano="15" /></span>
-                    <span class="sp-ul">(02346) 42-6066</span>
-                </a>
+                @foreach (var telefono in DatosDeContacto.Telefonos)
+                {
+                    <a href="@telefono.Enlace" class="sp-footer-tel">
+                        <span style="color: var(--sp-rojo)"><SpIcono Nombre="telefono" Tamano="15" /></span>
+                        <span class="sp-ul">@telefono.Completo</span>
+                    </a>
+                }
             </div>
             <div class="sp-social">
-                <a href="@Facebook" target="_blank" rel="noopener noreferrer" class="sp-social-btn" aria-label="Facebook de Bomberos Voluntarios de Chivilcoy">
+                <a href="@DatosDeContacto.Facebook" target="_blank" rel="noopener noreferrer" class="sp-social-btn" aria-label="Facebook de Bomberos Voluntarios de Chivilcoy">
                     <SpIcono Nombre="facebook" Tamano="18" Grosor="2" />
                 </a>
-                <a href="@Instagram" target="_blank" rel="noopener noreferrer" class="sp-social-btn" aria-label="Instagram de Bomberos Voluntarios de Chivilcoy">
+                <a href="@DatosDeContacto.Instagram" target="_blank" rel="noopener noreferrer" class="sp-social-btn" aria-label="Instagram de Bomberos Voluntarios de Chivilcoy">
                     <SpIcono Nombre="instagram" Tamano="18" Grosor="2" />
                 </a>
             </div>
@@ -90,9 +94,6 @@
 </div>
 
 @code {
-    public const string Facebook = "https://www.facebook.com/share/19yaF9vtHA/?mibextid=wwXIfr";
-    public const string Instagram = "https://www.instagram.com/bomberoschivilcoy";
-
     private static readonly (string Ruta, string Texto)[] secciones =
     {
         ("/", "Inicio"),
