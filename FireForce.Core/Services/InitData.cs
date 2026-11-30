@@ -2,6 +2,7 @@
 using FireForce.Core.Services.Cuentas;
 using FireForce.Data;
 using FireForce.Data.Models.Usuarios;
+using FireForce.Shared.Seguridad;
 using Microsoft.AspNetCore.Identity;
 
 namespace FireForce.Core.Services
@@ -23,6 +24,36 @@ namespace FireForce.Core.Services
         }
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        /// <summary>
+        /// Solo en desarrollo: crea una cuenta de administrador sin ficha para poder usar todo el
+        /// sistema en una base local recién creada. Su usuario sale de
+        /// <c>Login:AdministradorDeDesarrollo</c> y su contraseña es la de desarrollo.
+        /// </summary>
+        private static async Task AsegurarAdministradorDeDesarrollo(
+            IServiceProvider servicios, UserManager<Usuario> userManager, ILogger logger)
+        {
+            var nombreDeUsuario = servicios.GetRequiredService<IConfiguration>()["Login:AdministradorDeDesarrollo"];
+            if (string.IsNullOrWhiteSpace(nombreDeUsuario))
+                return;
+
+            var administrador = await userManager.FindByNameAsync(nombreDeUsuario);
+            if (administrador is null)
+            {
+                administrador = new Usuario { UserName = nombreDeUsuario, NombreParaMostrar = "Administrador de desarrollo" };
+
+                var creado = await userManager.CreateAsync(administrador);
+                if (!creado.Succeeded)
+                {
+                    logger.LogWarning("No se pudo crear el administrador de desarrollo: {Errores}",
+                        string.Join("; ", creado.Errors.Select(e => e.Description)));
+                    return;
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(administrador, RolesDeCuenta.Administrador))
+                await userManager.AddToRoleAsync(administrador, RolesDeCuenta.Administrador);
+        }
 
         private async Task ApplyMigrations(CancellationToken cancellationToken)
         {
@@ -55,6 +86,9 @@ namespace FireForce.Core.Services
                 return;
 
             var userManager = servicios.GetRequiredService<UserManager<Usuario>>();
+
+            await AsegurarAdministradorDeDesarrollo(servicios, userManager, logger);
+
             var sinContrasena = await userManager.Users.Where(u => u.PasswordHash == null).ToListAsync(cancellationToken);
 
             foreach (var usuario in sinContrasena)

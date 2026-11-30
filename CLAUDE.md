@@ -164,9 +164,13 @@ Puntos a respetar:
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
 - Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
   `SecretariaOrAdmin` (`secretaria` o `administrador`).
-- En desarrollo, `Autenticacion:Deshabilitada` saltea el ingreso con un usuario ficticio con todos
-  los roles (solo vale si además el entorno es Development). Para probar el ingreso real, levantá
-  la app con `--Autenticacion:Deshabilitada=false`.
+- **En desarrollo también se ingresa** (no existe más el modo sin login). `InitData` deja lista
+  una cuenta de administrador (`Login:AdministradorDeDesarrollo` en `appsettings.Development.json`)
+  y les pone a todas las cuentas sin contraseña la de `Login:ContrasenaDeDesarrollo`, así se
+  puede entrar con el DNI de cualquier ficha. `Login:OmitirSegundoFactor` evita pedir la app de
+  autenticación y solo vale en entorno Development; para probar el segundo factor, levantá la
+  app con `--Login:OmitirSegundoFactor=false`. El administrador de desarrollo no tiene ficha: para
+  lo que exige una (reportar un incidente, por ejemplo) entrá con el DNI de un bombero.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
 ## Despliegue

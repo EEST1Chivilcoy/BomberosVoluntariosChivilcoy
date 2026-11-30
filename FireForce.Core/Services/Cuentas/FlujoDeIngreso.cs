@@ -1,4 +1,4 @@
-using FireForce.Data.Models.Usuarios;
+﻿using FireForce.Data.Models.Usuarios;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -18,11 +18,21 @@ namespace FireForce.Core.Services.Cuentas
     {
         private readonly SignInManager<Usuario> _signInManager;
         private readonly ICuentaService _cuentas;
+        private readonly bool _omitirSegundoFactor;
 
-        public FlujoDeIngreso(SignInManager<Usuario> signInManager, ICuentaService cuentas)
+        public FlujoDeIngreso(
+            SignInManager<Usuario> signInManager, ICuentaService cuentas,
+            IConfiguration configuration, IWebHostEnvironment entorno)
         {
             _signInManager = signInManager;
             _cuentas = cuentas;
+
+            // Solo para desarrollo: permite entrar como administrativo sin tener un celular con la
+            // app configurada para cada base local. Doble llave, entorno Development y la clave
+            // Login:OmitirSegundoFactor, para que una variable mal cargada en producción no lo
+            // active. La contraseña se pide siempre: esto no saltea el ingreso.
+            _omitirSegundoFactor = entorno.IsDevelopment()
+                && configuration.GetValue<bool>("Login:OmitirSegundoFactor");
         }
 
         /// <param name="proveedor"><c>null</c> si entró con contraseña, o el nombre del proveedor externo.</param>
@@ -45,7 +55,7 @@ namespace FireForce.Core.Services.Cuentas
             //    administrativa a la que Microsoft dejó pasar con un único factor.
             var conSegundoFactor = segundoFactorExterno;
 
-            if (!conSegundoFactor)
+            if (!conSegundoFactor && !_omitirSegundoFactor)
             {
                 var loNecesita = (proveedor is null && usuario.TwoFactorEnabled)
                     || await _cuentas.EsAdministrativoAsync(usuario);
