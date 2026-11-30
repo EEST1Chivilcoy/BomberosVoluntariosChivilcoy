@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Security.Cryptography;
 using FireForce.Client.Services;
 using FireForce.Data;
@@ -164,6 +164,71 @@ namespace FireForce.Core.Services.Cuentas
         {
             await using var scope = _scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<ICuentaService>().SincronizarCuentasConFichasAsync();
+        }
+
+        public async Task<ResultadoDeCuenta> ActualizarCuentaDeFichaAsync(int personaId)
+        {
+            await using var scope = _scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<BomberosDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+
+            var ficha = await db.Set<Personal>().AsNoTracking().FirstOrDefaultAsync(p => p.PersonaId == personaId);
+            if (ficha?.UsuarioId is null)
+                return ResultadoDeCuenta.Ok();
+
+            var usuario = await userManager.FindByIdAsync(ficha.UsuarioId.Value.ToString());
+            if (usuario is null)
+                return ResultadoDeCuenta.Ok();
+
+            usuario.NombreParaMostrar = $"{ficha.Nombre} {ficha.Apellido}".Trim();
+            await userManager.UpdateAsync(usuario);
+
+            // El nombre de usuario es el DNI: si se corrigió en la ficha, la cuenta lo sigue.
+            var documento = ficha.Documento.ToString();
+            if (usuario.UserName == documento)
+                return ResultadoDeCuenta.Ok();
+
+            // Ese DNI ya es el usuario de otra cuenta, o sea, de otra persona. No se mezclan.
+            if (await userManager.FindByNameAsync(documento) is not null)
+            {
+                _logger.LogWarning("La ficha {PersonaId} cambió de documento pero su cuenta {UsuarioId} no se pudo renombrar: el documento ya es de otra cuenta.", personaId, usuario.Id);
+                return ResultadoDeCuenta.Fallo(
+                    "La ficha se guardó, pero el documento nuevo ya pertenece a otra cuenta. " +
+                    "Esta persona sigue ingresando con su documento anterior: revisá cuál de las dos fichas está mal.");
+            }
+
+            // Una cuenta es una persona, y una persona tiene un solo DNI: la corrección se lleva a
+            // sus otras fichas (el ex bombero que integra la comisión tiene dos). Si no, quedarían
+            // con el documento viejo y la cuenta no sabría con cuál ingresar.
+            var otrasFichas = await db.Set<Personal>()
+                .Where(p => p.UsuarioId == usuario.Id && p.PersonaId != personaId && p.Documento != ficha.Documento)
+                .ToListAsync();
+
+            foreach (var otra in otrasFichas)
+            {
+                // Dentro de un mismo tipo de personal el documento no se repite.
+                var ocupado = await db.Set<Personal>().AnyAsync(p =>
+                    p.Tipo == otra.Tipo && p.Documento == ficha.Documento && p.PersonaId != otra.PersonaId);
+
+                if (ocupado)
+                {
+                    return ResultadoDeCuenta.Fallo(
+                        "La ficha se guardó, pero esta persona tiene otra ficha que no se pudo corregir porque el documento " +
+                        "nuevo ya lo usa alguien más. Sigue ingresando con su documento anterior.");
+                }
+
+                otra.Documento = ficha.Documento;
+            }
+
+            if (otrasFichas.Count > 0)
+                await db.SaveChangesAsync();
+
+            var renombrado = await userManager.SetUserNameAsync(usuario, documento);
+            if (!renombrado.Succeeded)
+                return ResultadoDeCuenta.Fallo("La ficha se guardó, pero no se pudo actualizar el usuario de ingreso: " + Errores(renombrado));
+
+            _logger.LogInformation("La cuenta {UsuarioId} pasó a ingresar con el documento corregido; se actualizaron {Cantidad} fichas más.", usuario.Id, otrasFichas.Count);
+            return ResultadoDeCuenta.Ok();
         }
 
         /// <summary>

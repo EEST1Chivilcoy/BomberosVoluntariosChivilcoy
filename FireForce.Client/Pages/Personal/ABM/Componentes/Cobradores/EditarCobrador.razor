@@ -1,4 +1,6 @@
 ﻿@using FireForce.Shared.Services
+@using FireForce.Shared.Seguridad
+@using FireForce.Client.Components
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components
 @using System.ComponentModel.DataAnnotations
@@ -12,15 +14,14 @@
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Shared.Enums.Personal.Cobrador
 @using FireForce.Shared.Enums.Socios
-@using Microsoft.Identity.Web
-@using Microsoft.Graph
 @using AntDesign
 
 @*Servicios Utilizados*@
 @using FireForce.Client.Services
 @inject IMessageService message
+@inject IGestionDeCuentas GestionDeCuentas
+@inject IImagenService ImagenService
 @inject ICobradorService CobradorService
-@inject IEntraIDService EntraIDService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -45,46 +46,26 @@
                 <div class="card-title">Información Personal</div>
                 <AntDesign.Row Gutter="24">
                     <AntDesign.Col Span="6">
-                        <div class="profile-photo-container">
-                            <div class="photo-preview">
-                                @if (!string.IsNullOrWhiteSpace(personalView.UrlImagen))
-                                {
-                                    <Avatar Src="@personalView.UrlImagen" Alt="Foto de perfil" Size="@("10rem")" />
-                                }
-                                else
-                                {
-                                    <Avatar Icon="@IconType.Outline.User" Size="@("10rem")" />
-                                }
-                            </div>
-                            <div class="upload-actions">
-                                <Button Type="@ButtonType.Default" 
-                                        Icon="@IconType.Outline.Sync" 
-                                        OnClick="ActualizarDesdeEntraID"
-                                        Loading="@isUpdatingFromEntra"
-                                        Disabled="@(personalView.EntraID == Guid.Empty)">
-                                    Actualizar desde Entra ID
-                                </Button>
-                            </div>
-                        </div>
+                        <FotoDePersonal UrlActual="@personalView.UrlImagen" OnElegida="@(foto => fotoNueva = foto)" />
                     </AntDesign.Col>
                     <AntDesign.Col Span="18">
                         <AntDesign.Row Gutter="16">
                             <AntDesign.Col Span="8">
                                 <FormItem Label="Nombre">
-                                    <Input @bind-Value="@personalView.Nombre" Disabled />
+                                    <Input @bind-Value="@personalView.Nombre" />
                                 </FormItem>
                             </AntDesign.Col>
                             <AntDesign.Col Span="8">
                                 <FormItem Label="Apellido">
-                                    <Input @bind-Value="@personalView.Apellido" Disabled />
+                                    <Input @bind-Value="@personalView.Apellido" />
                                 </FormItem>
                             </AntDesign.Col>
                         </AntDesign.Row>
 
                         <AntDesign.Row Gutter="16">
                             <AntDesign.Col Span="24">
-                                <FormItem Label="UPN">
-                                    <AntDesign.Input @bind-Value="@personalView.UPN" Disabled />
+                                <FormItem Label="Correo institucional (opcional)">
+                                    <AntDesign.Input @bind-Value="@personalView.UPN" Placeholder="nombre.apellido@bomberoschivilcoy.org.ar" />
                                 </FormItem>
                             </AntDesign.Col>
                         </AntDesign.Row>
@@ -215,56 +196,11 @@
 
     private CobradorViewModel? personalView = new();
     private bool isLoading = true;
-    private bool isUpdatingFromEntra = false;
+    private FotoDePersonal.FotoElegida? fotoNueva;
 
     public async Task Cancelar()
     {
         await OnCancel.InvokeAsync();
-    }
-
-    private async Task ActualizarDesdeEntraID()
-    {
-        if (personalView?.EntraID == null || personalView.EntraID == Guid.Empty)
-        {
-            await message.WarningAsync("No se puede actualizar: el usuario no tiene un ID de Entra ID asociado.");
-            return;
-        }
-
-        isUpdatingFromEntra = true;
-        StateHasChanged();
-
-        try
-        {
-            var (personal, foto) = await EntraIDService.BuscarPorIDAsync(personalView.EntraID.ToString(), CancellationToken.None);
-
-            if (personal != null)
-            {
-                personalView.Nombre = personal.Nombre;
-                personalView.Apellido = personal.Apellido;
-                personalView.UPN = personal.UPN;
-
-                if (foto?.Datos != null && foto.Datos.Length > 0)
-                {
-                    var base64 = Convert.ToBase64String(foto.Datos);
-                    personalView.UrlImagen = $"data:{foto.Formato ?? "image/jpeg"};base64,{base64}";
-                }
-
-                await message.SuccessAsync("Datos actualizados desde Entra ID correctamente.");
-            }
-            else
-            {
-                await message.WarningAsync("No se encontró el usuario en Entra ID.");
-            }
-        }
-        catch (Exception ex)
-        {
-            await message.ErrorAsync($"Error al actualizar desde Entra ID: {ex.Message}");
-        }
-        finally
-        {
-            isUpdatingFromEntra = false;
-            StateHasChanged();
-        }
     }
 
     protected override async Task OnInitializedAsync()
@@ -316,7 +252,7 @@
                 Nombre = personalView.Nombre,
                 Apellido = personalView.Apellido,
                 EntraId = personalView.EntraID,
-                UPN = personalView.UPN,
+                UPN = CorreoInstitucional.Normalizar(personalView.UPN),
                 Documento = personalView.Documento.Value,
                 FechaNacimiento = personalView.FechaNacimiento,
                 LugarNacimiento = personalView.LugarNacimiento,
@@ -341,6 +277,17 @@
 
             // Editamos el cobrador
             await CobradorService.EditarCobradorAsync(cobrador);
+            // La cuenta sigue a la ficha: nombre para mostrar y, si cambió, el documento.
+            var cuenta = await GestionDeCuentas.ActualizarCuentaDeFichaAsync(cobrador.PersonaId);
+            if (!cuenta.Exitoso)
+            {
+                message.Warning(cuenta.Error, 12);
+            }
+
+            if (fotoNueva is not null)
+            {
+                await ImagenService.GuardarFotoDePersonalAsync(cobrador.PersonaId, fotoNueva.NombreImagen, fotoNueva.TipoImagen, fotoNueva.Base64);
+            }
             message.Success("Cobrador editado con éxito.");
             await Cancelar();
         }

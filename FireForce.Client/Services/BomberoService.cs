@@ -23,7 +23,6 @@ namespace FireForce.Client.Services
             bool ConTodasLasDemasRelaciones = false,
             params Expression<Func<Bombero, object>>[] includes);
         Task<Bombero> ObtenerBomberoPorIdAsync(int id, bool asnotracking = false, bool conRelaciones = true);
-        Task<Bombero> ObtenerBomberoPorEntraIdAsync(Guid id, bool asnotracking = false, bool conRelaciones = true);
         Task<Bombero> ObtenerBomberoObjetoPorLegajoAsync(int numeroLegajo);
     }
 
@@ -58,35 +57,6 @@ namespace FireForce.Client.Services
             }
 
             var bombero = await query.FirstOrDefaultAsync(b => b.PersonaId == id);
-
-            if (bombero is null)
-            {
-                throw new KeyNotFoundException($"No se encontró un bombero con el ID {id}.");
-            }
-
-            return bombero;
-        }
-
-        public async Task<Bombero> ObtenerBomberoPorEntraIdAsync(Guid id, bool asNoTracking = false, bool conRelaciones = true)
-        {
-            IQueryable<Bombero> query = _context.Bomberos;
-
-            if (conRelaciones)
-            {
-                query = query
-                    .Include(b => b.Imagen)
-                    .Include(b => b.Brigadas)
-                    .Include(b => b.VehiculosEncargado)
-                    .Include(b => b.Dependencias)
-                    .Include(b => b.Contacto);
-            }
-
-            if (asNoTracking)
-            {
-                query = query.AsNoTracking();
-            }
-
-            var bombero = await query.FirstOrDefaultAsync(b => b.EntraId == id);
 
             if (bombero is null)
             {
@@ -234,6 +204,15 @@ namespace FireForce.Client.Services
                 // Actualizar las propiedades del bombero existente
                 bomberoExistente.Nombre = bombero.Nombre;
                 bomberoExistente.Apellido = bombero.Apellido;
+
+                // Si cambia el correo institucional, el identificador de Entra ID guardado ya no
+                // corresponde: se limpia y la cuenta se vuelve a reconocer por el correo nuevo.
+                if (!string.Equals(bomberoExistente.UPN, bombero.UPN, StringComparison.OrdinalIgnoreCase))
+                {
+                    bomberoExistente.UPN = bombero.UPN;
+                    bomberoExistente.EntraId = null;
+                }
+
                 bomberoExistente.Documento = bombero.Documento;
                 bomberoExistente.NumeroLegajo = bombero.NumeroLegajo;
                 bomberoExistente.NumeroIoma = bombero.NumeroIoma;

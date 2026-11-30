@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
-using Microsoft.Identity.Web.UI;
 using System.Globalization;
 using System.Security.Claims;
 using FireForce.Core.Services;
@@ -177,7 +176,6 @@ builder.Services.AddRazorPages();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddServerSideBlazor()
-    .AddMicrosoftIdentityConsentHandler()
     .AddCircuitOptions(options =>
     {
         options.DetailedErrors = true;
@@ -206,9 +204,6 @@ builder.Services.AddScoped<IVehiculoSalidaService, VehiculoSalidaService>();
 builder.Services.AddScoped<IFuerzaIntervinienteService, FuerzaIntervinienteService>();
 builder.Services.AddScoped<IHistorialSocioService, HistorialSocioService>();
 builder.Services.AddScoped<ISocioService, SocioService>();
-// El sistema ya no consulta Microsoft Graph: las altas de personal son manuales.
-// PENDIENTE: los formularios de alta todavía usan esta interfaz heredada (ver IEntraIDService).
-builder.Services.AddScoped<IEntraIDService, EntraIDServiceDeshabilitado>();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();
 builder.Services.AddScoped<IParteVehiculoService, ParteVehiculoService>();
 builder.Services.AddScoped<IPagoService, PagoService>();

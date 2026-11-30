@@ -1,4 +1,5 @@
-﻿using FireForce.Client.Helpers;
+﻿using Microsoft.EntityFrameworkCore;
+using FireForce.Client.Helpers;
 using FireForce.Shared.DTOs;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data;
@@ -11,6 +12,11 @@ namespace FireForce.Client.Services
         Task GuardarImagenAsync(Imagen imagen);
         Task EditarImagenAsync(Imagen imagen);
         Task EliminarImagenAsync(int? id);
+
+        /// <summary>
+        /// Guarda la foto de una ficha de personal: reemplaza la que tenía o crea una nueva.
+        /// </summary>
+        Task GuardarFotoDePersonalAsync(int personaId, string nombreImagen, string tipoImagen, string base64);
     }
 
     public class ImagenService : IImagenService
@@ -80,6 +86,30 @@ namespace FireForce.Client.Services
                 _context.Imagen.Update(imagenExistente);
                 await _context.SaveChangesAsync();
             }
+        }
+
+        public async Task GuardarFotoDePersonalAsync(int personaId, string nombreImagen, string tipoImagen, string base64)
+        {
+            var existente = await _context.Imagen
+                .OfType<Imagen_Personal>()
+                .FirstOrDefaultAsync(i => i.PersonalId == personaId);
+
+            if (existente is null)
+            {
+                await GuardarImagenAsync(new Imagen_Personal
+                {
+                    PersonalId = personaId,
+                    NombreImagen = nombreImagen,
+                    TipoImagen = tipoImagen,
+                    Base64Imagen = base64
+                });
+                return;
+            }
+
+            existente.NombreImagen = nombreImagen;
+            existente.TipoImagen = tipoImagen;
+            existente.Base64Imagen = base64;
+            await _context.SaveChangesAsync();
         }
 
         public async Task EliminarImagenAsync(int? id)

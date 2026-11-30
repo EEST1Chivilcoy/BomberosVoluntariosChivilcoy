@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 
 namespace FireForce.Client.Services
 {
@@ -38,6 +38,17 @@ namespace FireForce.Client.Services
         /// Crea las cuentas que falten para las fichas de personal. Se llama después de un alta.
         /// </summary>
         Task CrearCuentasFaltantesAsync();
+
+        /// <summary>
+        /// Lleva a la cuenta los cambios hechos en una ficha: el nombre para mostrar y, si cambió
+        /// el documento, el nombre de usuario (que es el DNI). Si la cuenta tiene otras fichas, les
+        /// corrige el documento también: son la misma persona. Se llama después de editar personal.
+        /// </summary>
+        /// <returns>
+        /// Si falla, la ficha ya está guardada: el error explica qué quedó sin actualizar y hay
+        /// que mostrárselo a quien editó.
+        /// </returns>
+        Task<ResultadoDeCuenta> ActualizarCuentaDeFichaAsync(int personaId);
     }
 
     /// <summary>Una cuenta, como se ve en la pantalla de Cuentas.</summary>

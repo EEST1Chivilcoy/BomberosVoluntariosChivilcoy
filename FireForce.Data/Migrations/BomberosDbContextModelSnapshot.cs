@@ -1429,7 +1429,7 @@ namespace FireForce.Core.Data.Migrations
                 {
                     b.HasBaseType("FireForce.Data.Models.Personas.Persona");
 
-                    b.Property<Guid>("EntraId")
+                    b.Property<Guid?>("EntraId")
                         .HasColumnType("char(36)");
 
                     b.Property<DateTime?>("FechaAceptacion")
@@ -1447,7 +1447,6 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("UPN")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
