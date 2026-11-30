@@ -183,6 +183,9 @@ namespace FireForce.Client.Services
                 .Include(i => i.Movimientos).ThenInclude(m => m.Autor)
                 .Include(i => i.Tareas).ThenInclude(t => t.Dependencia)
                 .Include(i => i.Tareas).ThenInclude(t => t.Encargado)
+                // Movimientos y Tareas son colecciones hermanas: en una sola consulta se
+                // multiplican entre sí (20 tareas x 100 movimientos = 2000 filas).
+                .AsSplitQuery()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(i => i.Id == incidenteId)
                 ?? throw new KeyNotFoundException($"No se encontró el incidente con el ID {incidenteId}.");
