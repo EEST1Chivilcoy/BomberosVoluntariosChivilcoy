@@ -110,13 +110,19 @@ namespace FireForce.Core.Services.Cuentas
                     return new(null, ErroresDeIngreso.MicrosoftSinCuenta);
                 }
 
+                // Se pregunta antes de enlazar: una persona puede tener más de una identidad de
+                // Microsoft (dos fichas con el mismo DNI), y solo la primera trae roles.
+                var yaTeniaMicrosoft = (await _userManager.GetLoginsAsync(usuario))
+                    .Any(l => l.LoginProvider == ProveedorMicrosoft);
+
                 await EnlazarMicrosoftAsync(usuario, oid);
 
-                // Los roles de Entra ID se importan una sola vez, en este primer enlace. Es el
-                // puente para que quien ya administraba conserve su rol el día del despliegue;
-                // desde ahí la única autoridad es la pantalla de Cuentas. Si se reimportaran en
-                // cada ingreso, quitar un rol en la app no duraría.
-                await ImportarRolesAsync(usuario, rolesDelToken);
+                // Los roles de Entra ID se importan una sola vez por cuenta, en su primer enlace
+                // con Microsoft. Es el puente para que quien ya administraba conserve su rol el
+                // día del despliegue; desde ahí la única autoridad es la pantalla de Cuentas. Si
+                // se reimportaran, quitar un rol en la app no duraría.
+                if (!yaTeniaMicrosoft)
+                    await ImportarRolesAsync(usuario, rolesDelToken);
             }
 
             // Una cuenta sin ficha que quedó con el correo como nombre toma el nombre real apenas
@@ -185,8 +191,21 @@ namespace FireForce.Core.Services.Cuentas
         /// Devuelve la cuenta del DNI de la ficha, creándola si no existe, y deja la ficha
         /// vinculada. Varias fichas con el mismo DNI comparten cuenta.
         /// </summary>
+        /// <remarks>
+        /// Si la ficha ya tiene cuenta, manda esa: el DNI solo se usa para la ficha que todavía
+        /// no tiene. Una ficha puede quedar con un DNI que es el usuario de otra persona (al
+        /// corregirlo mal, <c>GestionDeCuentas.ActualizarCuentaDeFichaAsync</c> avisa y conserva
+        /// la cuenta anterior); buscar por DNI en ese caso metería a alguien en una cuenta ajena.
+        /// </remarks>
         private async Task<Usuario?> ObtenerOCrearCuentaDeFichaAsync(Personal ficha)
         {
+            if (ficha.UsuarioId is int usuarioId)
+            {
+                var cuentaDeLaFicha = await _userManager.FindByIdAsync(usuarioId.ToString());
+                if (cuentaDeLaFicha is not null)
+                    return cuentaDeLaFicha;
+            }
+
             var nombreDeUsuario = NombreDeUsuario(ficha);
             var usuario = await _userManager.FindByNameAsync(nombreDeUsuario);
 

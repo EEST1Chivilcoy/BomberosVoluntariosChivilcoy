@@ -148,8 +148,9 @@ Puntos a respetar:
   `FabricaDeClaimsDeUsuario`). El orden del ingreso (contraseña temporal → segundo factor →
   sesión) está en un solo lugar: `FlujoDeIngreso`.
 - La pantalla **Cuentas** (`/fire-force/cuentas`, secretaría y administrador) usa
-  `IGestionDeCuentas`. Cada operación revalida permisos: **solo un administrador puede tocar una
-  cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
+  `IGestionDeCuentas`. Cada operación revalida permisos **leyendo los roles del actor de la base**,
+  no de su sesión (una pestaña de Blazor abierta conserva los roles con los que se abrió):
+  **solo un administrador puede tocar una cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
   servicio abre un scope propio por operación.
 - **Las altas de personal son manuales**: nombre y apellido se tipean. El correo institucional
   (`Personal.UPN`) y `Personal.EntraId` son opcionales; las fichas nuevas nacen sin `EntraId`. Al

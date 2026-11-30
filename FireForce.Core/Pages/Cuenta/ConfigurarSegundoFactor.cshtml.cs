@@ -58,6 +58,10 @@ namespace FireForce.Core.Pages.Cuenta
             if (usuario is null)
                 return RedirectToPage("/Cuenta/Ingresar", new { returnUrl = ReturnUrl });
 
+            // El cambio de la contraseña temporal va antes que este paso.
+            if (await SegundoFactorPendiente.FaltaCambiarContrasenaAsync(HttpContext, usuario))
+                return RedirectToPage("/Cuenta/CambiarContrasena", new { returnUrl = ReturnUrl });
+
             // Quien ya lo tiene configurado no puede reemplazarlo desde acá con solo el primer
             // factor: tiene que pasar por el código.
             if (usuario.TwoFactorEnabled)
@@ -74,6 +78,10 @@ namespace FireForce.Core.Pages.Cuenta
             var usuario = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (usuario is null)
                 return RedirectToPage("/Cuenta/Ingresar", new { returnUrl = ReturnUrl });
+
+            // El cambio de la contraseña temporal va antes que este paso.
+            if (await SegundoFactorPendiente.FaltaCambiarContrasenaAsync(HttpContext, usuario))
+                return RedirectToPage("/Cuenta/CambiarContrasena", new { returnUrl = ReturnUrl });
 
             if (usuario.TwoFactorEnabled)
                 return RedirectToPage("/Cuenta/SegundoFactor", new { returnUrl = ReturnUrl });

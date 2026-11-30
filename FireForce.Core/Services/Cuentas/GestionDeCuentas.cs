@@ -79,6 +79,14 @@ namespace FireForce.Core.Services.Cuentas
         public Task<ResultadoDeCuenta> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId) =>
             SobreLaCuentaAsync(actor, usuarioId, async (userManager, usuario) =>
             {
+                // El ingreso con contraseña pide el DNI. Una cuenta sin ficha creada por Microsoft
+                // tiene el correo como usuario: una contraseña no le serviría para nada.
+                if (string.IsNullOrEmpty(usuario.UserName) || !usuario.UserName.All(char.IsDigit))
+                {
+                    return ResultadoDeCuenta.Fallo(
+                        "Esta cuenta no tiene un documento con el que ingresar: solo puede entrar con Microsoft.");
+                }
+
                 var temporal = GenerarContrasenaTemporal();
                 var token = await userManager.GeneratePasswordResetTokenAsync(usuario);
                 var resultado = await userManager.ResetPasswordAsync(usuario, token, temporal);
@@ -119,9 +127,6 @@ namespace FireForce.Core.Services.Cuentas
 
         public async Task<ResultadoDeCuenta> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles)
         {
-            if (!actor.IsInRole(RolesDeCuenta.Administrador))
-                return ResultadoDeCuenta.Fallo("Solo un administrador puede asignar roles.");
-
             var pedidos = roles.Select(r => r.ToLowerInvariant()).Distinct().ToList();
             if (pedidos.Any(r => !RolesDeCuenta.Administrativos.Contains(r)))
                 return ResultadoDeCuenta.Fallo("Alguno de los roles no existe.");
@@ -133,6 +138,10 @@ namespace FireForce.Core.Services.Cuentas
             await using var scope = _scopes.CreateAsyncScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
             var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
+
+            var rolesDelActor = await RolesVigentesAsync(userManager, actor);
+            if (!rolesDelActor.Contains(RolesDeCuenta.Administrador, StringComparer.OrdinalIgnoreCase))
+                return ResultadoDeCuenta.Fallo("Solo un administrador puede asignar roles.");
 
             var usuario = await userManager.FindByIdAsync(usuarioId.ToString());
             if (usuario is null)
@@ -236,16 +245,21 @@ namespace FireForce.Core.Services.Cuentas
         /// hacerlo: tiene que ser secretaría o administrador, y solo un administrador puede tocar
         /// una cuenta que tiene roles.
         /// </summary>
+        /// <remarks>
+        /// Los permisos de quien pide se leen de la base en cada operación
+        /// (<see cref="RolesVigentesAsync"/>), no de su sesión.
+        /// </remarks>
         private async Task<ResultadoDeCuenta> SobreLaCuentaAsync(
             ClaimsPrincipal actor, int usuarioId, Func<UserManager<Usuario>, Usuario, Task<ResultadoDeCuenta>> operacion)
         {
-            var esAdministrador = actor.IsInRole(RolesDeCuenta.Administrador);
-
-            if (!esAdministrador && !actor.IsInRole(RolesDeCuenta.Secretaria))
-                return ResultadoDeCuenta.Fallo("No tenés permiso para administrar cuentas.");
-
             await using var scope = _scopes.CreateAsyncScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+
+            var rolesDelActor = await RolesVigentesAsync(userManager, actor);
+            var esAdministrador = rolesDelActor.Contains(RolesDeCuenta.Administrador, StringComparer.OrdinalIgnoreCase);
+
+            if (!esAdministrador && !rolesDelActor.Contains(RolesDeCuenta.Secretaria, StringComparer.OrdinalIgnoreCase))
+                return ResultadoDeCuenta.Fallo("No tenés permiso para administrar cuentas.");
 
             var usuario = await userManager.FindByIdAsync(usuarioId.ToString());
             if (usuario is null)
@@ -255,6 +269,23 @@ namespace FireForce.Core.Services.Cuentas
                 return ResultadoDeCuenta.Fallo("Solo un administrador puede modificar una cuenta que tiene roles.");
 
             return await operacion(userManager, usuario);
+        }
+
+        /// <summary>
+        /// Roles que quien pide la operación tiene <b>ahora</b>, leídos de la base.
+        /// </summary>
+        /// <remarks>
+        /// No se usan los roles de la sesión: en Blazor Server la pantalla conserva la identidad
+        /// con la que se abrió, así que a quien le quitaron el rol lo seguiría teniendo en una
+        /// pestaña abierta, y podría hasta devolvérselo. Se valida acá, donde se administran las
+        /// cuentas, en lugar de revalidar la sesión en cada consulta del sistema.
+        /// </remarks>
+        private static async Task<IList<string>> RolesVigentesAsync(UserManager<Usuario> userManager, ClaimsPrincipal actor)
+        {
+            var id = IdDe(actor);
+            var cuenta = id is null ? null : await userManager.FindByIdAsync(id);
+
+            return cuenta is null ? Array.Empty<string>() : await userManager.GetRolesAsync(cuenta);
         }
 
         /// <summary>Genera una contraseña del estilo <c>k7mq-x2hp-9wtn</c>: fácil de dictar y de tipear.</summary>
