@@ -76,7 +76,7 @@ No hay proyecto de tests.
 ## Arquitectura
 
 **Blazor Server (.NET 8) + EF Core + MySQL (Pomelo)**, UI con **Ant Design Blazor**, autenticación con
-**Microsoft Entra ID (Azure AD)** vía OpenID Connect + Microsoft Graph.
+**ASP.NET Core Identity** (ver "Cuentas e inicio de sesión").
 
 Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Core`.
 
@@ -116,13 +116,42 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 - Casi todos los valores llevan `[Display(Name = "...")]` con la etiqueta en español; en la UI se leen
   con `EnumExtensions.GetDisplayName()`, no con `.ToString()`.
 
+### Cuentas e inicio de sesión
+
+Identity es el dueño de las cuentas (`Usuario : IdentityUser<int>`, tablas `AspNet*` en la misma
+base), los roles y la sesión. El nombre de usuario es el **DNI**; nunca se muestra (en pantalla va
+el claim `ClaimsDeCuenta.NombreParaMostrar`). Hay dos formas de ingresar y las dos terminan en la
+misma cuenta:
+
+- **DNI y contraseña.** Se habilita con `Login:ContrasenaHabilitada` (apagada en `appsettings.json`).
+- **Ingresar con Microsoft.** Entra ID es un proveedor externo de Identity: solo autentica. El
+  enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`; el correo solo sirve para el primer
+  enlace. **Ya no se consulta Microsoft Graph.**
+
+Puntos a respetar:
+
+- **El ingreso es una Razor Page** (`FireForce.Core/Pages/Cuenta/Ingresar`), no un componente:
+  iniciar sesión escribe una cookie y eso no se puede hacer dentro de un circuito de Blazor.
+- Una cuenta puede tener **varias fichas** de `Personal` (`Personal.UsuarioId`): un ex bombero que
+  integra la comisión conserva las dos con el mismo DNI. También puede no tener ninguna.
+- **Cuenta administrativa** = tiene rol `administrador`/`secretaria` **o** es encargada de una
+  dependencia o de un móvil. "Encargado" no es un rol asignado: sale de los datos
+  (`CuentaService.EsAdministrativoAsync`). Las administrativas necesitan segundo factor.
+- Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
+  (`FireForce.Client/Services`), nunca los claims a mano ni Graph.
+- Las reglas viven en `FireForce.Core/Services/Cuentas` (`CuentaService`, `ValidadorDeContrasena`,
+  `FabricaDeClaimsDeUsuario`).
+
 ### Otros detalles
 
 - DbContext registrado con `AddDbContextFactory<BomberosDbContext>`; los servicios reciben el
   `BomberosDbContext` por inyección (scoped).
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
-- Autorización por roles de Entra ID mediante políticas: `AdminOnly` (rol `administrador`) y
+- Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
   `SecretariaOrAdmin` (`secretaria` o `administrador`).
+- En desarrollo, `Autenticacion:Deshabilitada` saltea el ingreso con un usuario ficticio con todos
+  los roles (solo vale si además el entorno es Development). Para probar el ingreso real, levantá
+  la app con `--Autenticacion:Deshabilitada=false`.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
 ## Despliegue
