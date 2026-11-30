@@ -144,6 +144,17 @@ namespace FireForce.Client.Services
 
                 // Información Personal
 
+                cobradorExistente.Nombre = cobrador.Nombre;
+                cobradorExistente.Apellido = cobrador.Apellido;
+
+                // Si cambia el correo institucional, el identificador de Entra ID guardado ya no
+                // corresponde: se limpia y la cuenta se vuelve a reconocer por el correo nuevo.
+                if (!string.Equals(cobradorExistente.UPN, cobrador.UPN, StringComparison.OrdinalIgnoreCase))
+                {
+                    cobradorExistente.UPN = cobrador.UPN;
+                    cobradorExistente.EntraId = null;
+                }
+
                 cobradorExistente.Documento = cobrador.Documento;
                 cobradorExistente.FechaNacimiento = cobrador.FechaNacimiento;
                 cobradorExistente.LugarNacimiento = cobrador.LugarNacimiento;

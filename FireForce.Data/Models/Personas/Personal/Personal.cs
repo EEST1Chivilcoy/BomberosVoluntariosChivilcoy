@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data.Models.Personas.Personal.Componentes;
+using FireForce.Data.Models.Usuarios;
 using FireForce.Data.Models.Vehiculos;
 using FireForce.Shared.Enums;
 
@@ -13,16 +14,19 @@ namespace FireForce.Data.Models.Personas.Personal
     public abstract class Personal : Persona
     {
         /// <summary>
-        /// ID de la cuenta de EntraID
+        /// Identificador (oid) de la cuenta de Microsoft Entra ID de la persona. Es opcional: lo
+        /// tienen las fichas cargadas cuando el alta consultaba Microsoft, y sirve para reconocer
+        /// a la persona la primera vez que ingresa con Microsoft. Las fichas nuevas no lo tienen.
         /// </summary>
-        [Required]
-        [DatabaseGenerated(DatabaseGeneratedOption.None)]
-        public Guid EntraId { get; set; }
+        public Guid? EntraId { get; set; }
 
-        [Required(ErrorMessage = "El UPN es obligatorio.")]
-        [MaxLength(50, ErrorMessage = "El UPN no puede superar los 50 caracteres.")]
-        [RegularExpression(@"^[^@\s]+@bomberoschivilcoy\.org\.ar$", ErrorMessage = "El UPN debe tener el dominio @bomberoschivilcoy.org.ar y contenido antes del @.")]
-        public string UPN { get; set; } = string.Empty;
+        /// <summary>
+        /// Correo institucional (UPN de Microsoft). Es opcional: no todos tienen cuenta de la
+        /// institución. Cuando está, tiene que ser del dominio de la institución.
+        /// </summary>
+        [MaxLength(50, ErrorMessage = "El correo institucional no puede superar los 50 caracteres.")]
+        [RegularExpression(@"^[^@\s]+@bomberoschivilcoy\.org\.ar$", ErrorMessage = "El correo institucional tiene que ser del dominio @bomberoschivilcoy.org.ar.")]
+        public string? UPN { get; set; }
 
         /// <summary>
         /// Grupo sanguíneo de la persona.
@@ -80,5 +84,16 @@ namespace FireForce.Data.Models.Personas.Personal
         /// Fecha en la que se realizó la aceptación. Puede ser nula.
         /// </summary>
         public DateTime? FechaAceptacion { get; set; }
+
+        /// <summary>
+        /// Cuenta de usuario a la que pertenece esta ficha. Es nula mientras la persona no tenga
+        /// una cuenta para ingresar al sistema.
+        /// </summary>
+        public int? UsuarioId { get; set; }
+
+        /// <summary>
+        /// Navegación a la cuenta de usuario dueña de esta ficha.
+        /// </summary>
+        public Usuario? Usuario { get; set; }
     }
 }

@@ -1,0 +1,75 @@
+@page "/cuenta/cambiar-contrasena"
+@model FireForce.Core.Pages.Cuenta.CambiarContrasenaModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Cambiar la contraseña · Bomberos Chivilcoy</title>
+    <base href="~/" />
+    <link href="css/abm.css" rel="stylesheet" asp-append-version="true" />
+    <link href="css/cuenta.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body class="cuenta-body">
+    <main class="cuenta-tarjeta">
+        <img class="cuenta-logo" src="Imagenes/Logos.png" alt="Bomberos Voluntarios de Chivilcoy" />
+
+        @if (Model.Cambiada)
+        {
+            <h1 class="cuenta-titulo">Contraseña cambiada</h1>
+            <p class="cuenta-texto">Listo. Desde ahora ingresás con la contraseña nueva.</p>
+            <a class="cuenta-boton cuenta-boton--principal" href="@Model.ReturnUrl">Volver al sistema</a>
+        }
+        else
+        {
+            <h1 class="cuenta-titulo">@(Model.EsObligatorio ? "Elegí tu contraseña" : "Cambiar la contraseña")</h1>
+
+            @if (Model.EsObligatorio)
+            {
+                <p class="cuenta-texto">La contraseña que te entregaron es temporal. Elegí una que solo vos conozcas.</p>
+            }
+
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <p class="cuenta-error" role="alert">@Model.Error</p>
+            }
+
+            <form method="post" asp-route-returnUrl="@Model.ReturnUrl" class="cuenta-form">
+                @if (!Model.EsObligatorio)
+                {
+                    <label class="cuenta-campo">
+                        <span>Contraseña actual</span>
+                        <input asp-for="Datos.Actual" type="password" autocomplete="current-password" autofocus />
+                        <span asp-validation-for="Datos.Actual" class="cuenta-validacion"></span>
+                    </label>
+                }
+
+                <label class="cuenta-campo">
+                    <span>Contraseña nueva</span>
+                    <input asp-for="Datos.Nueva" type="password" autocomplete="new-password" />
+                    <span asp-validation-for="Datos.Nueva" class="cuenta-validacion"></span>
+                </label>
+
+                <label class="cuenta-campo">
+                    <span>Repetila</span>
+                    <input asp-for="Datos.Repetida" type="password" autocomplete="new-password" />
+                    <span asp-validation-for="Datos.Repetida" class="cuenta-validacion"></span>
+                </label>
+
+                <button type="submit" class="cuenta-boton cuenta-boton--principal">Guardar</button>
+            </form>
+
+            <p class="cuenta-ayuda">Mínimo 8 caracteres. No puede contener tu documento ni ser una secuencia como 12345678.</p>
+
+            @if (!Model.EsObligatorio)
+            {
+                <a class="cuenta-volver" href="@Model.ReturnUrl">Volver al sistema</a>
+            }
+        }
+    </main>
+</body>
+</html>

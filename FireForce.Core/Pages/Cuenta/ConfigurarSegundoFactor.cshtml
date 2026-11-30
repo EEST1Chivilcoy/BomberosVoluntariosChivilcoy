@@ -1,0 +1,74 @@
+@page "/cuenta/configurar-segundo-factor"
+@model FireForce.Core.Pages.Cuenta.ConfigurarSegundoFactorModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Configurar la app de autenticación · Bomberos Chivilcoy</title>
+    <base href="~/" />
+    <link href="css/abm.css" rel="stylesheet" asp-append-version="true" />
+    <link href="css/cuenta.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body class="cuenta-body">
+    <main class="cuenta-tarjeta cuenta-tarjeta--ancha">
+        <img class="cuenta-logo" src="Imagenes/Logos.png" alt="Bomberos Voluntarios de Chivilcoy" />
+
+        @if (Model.CodigosDeRecuperacion is not null)
+        {
+            <h1 class="cuenta-titulo">Guardá tus códigos de recuperación</h1>
+            <p class="cuenta-texto">
+                La app quedó configurada. Estos códigos sirven para entrar si no tenés el celular.
+                Cada uno funciona una sola vez y <strong>no se vuelven a mostrar</strong>: anotalos o imprimilos ahora.
+            </p>
+
+            <ul class="cuenta-codigos">
+                @foreach (var codigo in Model.CodigosDeRecuperacion)
+                {
+                    <li>@codigo</li>
+                }
+            </ul>
+
+            <a class="cuenta-boton cuenta-boton--principal" href="@Model.ReturnUrl">Ya los guardé, continuar</a>
+        }
+        else
+        {
+            <h1 class="cuenta-titulo">Configurá tu app de autenticación</h1>
+            <p class="cuenta-texto">
+                Tu cuenta es administrativa y necesita un segundo paso para ingresar. Se configura una sola vez.
+            </p>
+
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <p class="cuenta-error" role="alert">@Model.Error</p>
+            }
+
+            <ol class="cuenta-pasos">
+                <li>Instalá en tu celular <strong>Microsoft Authenticator</strong>. Si ya la usás para tu cuenta de Microsoft, es la misma app.</li>
+                <li>
+                    En la app, tocá <strong>+</strong>, elegí <strong>Otra cuenta</strong> y escaneá este código:
+                    <img class="cuenta-qr" src="@Model.QrComoDataUri" alt="Código QR para la app de autenticación" />
+                    <span class="cuenta-clave">Si no podés escanearlo, cargá esta clave a mano: <code>@Model.ClaveParaMostrar</code></span>
+                </li>
+                <li>Ingresá acá el código de 6 dígitos que muestra la app.</li>
+            </ol>
+
+            <form method="post" asp-route-returnUrl="@Model.ReturnUrl" class="cuenta-form" autocomplete="off">
+                <label class="cuenta-campo">
+                    <span>Código</span>
+                    <input asp-for="Datos.Codigo" inputmode="numeric" autocomplete="one-time-code" autofocus />
+                    <span asp-validation-for="Datos.Codigo" class="cuenta-validacion"></span>
+                </label>
+
+                <button type="submit" class="cuenta-boton cuenta-boton--principal">Confirmar</button>
+            </form>
+
+            <a class="cuenta-volver" href="cuenta/ingresar">Volver al ingreso</a>
+        }
+    </main>
+</body>
+</html>

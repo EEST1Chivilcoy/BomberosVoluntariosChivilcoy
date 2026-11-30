@@ -1,0 +1,48 @@
+@page "/cuenta/segundo-factor"
+@model FireForce.Core.Pages.Cuenta.SegundoFactorModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Código de verificación · Bomberos Chivilcoy</title>
+    <base href="~/" />
+    <link href="css/abm.css" rel="stylesheet" asp-append-version="true" />
+    <link href="css/cuenta.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body class="cuenta-body">
+    <main class="cuenta-tarjeta">
+        <img class="cuenta-logo" src="Imagenes/Logos.png" alt="Bomberos Voluntarios de Chivilcoy" />
+        <h1 class="cuenta-titulo">Código de verificación</h1>
+        <p class="cuenta-texto">Tu cuenta es administrativa. Abrí Microsoft Authenticator e ingresá el código de 6 dígitos de «Bomberos Chivilcoy».</p>
+
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <p class="cuenta-error" role="alert">@Model.Error</p>
+        }
+
+        <form method="post" asp-route-returnUrl="@Model.ReturnUrl" class="cuenta-form" autocomplete="off">
+            <label class="cuenta-campo">
+                <span>Código</span>
+                <input asp-for="Datos.Codigo" inputmode="numeric" autocomplete="one-time-code" autofocus />
+                <span asp-validation-for="Datos.Codigo" class="cuenta-validacion"></span>
+            </label>
+
+            <label class="cuenta-check">
+                <input asp-for="Datos.RecordarDispositivo" />
+                <span>No volver a pedirlo en este dispositivo por 30 días</span>
+            </label>
+
+            <button type="submit" class="cuenta-boton cuenta-boton--principal">Verificar</button>
+        </form>
+
+        <p class="cuenta-ayuda">¿No tenés el celular? Ingresá uno de tus códigos de recuperación en el mismo campo.</p>
+
+        <a class="cuenta-volver" href="cuenta/ingresar">Volver al ingreso</a>
+    </main>
+</body>
+</html>

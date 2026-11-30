@@ -1,0 +1,65 @@
+@page "/cuenta/ingresar"
+@model FireForce.Core.Pages.Cuenta.IngresarModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Ingresar · Bomberos Chivilcoy</title>
+    <base href="~/" />
+    <link href="css/abm.css" rel="stylesheet" asp-append-version="true" />
+    <link href="css/cuenta.css" rel="stylesheet" asp-append-version="true" />
+</head>
+<body class="cuenta-body">
+    <main class="cuenta-tarjeta">
+        <img class="cuenta-logo" src="Imagenes/Logos.png" alt="Bomberos Voluntarios de Chivilcoy" />
+        <h1 class="cuenta-titulo">Ingresar al sistema</h1>
+
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <p class="cuenta-error" role="alert">@Model.Error</p>
+        }
+
+        @if (Model.ContrasenaHabilitada)
+        {
+            <form method="post" asp-route-returnUrl="@Model.ReturnUrl" class="cuenta-form" autocomplete="on">
+                <label class="cuenta-campo">
+                    <span>Número de documento</span>
+                    <input asp-for="Datos.Documento" inputmode="numeric" autocomplete="username" autofocus />
+                    <span asp-validation-for="Datos.Documento" class="cuenta-validacion"></span>
+                </label>
+
+                <label class="cuenta-campo">
+                    <span>Contraseña</span>
+                    <input asp-for="Datos.Contrasena" type="password" autocomplete="current-password" />
+                    <span asp-validation-for="Datos.Contrasena" class="cuenta-validacion"></span>
+                </label>
+
+                <button type="submit" class="cuenta-boton cuenta-boton--principal">Ingresar</button>
+            </form>
+
+            <p class="cuenta-ayuda">¿Olvidaste tu contraseña? Pedile a secretaría que te la restablezca.</p>
+
+            <div class="cuenta-separador"><span>o</span></div>
+        }
+
+        <form method="post" asp-page-handler="Microsoft" asp-route-returnUrl="@Model.ReturnUrl">
+            <button type="submit" class="cuenta-boton cuenta-boton--microsoft">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 21 21">
+                    <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                    <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                    <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                    <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+                </svg>
+                Ingresar con Microsoft
+            </button>
+        </form>
+
+        <a class="cuenta-volver" href="/">Volver al sitio</a>
+    </main>
+</body>
+</html>

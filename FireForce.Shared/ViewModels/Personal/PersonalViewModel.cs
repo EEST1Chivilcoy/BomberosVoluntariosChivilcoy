@@ -16,7 +16,7 @@ namespace FireForce.Shared.ViewModels.Personal
         /// <summary>
         /// ID de la cuenta de EntraID
         /// </summary>
-        public Guid EntraID { get; set; }
+        public Guid? EntraID { get; set; }
 
         // --- Propiedades básicas del personal --- (Información Personal)
 
@@ -35,10 +35,9 @@ namespace FireForce.Shared.ViewModels.Personal
         public string? Apellido { get; set; }
 
         /// <summary>
-        /// UPN (User Principal Name) del personal. Longitud máxima de 255 caracteres. Es obligatorio.
+        /// Correo institucional (UPN de Microsoft) del personal. Es opcional.
         /// </summary>
-        [Required(ErrorMessage = "El UPN es obligatorio.")]
-        [StringLength(255, ErrorMessage = "El UPN no puede superar los 255 caracteres.")]
+        [StringLength(50, ErrorMessage = "El correo institucional no puede superar los 50 caracteres.")]
         public string? UPN { get; set; }
 
         /// <summary>

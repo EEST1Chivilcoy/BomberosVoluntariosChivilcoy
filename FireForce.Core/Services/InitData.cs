@@ -1,5 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using FireForce.Core.Services.Cuentas;
 using FireForce.Data;
+using FireForce.Data.Models.Usuarios;
+using FireForce.Shared.Seguridad;
+using Microsoft.AspNetCore.Identity;
 
 namespace FireForce.Core.Services
 {
@@ -21,12 +25,79 @@ namespace FireForce.Core.Services
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+        /// <summary>
+        /// Solo en desarrollo: crea una cuenta de administrador sin ficha para poder usar todo el
+        /// sistema en una base local recién creada. Su usuario sale de
+        /// <c>Login:AdministradorDeDesarrollo</c> y su contraseña es la de desarrollo.
+        /// </summary>
+        private static async Task AsegurarAdministradorDeDesarrollo(
+            IServiceProvider servicios, UserManager<Usuario> userManager, ILogger logger)
+        {
+            var nombreDeUsuario = servicios.GetRequiredService<IConfiguration>()["Login:AdministradorDeDesarrollo"];
+            if (string.IsNullOrWhiteSpace(nombreDeUsuario))
+                return;
+
+            var administrador = await userManager.FindByNameAsync(nombreDeUsuario);
+            if (administrador is null)
+            {
+                administrador = new Usuario { UserName = nombreDeUsuario, NombreParaMostrar = "Administrador de desarrollo" };
+
+                var creado = await userManager.CreateAsync(administrador);
+                if (!creado.Succeeded)
+                {
+                    logger.LogWarning("No se pudo crear el administrador de desarrollo: {Errores}",
+                        string.Join("; ", creado.Errors.Select(e => e.Description)));
+                    return;
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(administrador, RolesDeCuenta.Administrador))
+                await userManager.AddToRoleAsync(administrador, RolesDeCuenta.Administrador);
+        }
+
         private async Task ApplyMigrations(CancellationToken cancellationToken)
         {
             using var scope = _serviceProvider.CreateScope();
 
             var context = scope.ServiceProvider.GetRequiredService<BomberosDbContext>();
             await context.Database.MigrateAsync(cancellationToken);
+
+            await SincronizarCuentas(scope.ServiceProvider, cancellationToken);
+        }
+
+        /// <summary>
+        /// Crea las cuentas que falten para las fichas de personal. Las cuentas nacen sin
+        /// contraseña; quien hoy entra con Microsoft sigue entrando sin hacer nada, porque en su
+        /// primer ingreso la cuenta se enlaza sola por el EntraId de la ficha.
+        /// </summary>
+        private async Task SincronizarCuentas(IServiceProvider servicios, CancellationToken cancellationToken)
+        {
+            var logger = servicios.GetRequiredService<ILogger<InitData>>();
+            var cuentas = servicios.GetRequiredService<ICuentaService>();
+
+            var creadas = await cuentas.SincronizarCuentasConFichasAsync(cancellationToken);
+            if (creadas > 0)
+                logger.LogInformation("Se crearon {Cantidad} cuentas de usuario para fichas de personal.", creadas);
+
+            // Solo en desarrollo: una contraseña conocida para poder probar el ingreso con DNI.
+            // Nunca corre en producción: ahí las contraseñas las asigna secretaría.
+            var contrasenaDeDesarrollo = servicios.GetRequiredService<IConfiguration>()["Login:ContrasenaDeDesarrollo"];
+            if (!_webHostEnvironment.IsDevelopment() || string.IsNullOrWhiteSpace(contrasenaDeDesarrollo))
+                return;
+
+            var userManager = servicios.GetRequiredService<UserManager<Usuario>>();
+
+            await AsegurarAdministradorDeDesarrollo(servicios, userManager, logger);
+
+            var sinContrasena = await userManager.Users.Where(u => u.PasswordHash == null).ToListAsync(cancellationToken);
+
+            foreach (var usuario in sinContrasena)
+            {
+                var resultado = await userManager.AddPasswordAsync(usuario, contrasenaDeDesarrollo);
+                if (!resultado.Succeeded)
+                    logger.LogWarning("No se pudo asignar la contraseña de desarrollo a la cuenta {UsuarioId}: {Errores}",
+                        usuario.Id, string.Join("; ", resultado.Errors.Select(e => e.Description)));
+            }
         }
     }
 }

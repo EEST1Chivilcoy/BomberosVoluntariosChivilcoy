@@ -144,6 +144,17 @@ namespace FireForce.Client.Services
 
                 // Información Personal
 
+                existente.Nombre = comisionDirectiva.Nombre;
+                existente.Apellido = comisionDirectiva.Apellido;
+
+                // Si cambia el correo institucional, el identificador de Entra ID guardado ya no
+                // corresponde: se limpia y la cuenta se vuelve a reconocer por el correo nuevo.
+                if (!string.Equals(existente.UPN, comisionDirectiva.UPN, StringComparison.OrdinalIgnoreCase))
+                {
+                    existente.UPN = comisionDirectiva.UPN;
+                    existente.EntraId = null;
+                }
+
                 existente.Documento = comisionDirectiva.Documento;
                 existente.FechaNacimiento = comisionDirectiva.FechaNacimiento;
                 existente.LugarNacimiento = comisionDirectiva.LugarNacimiento;
