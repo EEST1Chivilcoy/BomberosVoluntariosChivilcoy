@@ -71,19 +71,20 @@ No hay proyecto de tests.
   ```bash
   dotnet user-secrets set "ConnectionString" "Server=...;Database=bomberos;User=...;Password=...;" --project FireForce.Core
   ```
-- `appsettings.json` contiene la config de Azure AD (Entra ID), Microsoft Graph y Nominatim (sin secretos).
+- `appsettings.json` contiene la config de Azure AD (Entra ID), la puerta de contraseña (`Login`) y
+  Nominatim (sin secretos).
 
 ## Arquitectura
 
 **Blazor Server (.NET 8) + EF Core + MySQL (Pomelo)**, UI con **Ant Design Blazor**, autenticación con
-**Microsoft Entra ID (Azure AD)** vía OpenID Connect + Microsoft Graph.
+**ASP.NET Core Identity** (ver "Cuentas e inicio de sesión").
 
 Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Core`.
 
 - **`FireForce.Core`** (`Sdk.Web`) — host ASP.NET Core y **startup project**. `Program.cs` (DI, auth,
   localización, registro de servicios), controladores, las páginas host de Blazor (`Pages/_Host.cshtml`,
   `_Layout.cshtml`) y servicios propios del host: `InitData` (aplica migraciones), Nominatim (geocoding),
-  `EntraIDService`, `CircuitHandlerService`.
+  `CircuitHandlerService`, y las cuentas e inicio de sesión (`Services/Cuentas`, `Pages/Cuenta`).
 - **`FireForce.Client`** (`Sdk.Razor`, Razor Class Library) — la UI Blazor (`Pages`, `Components`,
   `Shared` layouts) **y la mayoría de los servicios de dominio** (`Services/BomberoService.cs`,
   `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá, se **registran** en
@@ -116,13 +117,56 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 - Casi todos los valores llevan `[Display(Name = "...")]` con la etiqueta en español; en la UI se leen
   con `EnumExtensions.GetDisplayName()`, no con `.ToString()`.
 
+### Cuentas e inicio de sesión
+
+Identity es el dueño de las cuentas (`Usuario : IdentityUser<int>`, tablas `AspNet*` en la misma
+base), los roles y la sesión. El nombre de usuario es el **DNI**; nunca se muestra (en pantalla va
+el claim `ClaimsDeCuenta.NombreParaMostrar`). Hay dos formas de ingresar y las dos terminan en la
+misma cuenta:
+
+- **DNI y contraseña.** Se habilita con `Login:ContrasenaHabilitada` (apagada en `appsettings.json`).
+- **Ingresar con Microsoft.** Entra ID es un proveedor externo de Identity: solo autentica. El
+  enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`; el correo solo sirve para el primer
+  enlace. **Ya no se consulta Microsoft Graph.** Los app roles de Entra ID se importan **una sola
+  vez**, en ese primer enlace; después los roles se administran solo en la pantalla Cuentas.
+
+Puntos a respetar:
+
+- **El ingreso es una Razor Page** (`FireForce.Core/Pages/Cuenta/Ingresar`), no un componente:
+  iniciar sesión escribe una cookie y eso no se puede hacer dentro de un circuito de Blazor.
+- Una cuenta puede tener **varias fichas** de `Personal` (`Personal.UsuarioId`): un ex bombero que
+  integra la comisión conserva las dos con el mismo DNI. También puede no tener ninguna.
+- **Cuenta administrativa** = tiene rol `administrador`/`secretaria` **o** es encargada de una
+  dependencia o de un móvil. "Encargado" no es un rol asignado: sale de los datos
+  (`CuentaService.EsAdministrativoAsync`). Las administrativas necesitan **segundo factor**: el
+  código de la app de autenticación (TOTP de Identity, páginas `Cuenta/SegundoFactor` y
+  `Cuenta/ConfigurarSegundoFactor`) o el de Microsoft, que cuenta solo si el token trae
+  `amr = mfa` (claim opcional habilitado en el app registration).
+- Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
+  (`FireForce.Client/Services`), nunca los claims a mano ni Graph.
+- Las reglas viven en `FireForce.Core/Services/Cuentas` (`CuentaService`, `ValidadorDeContrasena`,
+  `FabricaDeClaimsDeUsuario`). El orden del ingreso (contraseña temporal → segundo factor →
+  sesión) está en un solo lugar: `FlujoDeIngreso`.
+- La pantalla **Cuentas** (`/fire-force/cuentas`, secretaría y administrador) usa
+  `IGestionDeCuentas`. Cada operación revalida permisos: **solo un administrador puede tocar una
+  cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
+  servicio abre un scope propio por operación.
+- **Las altas de personal son manuales**: nombre y apellido se tipean. El correo institucional
+  (`Personal.UPN`) y `Personal.EntraId` son opcionales; las fichas nuevas nacen sin `EntraId`. Al
+  dar de alta se crea la cuenta, y al editar la cuenta sigue a la ficha (nombre y DNI).
+- Las contraseñas las entrega secretaría: son temporales (`Usuario.DebeCambiarContrasena`) y se
+  cambian en el primer ingreso. No hay autorregistro ni recuperación por correo.
+
 ### Otros detalles
 
 - DbContext registrado con `AddDbContextFactory<BomberosDbContext>`; los servicios reciben el
   `BomberosDbContext` por inyección (scoped).
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
-- Autorización por roles de Entra ID mediante políticas: `AdminOnly` (rol `administrador`) y
+- Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
   `SecretariaOrAdmin` (`secretaria` o `administrador`).
+- En desarrollo, `Autenticacion:Deshabilitada` saltea el ingreso con un usuario ficticio con todos
+  los roles (solo vale si además el entorno es Development). Para probar el ingreso real, levantá
+  la app con `--Autenticacion:Deshabilitada=false`.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
 ## Despliegue

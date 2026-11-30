@@ -1,0 +1,100 @@
+@using FireForce.Client.Helpers
+
+@inject IMessageService Mensajes
+
+@* Foto de una ficha de personal: muestra la actual (o un ícono) y permite elegir una nueva.
+   Solo elige y previsualiza; guardarla es responsabilidad del formulario que lo contiene.
+   Los estilos son los de .abm-page--personal-form en wwwroot/css/abm.css. *@
+
+<div class="profile-photo-container">
+    <div class="photo-preview">
+        @if (UrlParaMostrar is not null)
+        {
+            <Avatar Src="@UrlParaMostrar" Alt="Foto de perfil" Size="@("10rem")" />
+        }
+        else
+        {
+            <Avatar Icon="@IconType.Outline.User" Size="@("10rem")" />
+        }
+    </div>
+    <div class="upload-actions">
+        <Button Type="@ButtonType.Default" Loading="@cargando">
+            <label for="@idDelInput" style="cursor: pointer; margin: 0;">
+                <Icon Type="upload" /> @(UrlParaMostrar is null ? "Cargar foto" : "Cambiar foto")
+                <InputFile OnChange="AlElegirArchivo" id="@idDelInput" accept=".jpg,.jpeg,.png" style="display: none;" />
+            </label>
+        </Button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Tamaño máximo de la foto: 5 MB, el mismo límite que las fotos de los móviles.</summary>
+    private const long TamanoMaximo = 5 * 1024 * 1024;
+
+    private static readonly string[] ExtensionesPermitidas = { ".jpg", ".jpeg", ".png" };
+
+    /// <summary>URL de la foto ya guardada, si la ficha tiene una.</summary>
+    [Parameter] public string? UrlActual { get; set; }
+
+    /// <summary>Se dispara cuando la persona elige una foto válida.</summary>
+    [Parameter] public EventCallback<FotoElegida> OnElegida { get; set; }
+
+    private readonly string idDelInput = $"foto-personal-{Guid.NewGuid():N}";
+    private FotoElegida? elegida;
+    private bool cargando;
+
+    // La foto recién elegida tiene prioridad sobre la guardada.
+    private string? UrlParaMostrar => elegida?.ComoDataUri ?? (string.IsNullOrWhiteSpace(UrlActual) ? null : UrlActual);
+
+    private async Task AlElegirArchivo(InputFileChangeEventArgs e)
+    {
+        var archivo = e.File;
+        var extension = Path.GetExtension(archivo.Name).ToLowerInvariant();
+
+        if (!ExtensionesPermitidas.Contains(extension))
+        {
+            Mensajes.Error("Solo se permiten fotos JPG o PNG.");
+            return;
+        }
+
+        if (archivo.Size > TamanoMaximo)
+        {
+            Mensajes.Error("La foto no puede superar los 5 MB.");
+            return;
+        }
+
+        cargando = true;
+
+        try
+        {
+            using var stream = archivo.OpenReadStream(TamanoMaximo);
+            var base64 = await Base64Helper.StreamToBase64(stream);
+
+            if (string.IsNullOrWhiteSpace(base64))
+            {
+                Mensajes.Error("No se pudo leer la foto.");
+                return;
+            }
+
+            // El tipo sale de la extensión ya validada, no de lo que declara el navegador.
+            var tipo = extension == ".png" ? "image/png" : "image/jpeg";
+            elegida = new FotoElegida(base64, tipo, $"foto_{Guid.NewGuid():N}{extension}");
+
+            await OnElegida.InvokeAsync(elegida);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.Error($"No se pudo cargar la foto: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    /// <summary>Una foto elegida en el formulario, lista para guardar.</summary>
+    public record FotoElegida(string Base64, string TipoImagen, string NombreImagen)
+    {
+        public string ComoDataUri => $"data:{TipoImagen};base64,{Base64}";
+    }
+}

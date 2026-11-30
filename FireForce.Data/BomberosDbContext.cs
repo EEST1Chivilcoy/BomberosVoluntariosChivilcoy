@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Data.Models.Personas.Personal;
 using FireForce.Data.Models.Salidas.Planillas.Servicios;
@@ -22,10 +24,15 @@ using FireForce.Data.Models.Vehiculos;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Data.Models.Otros.Partes;
 using FireForce.Data.Models.Otros.Firmas;
+using FireForce.Data.Models.Usuarios;
 
 namespace FireForce.Data
 {
-    public class BomberosDbContext : DbContext
+    /// <remarks>
+    /// Hereda de <see cref=\"IdentityDbContext{TUser, TRole, TKey}\"/> para que las cuentas de usuario
+    /// (ASP.NET Core Identity) vivan en la misma base y puedan relacionarse con las fichas de personal.
+    /// </remarks>
+    public class BomberosDbContext : IdentityDbContext<Usuario, IdentityRole<int>, int>
     {
         // Personas - Herencia de Personal que heredan de Persona
 
@@ -147,6 +154,17 @@ namespace FireForce.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Obligatorio: configura las tablas de Identity (usuarios, roles, logins externos).
+            base.OnModelCreating(modelBuilder);
+
+            // Una cuenta puede tener varias fichas (ex bombero que integra la comisión).
+            // Borrar la cuenta no borra las fichas: solo las desvincula.
+            modelBuilder.Entity<Personal>()
+                .HasOne(p => p.Usuario)
+                .WithMany(u => u.Fichas)
+                .HasForeignKey(p => p.UsuarioId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             // Relaciónes 1:1
 
             // Relación uno a uno entre Personal e Imagen_Personal

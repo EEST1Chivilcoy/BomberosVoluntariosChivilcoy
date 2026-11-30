@@ -1,4 +1,4 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @using FireForce.Shared.Services
 @inject IconService iconService
 @inject NavigationManager navigationManager
@@ -80,6 +80,9 @@
                 @* Último ítem del menú: el popup se alinea a la derecha del botón
                    para que no quede pegado (o afuera) del borde del navegador. *@
                 <SubMenu Key="herramientas" TitleTemplate="@herramientasCompactTitle" class="compact-submenu" PopupClassName="top-menu-popup" Placement="Placement.BottomRight">
+                    <MenuItem Key="cuentas" OnClick="@(() => navigationManager.NavigateTo("/fire-force/cuentas"))" class="compact-item">
+                        <span class="compact-text">Cuentas</span>
+                    </MenuItem>
                     <MenuItem Key="fuerzas" OnClick="@(() => navigationManager.NavigateTo("/fire-force/FuerzasIntervinientes"))" class="compact-item">
                         <span class="compact-text">Fuerzas Intervinientes</span>
                     </MenuItem>
@@ -176,6 +179,9 @@
                 </SubMenu>
 
                 <SubMenu Key="herramientas" TitleTemplate="@herramientasTitle">
+                    <MenuItem Key="cuentas"><IconTemplate><i class="fa-solid fa-user-lock submenu-icon"></i></IconTemplate>
+                        <ChildContent><a class="menu-link" href="/fire-force/cuentas">Cuentas</a></ChildContent>
+                    </MenuItem>
                     <MenuItem Key="fuerzas"><IconTemplate><i class="fa-solid fa-shield-halved submenu-icon"></i></IconTemplate>
                         <ChildContent><a class="menu-link" href="/fire-force/FuerzasIntervinientes">Fuerzas Intervinientes</a></ChildContent>
                     </MenuItem>
