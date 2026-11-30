@@ -126,7 +126,8 @@ misma cuenta:
 - **DNI y contraseña.** Se habilita con `Login:ContrasenaHabilitada` (apagada en `appsettings.json`).
 - **Ingresar con Microsoft.** Entra ID es un proveedor externo de Identity: solo autentica. El
   enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`; el correo solo sirve para el primer
-  enlace. **Ya no se consulta Microsoft Graph.**
+  enlace. **Ya no se consulta Microsoft Graph.** Los app roles de Entra ID se importan **una sola
+  vez**, en ese primer enlace; después los roles se administran solo en la pantalla Cuentas.
 
 Puntos a respetar:
 
@@ -143,7 +144,14 @@ Puntos a respetar:
 - Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
   (`FireForce.Client/Services`), nunca los claims a mano ni Graph.
 - Las reglas viven en `FireForce.Core/Services/Cuentas` (`CuentaService`, `ValidadorDeContrasena`,
-  `FabricaDeClaimsDeUsuario`).
+  `FabricaDeClaimsDeUsuario`). El orden del ingreso (contraseña temporal → segundo factor →
+  sesión) está en un solo lugar: `FlujoDeIngreso`.
+- La pantalla **Cuentas** (`/fire-force/cuentas`, secretaría y administrador) usa
+  `IGestionDeCuentas`. Cada operación revalida permisos: **solo un administrador puede tocar una
+  cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
+  servicio abre un scope propio por operación.
+- Las contraseñas las entrega secretaría: son temporales (`Usuario.DebeCambiarContrasena`) y se
+  cambian en el primer ingreso. No hay autorregistro ni recuperación por correo.
 
 ### Otros detalles
 
