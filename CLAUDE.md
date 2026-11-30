@@ -71,7 +71,8 @@ No hay proyecto de tests.
   ```bash
   dotnet user-secrets set "ConnectionString" "Server=...;Database=bomberos;User=...;Password=...;" --project FireForce.Core
   ```
-- `appsettings.json` contiene la config de Azure AD (Entra ID), Microsoft Graph y Nominatim (sin secretos).
+- `appsettings.json` contiene la config de Azure AD (Entra ID), la puerta de contraseña (`Login`) y
+  Nominatim (sin secretos).
 
 ## Arquitectura
 
@@ -83,7 +84,7 @@ Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Co
 - **`FireForce.Core`** (`Sdk.Web`) — host ASP.NET Core y **startup project**. `Program.cs` (DI, auth,
   localización, registro de servicios), controladores, las páginas host de Blazor (`Pages/_Host.cshtml`,
   `_Layout.cshtml`) y servicios propios del host: `InitData` (aplica migraciones), Nominatim (geocoding),
-  `EntraIDService`, `CircuitHandlerService`.
+  `CircuitHandlerService`, y las cuentas e inicio de sesión (`Services/Cuentas`, `Pages/Cuenta`).
 - **`FireForce.Client`** (`Sdk.Razor`, Razor Class Library) — la UI Blazor (`Pages`, `Components`,
   `Shared` layouts) **y la mayoría de los servicios de dominio** (`Services/BomberoService.cs`,
   `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá, se **registran** en
@@ -150,6 +151,9 @@ Puntos a respetar:
   `IGestionDeCuentas`. Cada operación revalida permisos: **solo un administrador puede tocar una
   cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
   servicio abre un scope propio por operación.
+- **Las altas de personal son manuales**: nombre y apellido se tipean. El correo institucional
+  (`Personal.UPN`) y `Personal.EntraId` son opcionales; las fichas nuevas nacen sin `EntraId`. Al
+  dar de alta se crea la cuenta, y al editar la cuenta sigue a la ficha (nombre y DNI).
 - Las contraseñas las entrega secretaría: son temporales (`Usuario.DebeCambiarContrasena`) y se
   cambian en el primer ingreso. No hay autorregistro ni recuperación por correo.
 
