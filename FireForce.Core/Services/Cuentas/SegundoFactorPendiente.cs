@@ -45,6 +45,15 @@ namespace FireForce.Core.Services.Cuentas
         }
 
         /// <summary>
+        /// Indica si a quien está a mitad del ingreso todavía le falta cambiar la contraseña
+        /// temporal. Ese paso va antes que el segundo factor, y la misma cookie sirve para los
+        /// dos: las páginas de segundo factor tienen que preguntarlo antes de emitir la sesión,
+        /// porque se pueden abrir escribiendo la dirección a mano.
+        /// </summary>
+        public static async Task<bool> FaltaCambiarContrasenaAsync(HttpContext http, Usuario usuario) =>
+            usuario.DebeCambiarContrasena && await ProveedorAsync(http) is null;
+
+        /// <summary>
         /// Indica si Microsoft informó que la persona completó un segundo factor. Sale del claim
         /// opcional <c>amr</c> del ID token, que hay que tener habilitado en el app registration.
         /// </summary>
