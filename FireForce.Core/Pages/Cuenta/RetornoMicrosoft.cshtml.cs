@@ -1,4 +1,4 @@
-using FireForce.Core.Services.Cuentas;
+﻿using FireForce.Core.Services.Cuentas;
 using FireForce.Data.Models.Usuarios;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -15,13 +15,13 @@ namespace FireForce.Core.Pages.Cuenta
     [AllowAnonymous]
     public class RetornoMicrosoftModel : PageModel
     {
-        private readonly SignInManager<Usuario> _signInManager;
         private readonly ICuentaService _cuentas;
+        private readonly FlujoDeIngreso _flujo;
 
-        public RetornoMicrosoftModel(SignInManager<Usuario> signInManager, ICuentaService cuentas)
+        public RetornoMicrosoftModel(ICuentaService cuentas, FlujoDeIngreso flujo)
         {
-            _signInManager = signInManager;
             _cuentas = cuentas;
+            _flujo = flujo;
         }
 
         public async Task<IActionResult> OnGetAsync(string? returnUrl = null)
@@ -39,35 +39,13 @@ namespace FireForce.Core.Pages.Cuenta
             if (!resultado.Exitoso)
                 return RedirectToPage("/Cuenta/Ingresar", new { error = resultado.CodigoDeError });
 
-            var usuario = resultado.Usuario!;
-            var retorno = RutasDeRetorno.Normalizar(returnUrl, Request);
-
             // Microsoft cuenta como segundo factor solo si informa que lo hubo (claim amr = mfa).
             // Si la cuenta es administrativa y Microsoft la dejó pasar con un solo factor, el
-            // segundo lo pone la app de autenticación del sistema.
-            var conSegundoFactor = SegundoFactorPendiente.MicrosoftHizoMfa(externo.Principal);
-
-            if (!conSegundoFactor && await _cuentas.EsAdministrativoAsync(usuario))
-            {
-                var recordado = usuario.TwoFactorEnabled && await _signInManager.IsTwoFactorClientRememberedAsync(usuario);
-
-                if (!recordado)
-                {
-                    await SegundoFactorPendiente.GuardarAsync(HttpContext, usuario, CuentaService.ProveedorMicrosoft);
-
-                    return RedirectToPage(
-                        usuario.TwoFactorEnabled ? "/Cuenta/SegundoFactor" : "/Cuenta/ConfigurarSegundoFactor",
-                        new { returnUrl = retorno });
-                }
-
-                conSegundoFactor = true;
-            }
-
-            await _signInManager.SignInWithClaimsAsync(
-                usuario, isPersistent: false,
-                SegundoFactorPendiente.ClaimsDeSesion(CuentaService.ProveedorMicrosoft, conSegundoFactor));
-
-            return LocalRedirect(retorno);
+            // segundo lo pone la app de autenticación del sistema: lo resuelve FlujoDeIngreso.
+            return await _flujo.ContinuarAsync(
+                this, resultado.Usuario!, CuentaService.ProveedorMicrosoft,
+                RutasDeRetorno.Normalizar(returnUrl, Request),
+                segundoFactorExterno: SegundoFactorPendiente.MicrosoftHizoMfa(externo.Principal));
         }
     }
 }

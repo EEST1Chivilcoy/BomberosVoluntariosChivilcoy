@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using FireForce.Core.Services.Cuentas;
 using FireForce.Data.Models.Usuarios;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -21,20 +21,20 @@ namespace FireForce.Core.Pages.Cuenta
     {
         private readonly SignInManager<Usuario> _signInManager;
         private readonly UserManager<Usuario> _userManager;
-        private readonly ICuentaService _cuentas;
+        private readonly FlujoDeIngreso _flujo;
         private readonly IConfiguration _configuration;
         private readonly ILogger<IngresarModel> _logger;
 
         public IngresarModel(
             SignInManager<Usuario> signInManager,
             UserManager<Usuario> userManager,
-            ICuentaService cuentas,
+            FlujoDeIngreso flujo,
             IConfiguration configuration,
             ILogger<IngresarModel> logger)
         {
             _signInManager = signInManager;
             _userManager = userManager;
-            _cuentas = cuentas;
+            _flujo = flujo;
             _configuration = configuration;
             _logger = logger;
         }
@@ -105,27 +105,9 @@ namespace FireForce.Core.Pages.Cuenta
                 return Page();
             }
 
-            // Las cuentas administrativas necesitan un segundo factor: el código de la app de
-            // autenticación. Esto se evalúa después de validar la contraseña, para no revelar qué
-            // DNI es administrativo. Quien ya configuró la app la sigue usando aunque deje de ser
-            // administrativo.
-            var necesitaSegundoFactor = usuario.TwoFactorEnabled || await _cuentas.EsAdministrativoAsync(usuario);
-            var dispositivoRecordado = usuario.TwoFactorEnabled && await _signInManager.IsTwoFactorClientRememberedAsync(usuario);
-
-            if (necesitaSegundoFactor && !dispositivoRecordado)
-            {
-                await SegundoFactorPendiente.GuardarAsync(HttpContext, usuario, proveedor: null);
-
-                return RedirectToPage(
-                    usuario.TwoFactorEnabled ? "/Cuenta/SegundoFactor" : "/Cuenta/ConfigurarSegundoFactor",
-                    new { returnUrl = ReturnUrl });
-            }
-
-            await _signInManager.SignInWithClaimsAsync(
-                usuario, isPersistent: false,
-                SegundoFactorPendiente.ClaimsDeSesion(proveedor: null, conSegundoFactor: dispositivoRecordado));
-
-            return LocalRedirect(ReturnUrl);
+            // Qué sigue (contraseña temporal, segundo factor o sesión) lo decide FlujoDeIngreso.
+            // Se evalúa después de validar la contraseña, para no revelar nada de la cuenta antes.
+            return await _flujo.ContinuarAsync(this, usuario, proveedor: null, ReturnUrl);
         }
 
         /// <summary>Puerta 2: cuenta de Microsoft (Entra ID).</summary>

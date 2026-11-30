@@ -25,6 +25,7 @@
 @inject IMessageService message
 @inject IBomberoService BomberoService
 @inject IEntraIDService EntraIDService
+@inject IGestionDeCuentas GestionDeCuentas
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -465,6 +466,8 @@
 
             // Creamos el bombero
             await BomberoService.CrearBomberoAsync(bombero, foto);
+            // La persona ya puede tener cuenta para ingresar: se crea sin contraseña.
+            await GestionDeCuentas.CrearCuentasFaltantesAsync();
             message.Success("Se agregó el bombero.");
             navigationManager.NavigateTo($"/fire-force/personal/bomberos", true);
         }

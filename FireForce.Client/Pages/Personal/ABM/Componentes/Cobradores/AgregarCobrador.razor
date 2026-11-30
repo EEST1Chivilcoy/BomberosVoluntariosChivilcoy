@@ -25,6 +25,7 @@
 @inject IMessageService message
 @inject ICobradorService CobradorService
 @inject IEntraIDService EntraIDService
+@inject IGestionDeCuentas GestionDeCuentas
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -388,6 +389,8 @@
 
             // Creamos el cobrador
             await CobradorService.CrearCobradorAsync(cobrador, foto);
+            // La persona ya puede tener cuenta para ingresar: se crea sin contraseña.
+            await GestionDeCuentas.CrearCuentasFaltantesAsync();
             message.Success("Se agregó el cobrador.");
             navigationManager.NavigateTo($"/fire-force/personal/cobradores", true);
         }

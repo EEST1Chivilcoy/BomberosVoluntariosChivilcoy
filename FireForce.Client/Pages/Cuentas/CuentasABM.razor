@@ -1,0 +1,246 @@
+@page "/fire-force/cuentas"
+
+@using System.Security.Claims
+@using FireForce.Client.Services
+@using FireForce.Shared.Seguridad
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Policy = "SecretariaOrAdmin")]
+
+@inject IGestionDeCuentas GestionDeCuentas
+@inject IMessageService MessageService
+
+@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+<div class="abm-page abm-page--titulo-acciones abm-page--cuentas">
+    <div class="abm-container">
+        <Card Class="abm-main-card">
+            <div class="abm-header-section">
+                <div class="title-container">
+                    <h1 class="main-title">
+                        <Icon Type="lock" Class="title-icon" />
+                        CUENTAS
+                    </h1>
+                </div>
+                <div class="actions-row">
+                    <Input @bind-Value="busqueda" Placeholder="Buscar por nombre o documento" AllowClear Style="max-width: 320px;" />
+                </div>
+            </div>
+            <div class="abm-table-container">
+                <Table TItem="CuentaResumen" DataSource="@CuentasFiltradas" Loading="cargando" PageSize="15" Responsive>
+                    <ColumnDefinitions Context="cuenta">
+                        <PropertyColumn Title="👤 Nombre" Property="c => c.Nombre" Sortable />
+                        <PropertyColumn Title="🪪 Usuario" Property="c => c.NombreDeUsuario" />
+                        <Column TData="string" Title="📋 Fichas">
+                            @(cuenta.Fichas.Count == 0 ? "Sin ficha" : string.Join(", ", cuenta.Fichas))
+                        </Column>
+                        <Column TData="string" Title="📊 Estado">
+                            @if (cuenta.EsAdministrativa)
+                            {
+                                <Tag Color="TagColor.Gold">Administrativa</Tag>
+                            }
+                            @foreach (var rol in cuenta.Roles)
+                            {
+                                <Tag Color="TagColor.Blue">@rol</Tag>
+                            }
+                            @if (cuenta.Bloqueada)
+                            {
+                                <Tag Color="TagColor.Red">Bloqueada</Tag>
+                            }
+                            @if (!cuenta.TieneContrasena)
+                            {
+                                <Tag>Sin contraseña</Tag>
+                            }
+                            else if (cuenta.DebeCambiarContrasena)
+                            {
+                                <Tag Color="TagColor.Orange">Contraseña temporal</Tag>
+                            }
+                            @if (cuenta.TieneSegundoFactor)
+                            {
+                                <Tag Color="TagColor.Green">App configurada</Tag>
+                            }
+                            @if (cuenta.EnlazadaConMicrosoft)
+                            {
+                                <Tag>Microsoft</Tag>
+                            }
+                        </Column>
+                        <ActionColumn Title="⚙️ Acciones" Width="360px">
+                            @if (PuedeModificar(cuenta))
+                            {
+                                <Space Wrap>
+                                    <SpaceItem>
+                                        <Popconfirm Title="@TextoRestablecer(cuenta)"
+                                                    OnConfirm="() => RestablecerContrasena(cuenta)" OkText="Sí" CancelText="No">
+                                            <Button Size="ButtonSize.Small">@(cuenta.TieneContrasena ? "Restablecer contraseña" : "Dar contraseña")</Button>
+                                        </Popconfirm>
+                                    </SpaceItem>
+                                    @if (cuenta.TieneSegundoFactor)
+                                    {
+                                        <SpaceItem>
+                                            <Popconfirm Title="¿Quitar la app de autenticación de esta cuenta? Usalo si perdió el celular."
+                                                        OnConfirm="() => RestablecerSegundoFactor(cuenta)" OkText="Sí" CancelText="No">
+                                                <Button Size="ButtonSize.Small">Quitar app</Button>
+                                            </Popconfirm>
+                                        </SpaceItem>
+                                    }
+                                    @if (cuenta.Bloqueada)
+                                    {
+                                        <SpaceItem>
+                                            <Button Size="ButtonSize.Small" OnClick="() => Desbloquear(cuenta)">Desbloquear</Button>
+                                        </SpaceItem>
+                                    }
+                                    @if (esAdministrador)
+                                    {
+                                        <SpaceItem>
+                                            <Button Size="ButtonSize.Small" OnClick="() => AbrirRoles(cuenta)">Roles</Button>
+                                        </SpaceItem>
+                                    }
+                                </Space>
+                            }
+                            else
+                            {
+                                <span>Solo un administrador puede modificarla</span>
+                            }
+                        </ActionColumn>
+                    </ColumnDefinitions>
+                </Table>
+            </div>
+        </Card>
+    </div>
+</div>
+
+<Modal Title="Contraseña temporal" Visible="contrasenaTemporal is not null" Centered Width="460"
+       WrapClassName="modal-abm modal-cuenta-contrasena" Footer="null" OnCancel="CerrarContrasena">
+    <div class="modal-content-abm">
+        <p>Entregale esta contraseña a <strong>@cuentaDeLaContrasena</strong>. Va a tener que cambiarla en su próximo ingreso.</p>
+        <p class="cuenta-contrasena-temporal">@contrasenaTemporal</p>
+        <p>No se vuelve a mostrar: si la perdés, restablecela de nuevo.</p>
+        <div class="modal-footer-abm">
+            <Button Type="@ButtonType.Primary" OnClick="CerrarContrasena">Ya la anoté</Button>
+        </div>
+    </div>
+</Modal>
+
+<Modal Title="@($"Roles de {cuentaDeRoles?.Nombre}")" Visible="cuentaDeRoles is not null" Centered Width="420"
+       WrapClassName="modal-abm modal-cuenta-roles" Footer="null" OnCancel="() => cuentaDeRoles = null">
+    <div class="modal-content-abm">
+        <CheckboxGroup TValue="string" Options="opcionesDeRoles" @bind-Value="rolesElegidos" />
+        <div class="modal-footer-abm">
+            <Button Type="@ButtonType.Primary" OnClick="GuardarRoles">Guardar</Button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? EstadoDeAutenticacion { get; set; }
+
+    private List<CuentaResumen> cuentas = new();
+    private bool cargando = true;
+    private string? busqueda;
+
+    private ClaimsPrincipal actor = new();
+    private bool esAdministrador;
+
+    private string? contrasenaTemporal;
+    private string? cuentaDeLaContrasena;
+
+    private CuentaResumen? cuentaDeRoles;
+    private string[] rolesElegidos = Array.Empty<string>();
+
+    private readonly CheckboxOption<string>[] opcionesDeRoles = RolesDeCuenta.Administrativos
+        .Select(r => new CheckboxOption<string> { Label = r, Value = r })
+        .ToArray();
+
+    private IEnumerable<CuentaResumen> CuentasFiltradas => string.IsNullOrWhiteSpace(busqueda)
+        ? cuentas
+        : cuentas.Where(c => c.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                          || c.NombreDeUsuario.Contains(busqueda, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (EstadoDeAutenticacion is not null)
+        {
+            actor = (await EstadoDeAutenticacion).User;
+            esAdministrador = actor.IsInRole(RolesDeCuenta.Administrador);
+        }
+
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        cuentas = (await GestionDeCuentas.ListarAsync()).ToList();
+        cargando = false;
+    }
+
+    // Misma regla que valida el servicio: una cuenta con roles solo la toca un administrador.
+    private bool PuedeModificar(CuentaResumen cuenta) => esAdministrador || cuenta.Roles.Count == 0;
+
+    private static string TextoRestablecer(CuentaResumen cuenta) => cuenta.TieneContrasena
+        ? "¿Generar una contraseña temporal nueva? La actual deja de servir."
+        : "¿Generar una contraseña temporal para que pueda ingresar con su documento?";
+
+    private async Task RestablecerContrasena(CuentaResumen cuenta)
+    {
+        var resultado = await GestionDeCuentas.RestablecerContrasenaAsync(actor, cuenta.Id);
+        if (!Informar(resultado, null))
+            return;
+
+        cuentaDeLaContrasena = cuenta.Nombre;
+        contrasenaTemporal = resultado.ContrasenaTemporal;
+        await Cargar();
+    }
+
+    private void CerrarContrasena()
+    {
+        contrasenaTemporal = null;
+        cuentaDeLaContrasena = null;
+    }
+
+    private async Task RestablecerSegundoFactor(CuentaResumen cuenta)
+    {
+        if (Informar(await GestionDeCuentas.RestablecerSegundoFactorAsync(actor, cuenta.Id), "Se quitó la app de autenticación."))
+            await Cargar();
+    }
+
+    private async Task Desbloquear(CuentaResumen cuenta)
+    {
+        if (Informar(await GestionDeCuentas.DesbloquearAsync(actor, cuenta.Id), "Cuenta desbloqueada."))
+            await Cargar();
+    }
+
+    private void AbrirRoles(CuentaResumen cuenta)
+    {
+        cuentaDeRoles = cuenta;
+        rolesElegidos = cuenta.Roles.ToArray();
+    }
+
+    private async Task GuardarRoles()
+    {
+        if (cuentaDeRoles is null)
+            return;
+
+        var resultado = await GestionDeCuentas.CambiarRolesAsync(actor, cuentaDeRoles.Id, rolesElegidos);
+        cuentaDeRoles = null;
+
+        if (Informar(resultado, "Roles actualizados. Valen desde el próximo ingreso de esa cuenta."))
+            await Cargar();
+    }
+
+    // Los toasts van sin await: la Task de Ant se completa recién cuando el toast desaparece.
+    private bool Informar(ResultadoDeCuenta resultado, string? mensajeDeExito)
+    {
+        if (!resultado.Exitoso)
+        {
+            MessageService.Error(resultado.Error ?? "No se pudo completar la operación.");
+            return false;
+        }
+
+        if (mensajeDeExito is not null)
+            MessageService.Success(mensajeDeExito);
+
+        return true;
+    }
+}

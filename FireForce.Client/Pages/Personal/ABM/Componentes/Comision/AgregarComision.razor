@@ -25,6 +25,7 @@
 @inject MicrosoftIdentityConsentAndConditionalAccessHandler ConsentHandler
 @inject IMessageService message
 @inject IEntraIDService EntraIDService
+@inject IGestionDeCuentas GestionDeCuentas
 @inject IComisionDirectivaService ComisionDirectivaService
 
 @using Microsoft.AspNetCore.Authorization
@@ -387,6 +388,8 @@
 
             // Creamos el ComisionDirectiva
             await ComisionDirectivaService.CrearComisionDirectivaAsync(comisionDirectiva, foto);
+            // La persona ya puede tener cuenta para ingresar: se crea sin contraseña.
+            await GestionDeCuentas.CrearCuentasFaltantesAsync();
             message.Success("Se agregó el comisión directiva.");
             navigationManager.NavigateTo($"/fire-force/personal/comisiondirectiva", true);
         }
