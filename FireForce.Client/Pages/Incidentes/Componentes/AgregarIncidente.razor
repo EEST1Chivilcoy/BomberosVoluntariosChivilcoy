@@ -70,16 +70,7 @@ else
         }
 
         <FormItem Label="¿Quién lo reporta?">
-            <Select TItem="PersonaOpcion"
-                    TItemValue="int"
-                    DataSource="@solicitantes"
-                    Value="@modelo.SolicitanteId"
-                    ValueChanged="OnSolicitanteChanged"
-                    LabelName="@nameof(PersonaOpcion.Etiqueta)"
-                    ValueName="@nameof(PersonaOpcion.Id)"
-                    Placeholder="Seleccioná la persona"
-                    EnableSearch
-                    Style="width:100%" />
+            <Input Value="@(actor?.Nombre ?? "—")" Disabled />
         </FormItem>
 
         <FormItem Label="Categoría">
@@ -88,10 +79,19 @@ else
                         Style="width:100%" />
         </FormItem>
 
+        @if (!estaCargando && actor is null)
+        {
+            <Alert Type="@AlertType.Warning"
+                   Message="Tu cuenta no tiene una ficha de personal."
+                   Description="Podés ver los incidentes, pero para registrar uno hace falta una ficha de bombero, cobrador o comisión directiva."
+                   ShowIcon="true"
+                   Style="margin-bottom:16px;" />
+        }
+
         @if (modelo.SolicitanteId > 0 && !modelo.SolicitanteEsBombero)
         {
             <Alert Type="@AlertType.Info"
-                   Message="Quien reporta no es bombero."
+                   Message="No sos bombero."
                    Description="Solo puede registrar novedades, y las novedades no otorgan firmas."
                    ShowIcon="true"
                    Style="margin-bottom:16px;" />
@@ -138,7 +138,7 @@ else
 
     private List<VehiculoSalida> moviles = new();
     private List<Dependencia> dependencias = new();
-    private List<PersonaOpcion> solicitantes = new();
+    private ActorDeIncidentes? actor;
     private List<string> erroresDeCoherencia = new();
 
     private bool estaCargando = true;
@@ -153,8 +153,9 @@ else
             moviles = await IncidenteService.ObtenerMovilesDisponiblesAsync();
             dependencias = await IncidenteService.ObtenerDependenciasAsync();
 
-            var personas = await IncidenteService.ObtenerSolicitantesAsync();
-            solicitantes = personas.Select(PersonaOpcion.Desde).ToList();
+            // Quien reporta es quien tiene la sesión iniciada; no se elige.
+            actor = await IncidenteService.ObtenerActorAsync();
+            AplicarActor();
         }
         catch (Exception ex)
         {
@@ -166,16 +167,14 @@ else
         }
     }
 
-    private void OnSolicitanteChanged(int solicitanteId)
+    private void AplicarActor()
     {
-        modelo.SolicitanteId = solicitanteId;
-
-        var opcion = solicitantes.FirstOrDefault(s => s.Id == solicitanteId);
-        modelo.SolicitanteEsBombero = opcion?.EsBombero ?? false;
+        modelo.SolicitanteId = actor?.SolicitanteId ?? 0;
+        modelo.SolicitanteEsBombero = actor?.EsBombero ?? false;
 
         // Si no es bombero solo puede reportar novedades: se ajusta la categoría en el momento
         // para no dejar el formulario en un estado que el servicio va a rechazar.
-        if (!modelo.SolicitanteEsBombero)
+        if (actor is not null && !actor.EsBombero)
         {
             modelo.Categoria = CategoriaIncidente.Novedad;
         }
@@ -200,6 +199,7 @@ else
             await IncidenteService.CrearIncidenteAsync(incidente);
 
             modelo = new IncidenteFormViewModel();
+            AplicarActor();
             await OnFinishCallback.InvokeAsync();
 
             // Sin await: esperar la Task del toast (~3 s hasta que desaparece) demoraba el
@@ -213,30 +213,6 @@ else
         finally
         {
             estaGuardando = false;
-        }
-    }
-
-    /// <summary>
-    /// Opción del selector de solicitantes. Se arma acá porque el selector necesita una etiqueta
-    /// ya resuelta y saber si la persona es bombero, que es lo que habilita las categorías.
-    /// </summary>
-    public class PersonaOpcion
-    {
-        public int Id { get; set; }
-        public string Etiqueta { get; set; } = string.Empty;
-        public bool EsBombero { get; set; }
-
-        public static PersonaOpcion Desde(Persona persona)
-        {
-            var esBombero = persona is Bombero;
-            var nombre = $"{persona.Apellido}, {persona.Nombre}".Trim(' ', ',');
-
-            return new PersonaOpcion
-            {
-                Id = persona.PersonaId,
-                Etiqueta = esBombero ? $"{nombre} (bombero)" : nombre,
-                EsBombero = esBombero
-            };
         }
     }
 }

@@ -67,7 +67,7 @@ else
         <p class="abm-detalle-valor">@incidente.Descripcion</p>
     </div>
 
-    @if (!incidente.EstaResuelto)
+    @if (!incidente.EstaResuelto && EsEncargadoDelIncidente)
     {
         <div class="abm-detalle-seccion">
             <div class="abm-detalle-titulo"><Icon Type="thunderbolt" /> Acciones del encargado</div>
@@ -338,6 +338,9 @@ else
             var entidad = await IncidenteService.ObtenerIncidentePorIdAsync(IncidenteId);
             incidente = entidad.ToIncidenteViewModel();
 
+            // Las acciones se muestran solo a quien corresponde; el servicio vuelve a validarlo.
+            actor ??= await IncidenteService.ObtenerActorAsync();
+
             if (dependencias.Count == 0)
             {
                 dependencias = await IncidenteService.ObtenerDependenciasAsync();
@@ -373,7 +376,6 @@ else
     private void AbrirDerivacion(TareaViewModel? tareaPadre)
     {
         derivacion = new DerivacionViewModel { TareaPadreId = tareaPadre?.Id };
-        autorAccionId = tareaPadre?.EncargadoId ?? incidente?.EncargadoId ?? 0;
         modalDerivarVisible = true;
     }
 
@@ -391,14 +393,14 @@ else
         var firmas = incidente?.PuedeRecibirFirmas == true ? resolucion.CantidadFirmas : 0;
 
         await EjecutarAsync(
-            () => IncidenteService.AprobarIncidenteAsync(IncidenteId, EncargadoDelIncidente, firmas, resolucion.Observaciones),
+            () => IncidenteService.AprobarIncidenteAsync(IncidenteId, firmas, resolucion.Observaciones),
             "El incidente se aprobó correctamente.");
     }
 
     private async Task OnRechazar(EditContext contexto)
     {
         await EjecutarAsync(
-            () => IncidenteService.RechazarIncidenteAsync(IncidenteId, EncargadoDelIncidente, resolucion.Observaciones),
+            () => IncidenteService.RechazarIncidenteAsync(IncidenteId, resolucion.Observaciones),
             "El incidente se rechazó.");
     }
 
@@ -406,7 +408,7 @@ else
     {
         await EjecutarAsync(
             () => IncidenteService.DerivarIncidenteAsync(
-                IncidenteId, autorAccionId, derivacion.DependenciaDestinoId,
+                IncidenteId, derivacion.DependenciaDestinoId,
                 derivacion.Nombre, derivacion.Descripcion, derivacion.TareaPadreId),
             "El incidente se derivó correctamente.");
     }
@@ -431,7 +433,7 @@ else
 
         await EjecutarAsync(
             () => IncidenteService.CambiarEstadoTareaAsync(
-                tarea.Id, cambioEstado.Estado, tarea.EncargadoId, cambioEstado.Observaciones),
+                tarea.Id, cambioEstado.Estado, cambioEstado.Observaciones),
             "Se actualizó el estado de la tarea.");
     }
 
@@ -467,15 +469,10 @@ else
         }
     }
 
-    /// <summary>
-    /// Con Entra ID deshabilitado no hay usuario real logueado, así que como autor de aprobar y
-    /// rechazar se registra al encargado del incidente, que es quien debería ejecutarlas.
-    /// Cuando vuelva la autenticación, esto tiene que salir del usuario logueado.
-    /// </summary>
-    private int EncargadoDelIncidente => incidente?.EncargadoId ?? 0;
+    /// <summary>Quién tiene la sesión iniciada; define qué acciones se le muestran.</summary>
+    private ActorDeIncidentes? actor;
 
-    /// <summary>Autor de la derivación en curso; se fija al abrir el modal de derivar.</summary>
-    private int autorAccionId;
+    private bool EsEncargadoDelIncidente => incidente is not null && actor?.EsEncargado(incidente.EncargadoId) == true;
 
     private RenderFragment RenderTareas(List<TareaViewModel> tareas) =>@<text>
         @foreach (var tarea in tareas)
@@ -498,7 +495,7 @@ else
                                 @tarea.Estado.GetDisplayName()
                             </span>
                         </SpaceItem>
-                        @if (incidente is not null && !incidente.EstaResuelto)
+                        @if (incidente is not null && !incidente.EstaResuelto && actor?.EsEncargado(tarea.EncargadoId) == true)
                         {
                             <SpaceItem>
                                 <Button Size="@ButtonSize.Small" OnClick="() => AbrirCambioEstado(tarea)">

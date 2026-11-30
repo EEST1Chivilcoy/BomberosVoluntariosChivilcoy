@@ -40,46 +40,109 @@ namespace FireForce.Client.Services
         Task<IncidenteBase> ObtenerIncidentePorIdAsync(int incidenteId);
 
         /// <summary>
-        /// Registra un incidente nuevo. El encargado se resuelve solo a partir del móvil o de la
-        /// dependencia afectada; no se recibe por parámetro.
+        /// Quién está usando el módulo, visto desde Incidentes: con qué ficha reporta y de qué es
+        /// encargado. Devuelve <c>null</c> si la cuenta no tiene una ficha de personal (o si no
+        /// hay sesión): esa cuenta puede mirar, pero no reportar ni resolver.
+        /// </summary>
+        Task<ActorDeIncidentes?> ObtenerActorAsync();
+
+        /// <summary>
+        /// Registra un incidente nuevo. Ni el solicitante ni el encargado se reciben por parámetro:
+        /// el solicitante es quien tiene la sesión iniciada y el encargado sale del móvil o de la
+        /// dependencia afectada.
         /// </summary>
         Task CrearIncidenteAsync(IncidenteBase incidente);
 
         /// <summary>
         /// Aprueba el incidente y otorga <paramref name="cantidadFirmas"/> firmas al solicitante.
+        /// Solo lo puede hacer el encargado del incidente.
         /// </summary>
-        Task AprobarIncidenteAsync(int incidenteId, int autorId, int cantidadFirmas, string? observaciones = null);
+        Task AprobarIncidenteAsync(int incidenteId, int cantidadFirmas, string? observaciones = null);
 
-        /// <summary>Rechaza el incidente. No otorga firmas.</summary>
-        Task RechazarIncidenteAsync(int incidenteId, int autorId, string? observaciones = null);
+        /// <summary>Rechaza el incidente. No otorga firmas. Solo lo puede hacer su encargado.</summary>
+        Task RechazarIncidenteAsync(int incidenteId, string? observaciones = null);
 
         /// <summary>
         /// Deriva el incidente a otro departamento creando una tarea. Si se indica
-        /// <paramref name="tareaPadreId"/>, la nueva tarea queda como subtarea de esa.
+        /// <paramref name="tareaPadreId"/>, la nueva tarea queda como subtarea de esa. Deriva el
+        /// encargado del incidente o, si hay tarea padre, el encargado de esa tarea.
         /// </summary>
-        Task<Tarea> DerivarIncidenteAsync(int incidenteId, int autorId, int dependenciaDestinoId,
+        Task<Tarea> DerivarIncidenteAsync(int incidenteId, int dependenciaDestinoId,
             string nombre, string descripcion, int? tareaPadreId = null);
 
-        /// <summary>Cambia el estado de una tarea y lo registra en la bitácora del incidente.</summary>
-        Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, int autorId, string? observaciones = null);
+        /// <summary>
+        /// Cambia el estado de una tarea y lo registra en la bitácora del incidente. Solo lo puede
+        /// hacer el encargado de la tarea.
+        /// </summary>
+        Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, string? observaciones = null);
 
         /// <summary>Móviles y embarcaciones de la flota que tienen encargado asignado.</summary>
         Task<List<VehiculoSalida>> ObtenerMovilesDisponiblesAsync();
 
         /// <summary>Dependencias que pueden recibir un incidente o una derivación.</summary>
         Task<List<Dependencia>> ObtenerDependenciasAsync();
+    }
 
-        /// <summary>Personas que pueden figurar como solicitantes.</summary>
-        Task<List<Persona>> ObtenerSolicitantesAsync();
+    /// <summary>
+    /// La persona con sesión iniciada, vista desde el módulo de Incidentes.
+    /// </summary>
+    /// <param name="SolicitanteId">Ficha con la que reporta: la de bombero si tiene, o la que tenga.</param>
+    /// <param name="EsBombero">Los que no son bomberos solo pueden reportar novedades.</param>
+    /// <param name="Fichas">Todas las fichas de la cuenta; se usan para saber de qué es encargada.</param>
+    public record ActorDeIncidentes(int SolicitanteId, string Nombre, bool EsBombero, IReadOnlySet<int> Fichas)
+    {
+        /// <summary>Indica si esta persona es el encargado identificado por <paramref name="encargadoId"/>.</summary>
+        public bool EsEncargado(int encargadoId) => Fichas.Contains(encargadoId);
     }
 
     public class IncidenteService : IIncidenteService
     {
         private readonly IDbContextFactory<BomberosDbContext> _contextFactory;
+        private readonly IUsuarioActual _usuarioActual;
 
-        public IncidenteService(IDbContextFactory<BomberosDbContext> contextFactory)
+        public IncidenteService(IDbContextFactory<BomberosDbContext> contextFactory, IUsuarioActual usuarioActual)
         {
             _contextFactory = contextFactory;
+            _usuarioActual = usuarioActual;
+        }
+
+        // ---------------------------------------------------------------------
+        //  Quién actúa
+        // ---------------------------------------------------------------------
+
+        public async Task<ActorDeIncidentes?> ObtenerActorAsync()
+        {
+            var cuenta = await _usuarioActual.ObtenerAsync();
+            if (cuenta is null || cuenta.Fichas.Count == 0)
+            {
+                return null;
+            }
+
+            // Se reporta con la ficha de bombero si la hay: es la única que puede recibir firmas.
+            var ficha = cuenta.FichaDeBombero ?? cuenta.Fichas[0];
+
+            return new ActorDeIncidentes(
+                ficha.PersonaId,
+                ficha.NombreCompleto,
+                EsBombero: cuenta.FichaDeBombero is not null,
+                cuenta.Fichas.Select(f => f.PersonaId).ToHashSet());
+        }
+
+        /// <summary>
+        /// Devuelve la ficha con la que el usuario actual actúa como encargado, o corta la
+        /// operación si no lo es. La pantalla ya oculta las acciones a quien no corresponde, pero
+        /// la autoridad es este servicio: el autor nunca llega como dato desde la pantalla.
+        /// </summary>
+        private async Task<int> RequerirEncargadoAsync(int encargadoId, string accion)
+        {
+            var actor = await ObtenerActorAsync();
+
+            if (actor is null || !actor.EsEncargado(encargadoId))
+            {
+                throw new InvalidOperationException($"Solo el encargado puede {accion}.");
+            }
+
+            return encargadoId;
         }
 
         // ---------------------------------------------------------------------
@@ -154,16 +217,6 @@ namespace FireForce.Client.Services
                 .ToListAsync();
         }
 
-        public async Task<List<Persona>> ObtenerSolicitantesAsync()
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            return await context.Set<Persona>()
-                .OrderBy(p => p.Apellido).ThenBy(p => p.Nombre)
-                .AsNoTracking()
-                .ToListAsync();
-        }
-
         // ---------------------------------------------------------------------
         //  Alta
         // ---------------------------------------------------------------------
@@ -171,6 +224,13 @@ namespace FireForce.Client.Services
         public async Task CrearIncidenteAsync(IncidenteBase incidente)
         {
             ArgumentNullException.ThrowIfNull(incidente);
+
+            // Quién reporta no viene de la pantalla: es quien tiene la sesión iniciada.
+            var actor = await ObtenerActorAsync()
+                ?? throw new InvalidOperationException(
+                    "Tu cuenta no tiene una ficha de personal asociada, así que no puede registrar incidentes.");
+
+            incidente.SolicitanteId = actor.SolicitanteId;
 
             // --- Paso A: validaciones baratas (en memoria) ---
             incidente.Fecha = DateTime.Now;
@@ -217,7 +277,7 @@ namespace FireForce.Client.Services
         //  Resolución
         // ---------------------------------------------------------------------
 
-        public async Task AprobarIncidenteAsync(int incidenteId, int autorId, int cantidadFirmas, string? observaciones = null)
+        public async Task AprobarIncidenteAsync(int incidenteId, int cantidadFirmas, string? observaciones = null)
         {
             if (cantidadFirmas < 0)
             {
@@ -227,6 +287,7 @@ namespace FireForce.Client.Services
             await using var context = await _contextFactory.CreateDbContextAsync();
 
             var incidente = await ObtenerParaResolverAsync(context, incidenteId);
+            var autorId = await RequerirEncargadoAsync(incidente.EncargadoId, "aprobar el incidente");
 
             if (cantidadFirmas > 0)
             {
@@ -261,11 +322,12 @@ namespace FireForce.Client.Services
             await context.SaveChangesAsync();
         }
 
-        public async Task RechazarIncidenteAsync(int incidenteId, int autorId, string? observaciones = null)
+        public async Task RechazarIncidenteAsync(int incidenteId, string? observaciones = null)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
 
             var incidente = await ObtenerParaResolverAsync(context, incidenteId);
+            var autorId = await RequerirEncargadoAsync(incidente.EncargadoId, "rechazar el incidente");
 
             incidente.Estado = EstadoIncidente.Desaprobado;
             incidente.CantidadFirmas = 0;
@@ -284,7 +346,7 @@ namespace FireForce.Client.Services
         //  Derivación (tareas)
         // ---------------------------------------------------------------------
 
-        public async Task<Tarea> DerivarIncidenteAsync(int incidenteId, int autorId, int dependenciaDestinoId,
+        public async Task<Tarea> DerivarIncidenteAsync(int incidenteId, int dependenciaDestinoId,
             string nombre, string descripcion, int? tareaPadreId = null)
         {
             if (string.IsNullOrWhiteSpace(nombre))
@@ -306,16 +368,23 @@ namespace FireForce.Client.Services
                 .FirstOrDefaultAsync(d => d.DependenciaId == dependenciaDestinoId)
                 ?? throw new KeyNotFoundException($"No se encontró la dependencia con el ID {dependenciaDestinoId}.");
 
+            // Deriva quien tiene el asunto en ese momento: el encargado del incidente o, en una
+            // cadena de derivaciones, el encargado de la tarea que se está derivando.
+            int autorId;
+
             if (tareaPadreId.HasValue)
             {
-                var perteneceAlIncidente = await context.Tareas
-                    .AnyAsync(t => t.Id == tareaPadreId.Value && t.IncidenteId == incidenteId);
-
-                if (!perteneceAlIncidente)
-                {
-                    throw new InvalidOperationException(
+                var tareaPadre = await context.Tareas
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == tareaPadreId.Value && t.IncidenteId == incidenteId)
+                    ?? throw new InvalidOperationException(
                         "La tarea padre indicada no pertenece a este incidente.");
-                }
+
+                autorId = await RequerirEncargadoAsync(tareaPadre.EncargadoId, "derivar esta tarea");
+            }
+            else
+            {
+                autorId = await RequerirEncargadoAsync(incidente.EncargadoId, "derivar el incidente");
             }
 
             var tarea = new Tarea
@@ -351,7 +420,7 @@ namespace FireForce.Client.Services
             return tarea;
         }
 
-        public async Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, int autorId, string? observaciones = null)
+        public async Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, string? observaciones = null)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
 
@@ -368,6 +437,8 @@ namespace FireForce.Client.Services
                 throw new InvalidOperationException(
                     $"El incidente ya fue resuelto ({tarea.Incidente.Estado.GetDisplayName()}) y sus tareas no admiten cambios.");
             }
+
+            var autorId = await RequerirEncargadoAsync(tarea.EncargadoId, "cambiar el estado de esta tarea");
 
             if (tarea.Estado == nuevoEstado)
             {

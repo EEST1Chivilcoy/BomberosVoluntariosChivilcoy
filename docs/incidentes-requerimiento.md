@@ -274,11 +274,13 @@ encargado original del incidente.
 
 ## 8. Deuda técnica conocida
 
-- **Autoría real de las acciones**: mientras Entra ID esté deshabilitado, como autor de
-  aprobar/rechazar se registra el encargado del incidente, y de las derivaciones el encargado del
-  eslabón correspondiente de la cadena — que es quien *debería* ejecutarlas. Cuando vuelva la
-  autenticación hay que (a) tomar el autor del usuario logueado y (b) **autorizar** que solo el
-  encargado correspondiente vea las acciones. Hoy cualquiera que entre a la página puede aprobar.
+- ~~**Autoría real de las acciones**~~ → **RESUELTO (2026-11-30)** con el login nuevo (ver
+  "Cuentas e inicio de sesión" en `CLAUDE.md`). El solicitante es quien tiene la sesión iniciada
+  y ya no se elige de una lista. Aprobar, rechazar y derivar solo los puede ejecutar el encargado
+  del incidente; cambiar el estado o derivar una tarea, el encargado de esa tarea. El servicio
+  resuelve al autor con `IUsuarioActual` y valida el permiso en cada operación: el autor nunca
+  llega como dato desde la pantalla. Una cuenta sin ficha de personal puede mirar, pero no
+  reportar ni resolver.
 - **Sin concurrencia optimista**: si dos personas resuelven el mismo incidente a la vez, gana el
   último sin aviso. Es el patrón de todo el repo; si se encara, encararlo global.
 - **Preguntas de negocio menores, hoy permisivas**: ¿se puede derivar al mismo departamento del
