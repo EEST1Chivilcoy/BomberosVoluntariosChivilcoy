@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data.Models.Personas.Personal.Componentes;
+using FireForce.Data.Models.Usuarios;
 using FireForce.Data.Models.Vehiculos;
 using FireForce.Shared.Enums;
 
@@ -80,5 +81,16 @@ namespace FireForce.Data.Models.Personas.Personal
         /// Fecha en la que se realizó la aceptación. Puede ser nula.
         /// </summary>
         public DateTime? FechaAceptacion { get; set; }
+
+        /// <summary>
+        /// Cuenta de usuario a la que pertenece esta ficha. Es nula mientras la persona no tenga
+        /// una cuenta para ingresar al sistema.
+        /// </summary>
+        public int? UsuarioId { get; set; }
+
+        /// <summary>
+        /// Navegación a la cuenta de usuario dueña de esta ficha.
+        /// </summary>
+        public Usuario? Usuario { get; set; }
     }
 }
