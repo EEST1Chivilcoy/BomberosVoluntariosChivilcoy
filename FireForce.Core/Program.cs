@@ -147,6 +147,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.IsEssential = true;
 });
 
+// "No volver a pedir el código en este dispositivo": dura 30 días.
+builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(
+    IdentityConstants.TwoFactorRememberMeScheme,
+    options => options.ExpireTimeSpan = TimeSpan.FromDays(30));
+
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddAuthorization(options =>

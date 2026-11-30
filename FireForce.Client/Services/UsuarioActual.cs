@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using FireForce.Data;
 using FireForce.Data.Models.Personas.Personal;
 using FireForce.Shared.Enums;
@@ -28,11 +28,13 @@ namespace FireForce.Client.Services
 
     /// <summary>Datos de la cuenta con sesión iniciada.</summary>
     /// <param name="MetodoDeIngreso">Cómo inició la sesión: <c>pwd</c> (contraseña) o <c>Microsoft</c>.</param>
+    /// <param name="ConSegundoFactor">Si el ingreso incluyó un segundo factor (app de autenticación o el de Microsoft).</param>
     public record DatosDeUsuarioActual(
         int UsuarioId,
         string NombreParaMostrar,
         bool EsAdministrativo,
         string? MetodoDeIngreso,
+        bool ConSegundoFactor,
         IReadOnlyList<string> Roles,
         IReadOnlyList<FichaDeUsuario> Fichas)
     {
@@ -92,6 +94,7 @@ namespace FireForce.Client.Services
                 usuario.FindFirstValue(ClaimsDeCuenta.NombreParaMostrar) ?? "Usuario",
                 usuario.HasClaim(ClaimsDeCuenta.Administrativo, "true"),
                 usuario.FindFirstValue(ClaimTypes.AuthenticationMethod),
+                usuario.HasClaim("amr", "mfa"),
                 usuario.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList(),
                 fichas);
         }

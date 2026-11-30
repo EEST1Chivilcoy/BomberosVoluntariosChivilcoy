@@ -136,7 +136,10 @@ Puntos a respetar:
   integra la comisión conserva las dos con el mismo DNI. También puede no tener ninguna.
 - **Cuenta administrativa** = tiene rol `administrador`/`secretaria` **o** es encargada de una
   dependencia o de un móvil. "Encargado" no es un rol asignado: sale de los datos
-  (`CuentaService.EsAdministrativoAsync`). Las administrativas necesitan segundo factor.
+  (`CuentaService.EsAdministrativoAsync`). Las administrativas necesitan **segundo factor**: el
+  código de la app de autenticación (TOTP de Identity, páginas `Cuenta/SegundoFactor` y
+  `Cuenta/ConfigurarSegundoFactor`) o el de Microsoft, que cuenta solo si el token trae
+  `amr = mfa` (claim opcional habilitado en el app registration).
 - Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
   (`FireForce.Client/Services`), nunca los claims a mano ni Graph.
 - Las reglas viven en `FireForce.Core/Services/Cuentas` (`CuentaService`, `ValidadorDeContrasena`,

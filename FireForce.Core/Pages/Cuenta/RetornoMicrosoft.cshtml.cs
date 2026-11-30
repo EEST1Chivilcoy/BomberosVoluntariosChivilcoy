@@ -39,10 +39,35 @@ namespace FireForce.Core.Pages.Cuenta
             if (!resultado.Exitoso)
                 return RedirectToPage("/Cuenta/Ingresar", new { error = resultado.CodigoDeError });
 
-            await _signInManager.SignInAsync(
-                resultado.Usuario!, isPersistent: false, authenticationMethod: CuentaService.ProveedorMicrosoft);
+            var usuario = resultado.Usuario!;
+            var retorno = RutasDeRetorno.Normalizar(returnUrl, Request);
 
-            return LocalRedirect(RutasDeRetorno.Normalizar(returnUrl, Request));
+            // Microsoft cuenta como segundo factor solo si informa que lo hubo (claim amr = mfa).
+            // Si la cuenta es administrativa y Microsoft la dejó pasar con un solo factor, el
+            // segundo lo pone la app de autenticación del sistema.
+            var conSegundoFactor = SegundoFactorPendiente.MicrosoftHizoMfa(externo.Principal);
+
+            if (!conSegundoFactor && await _cuentas.EsAdministrativoAsync(usuario))
+            {
+                var recordado = usuario.TwoFactorEnabled && await _signInManager.IsTwoFactorClientRememberedAsync(usuario);
+
+                if (!recordado)
+                {
+                    await SegundoFactorPendiente.GuardarAsync(HttpContext, usuario, CuentaService.ProveedorMicrosoft);
+
+                    return RedirectToPage(
+                        usuario.TwoFactorEnabled ? "/Cuenta/SegundoFactor" : "/Cuenta/ConfigurarSegundoFactor",
+                        new { returnUrl = retorno });
+                }
+
+                conSegundoFactor = true;
+            }
+
+            await _signInManager.SignInWithClaimsAsync(
+                usuario, isPersistent: false,
+                SegundoFactorPendiente.ClaimsDeSesion(CuentaService.ProveedorMicrosoft, conSegundoFactor));
+
+            return LocalRedirect(retorno);
         }
     }
 }

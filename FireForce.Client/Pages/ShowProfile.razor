@@ -1,4 +1,4 @@
-@page "/fire-force/showprofile"
+﻿@page "/fire-force/showprofile"
 
 @using FireForce.Client.Services
 
@@ -25,7 +25,13 @@
         <Card>
             <Descriptions Bordered Column="1" Size="DescriptionsSize.Middle">
                 <DescriptionsItem Title="Nombre">@cuenta.NombreParaMostrar</DescriptionsItem>
-                <DescriptionsItem Title="Ingresaste con">@MetodoDeIngreso</DescriptionsItem>
+                <DescriptionsItem Title="Ingresaste con">
+                    @MetodoDeIngreso
+                    @if (cuenta.ConSegundoFactor)
+                    {
+                        <Tag Color="TagColor.Green">Con segundo factor</Tag>
+                    }
+                </DescriptionsItem>
                 <DescriptionsItem Title="Tipo de cuenta">
                     @(cuenta.EsAdministrativo ? "Administrativa" : "Común")
                 </DescriptionsItem>
