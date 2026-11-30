@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using FireForce.Data;
 using FireForce.Data.Models.Personas.Personal;
 using FireForce.Data.Models.Usuarios;
@@ -111,9 +111,13 @@ namespace FireForce.Core.Services.Cuentas
                 }
 
                 await EnlazarMicrosoftAsync(usuario, oid);
-            }
 
-            await ImportarRolesAsync(usuario, rolesDelToken);
+                // Los roles de Entra ID se importan una sola vez, en este primer enlace. Es el
+                // puente para que quien ya administraba conserve su rol el día del despliegue;
+                // desde ahí la única autoridad es la pantalla de Cuentas. Si se reimportaran en
+                // cada ingreso, quitar un rol en la app no duraría.
+                await ImportarRolesAsync(usuario, rolesDelToken);
+            }
 
             // Una cuenta sin ficha que quedó con el correo como nombre toma el nombre real apenas
             // Microsoft lo informa.
@@ -150,8 +154,9 @@ namespace FireForce.Core.Services.Cuentas
                 if (!existia)
                     creadas++;
 
-                if (ficha.EntraId != Guid.Empty)
-                    await EnlazarMicrosoftAsync(usuario, ficha.EntraId.ToString());
+                // No se enlaza la cuenta de Microsoft acá: el enlace se hace en el primer ingreso
+                // con Microsoft (la ficha se encuentra por su EntraId), que es también el momento
+                // en que se importan los roles de Entra ID.
             }
 
             return creadas;
@@ -248,8 +253,8 @@ namespace FireForce.Core.Services.Cuentas
         }
 
         /// <summary>
-        /// Copia a la cuenta los roles que Entra ID informa en el token. Solo agrega: es el puente
-        /// para que quienes hoy tienen rol en Entra ID lo conserven; quitarlos se hace en la app.
+        /// Copia a la cuenta los roles que Entra ID informa en el token. Se llama una sola vez por
+        /// cuenta, al enlazarla con Microsoft; después los roles se administran en la app.
         /// </summary>
         private async Task ImportarRolesAsync(Usuario usuario, IEnumerable<string> roles)
         {

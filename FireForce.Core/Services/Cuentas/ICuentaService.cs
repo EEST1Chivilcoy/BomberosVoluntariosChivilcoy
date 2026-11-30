@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using FireForce.Data.Models.Usuarios;
 
 namespace FireForce.Core.Services.Cuentas
@@ -22,8 +22,8 @@ namespace FireForce.Core.Services.Cuentas
         Task<ResultadoIngresoMicrosoft> ResolverCuentaDeMicrosoftAsync(ClaimsPrincipal identidadMicrosoft);
 
         /// <summary>
-        /// Crea las cuentas que falten para las fichas de personal y deja enlazada la cuenta de
-        /// Microsoft de cada ficha. Es idempotente: se puede ejecutar en cada arranque.
+        /// Crea las cuentas que falten para las fichas de personal. Es idempotente: se puede
+        /// ejecutar en cada arranque. No enlaza Microsoft: eso pasa en el primer ingreso.
         /// </summary>
         /// <returns>Cantidad de cuentas creadas.</returns>
         Task<int> SincronizarCuentasConFichasAsync(CancellationToken cancellationToken = default);

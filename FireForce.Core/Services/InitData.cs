@@ -36,8 +36,8 @@ namespace FireForce.Core.Services
 
         /// <summary>
         /// Crea las cuentas que falten para las fichas de personal. Las cuentas nacen sin
-        /// contraseña y con su cuenta de Microsoft ya enlazada, así quien hoy entra con Microsoft
-        /// sigue entrando sin hacer nada.
+        /// contraseña; quien hoy entra con Microsoft sigue entrando sin hacer nada, porque en su
+        /// primer ingreso la cuenta se enlaza sola por el EntraId de la ficha.
         /// </summary>
         private async Task SincronizarCuentas(IServiceProvider servicios, CancellationToken cancellationToken)
         {
