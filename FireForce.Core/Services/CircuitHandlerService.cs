@@ -24,8 +24,7 @@ namespace FireForce.Core.Services
             if (httpContext != null)
             {
                 _logger.LogInformation("Circuit establecido para usuario: {User}",
-                    httpContext.User?.FindFirst(ClaimsDeCuenta.NombreParaMostrar)?.Value
-                        ?? (httpContext.User?.Identity?.IsAuthenticated == true ? "Usuario de desarrollo" : "Anónimo"));
+                    httpContext.User?.FindFirst(ClaimsDeCuenta.NombreParaMostrar)?.Value ?? "Anónimo");
             }
             else
             {

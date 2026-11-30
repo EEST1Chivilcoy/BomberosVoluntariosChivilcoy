@@ -16,8 +16,7 @@ namespace FireForce.Client.Services
     public interface IUsuarioActual
     {
         /// <summary>
-        /// Devuelve los datos de la cuenta con sesión iniciada, o <c>null</c> si no hay sesión o si
-        /// se está usando el usuario ficticio de desarrollo (que no tiene cuenta).
+        /// Devuelve los datos de la cuenta con sesión iniciada, o <c>null</c> si no hay sesión.
         /// </summary>
         Task<DatosDeUsuarioActual?> ObtenerAsync();
     }
@@ -68,7 +67,7 @@ namespace FireForce.Client.Services
             if (usuario.Identity?.IsAuthenticated != true)
                 return null;
 
-            // El usuario ficticio de desarrollo no tiene un id numérico: no es una cuenta real.
+            // Toda sesión es de una cuenta de Identity, cuyo id es numérico.
             if (!int.TryParse(usuario.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
                 return null;
 

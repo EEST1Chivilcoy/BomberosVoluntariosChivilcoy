@@ -99,30 +99,6 @@ builder.Services.AddAuthentication()
         };
     }, cookieScheme: null);
 
-// Permite trabajar sin iniciar sesión (ver appsettings.Development.json).
-// Con la bandera en true se autentica automáticamente un usuario ficticio con todos los roles,
-// así que [Authorize], AuthorizeView y las políticas siguen funcionando igual.
-// Doble llave: además de la bandera, el entorno tiene que ser Development. Así una variable de
-// configuración mal cargada en la Web App no puede dejar la app productiva abierta a cualquiera.
-var autenticacionDeshabilitada = builder.Environment.IsDevelopment()
-    && builder.Configuration.GetValue<bool>("Autenticacion:Deshabilitada");
-
-if (autenticacionDeshabilitada)
-{
-    // Va después de AddIdentity para pisar los esquemas por defecto que este configura.
-    builder.Services
-        .AddAuthentication(options =>
-        {
-            options.DefaultScheme = DesarrolloAuthenticationHandler.Esquema;
-            options.DefaultAuthenticateScheme = DesarrolloAuthenticationHandler.Esquema;
-            options.DefaultChallengeScheme = DesarrolloAuthenticationHandler.Esquema;
-        })
-        .AddScheme<AuthenticationSchemeOptions, DesarrolloAuthenticationHandler>(
-            DesarrolloAuthenticationHandler.Esquema, _ => { });
-
-    Console.WriteLine("⚠️  Inicio de sesión DESHABILITADO: se usa un usuario de desarrollo con todos los roles.");
-}
-
 // Configuración de cookies para Azure Web Apps
 builder.Services.Configure<CookiePolicyOptions>(options =>
 {
