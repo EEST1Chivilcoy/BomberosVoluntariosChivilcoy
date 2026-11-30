@@ -1,61 +1,42 @@
-﻿using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+﻿using FireForce.Data.Models.Usuarios;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FireForce.Core.Controllers
 {
+    /// <summary>
+    /// Cierre de sesión y rutas heredadas de cuando el único ingreso era Microsoft.
+    /// El ingreso en sí está en <c>Pages/Cuenta/Ingresar</c>.
+    /// </summary>
     [AllowAnonymous]
-    [Route("MicrosoftIdentity/Account")]
     public class AccountController : Controller
     {
-        /// <summary>
-        /// Inicia sesión y redirige al redirectUri especificado
-        /// </summary>
-        [HttpGet("SignIn")]
-        public IActionResult SignIn([FromQuery] string? redirectUri)
+        private readonly SignInManager<Usuario> _signInManager;
+
+        public AccountController(SignInManager<Usuario> signInManager)
         {
-            // Si no hay redirectUri o está vacío, usar /fire-force/ como predeterminado
-            if (string.IsNullOrWhiteSpace(redirectUri))
-            {
-                redirectUri = "/fire-force/";
-            }
-
-            // Si el redirectUri es la raíz o el inicio público, redirigir al sistema
-            var uri = Uri.TryCreate(redirectUri, UriKind.RelativeOrAbsolute, out var parsedUri) ? parsedUri : null;
-            var path = uri?.IsAbsoluteUri == true ? uri.AbsolutePath : redirectUri;
-
-            if (path == "/" || path == "/contacto" || path == "/cuerpo-activo" || path == "/historia")
-            {
-                redirectUri = "/fire-force/";
-            }
-
-            return Challenge(
-                new AuthenticationProperties
-                {
-                    RedirectUri = redirectUri
-                },
-                OpenIdConnectDefaults.AuthenticationScheme
-            );
+            _signInManager = signInManager;
         }
 
         /// <summary>
-        /// Cierra sesion de forma completa
+        /// Ruta heredada: los enlaces y marcadores viejos siguen funcionando y llevan a la
+        /// pantalla de ingreso.
         /// </summary>
-        [HttpGet("SignOut")]
-        public IActionResult SignOut([FromQuery] bool local = false)
-        {
-            var callbackUrl = Url.Action("Index", "Home", values: null, protocol: Request.Scheme);
+        [HttpGet("MicrosoftIdentity/Account/SignIn")]
+        public IActionResult IngresoHeredado([FromQuery] string? redirectUri) =>
+            RedirectToPage("/Cuenta/Ingresar", new { returnUrl = redirectUri });
 
-            return SignOut(
-                new AuthenticationProperties
-                {
-                    RedirectUri = callbackUrl
-                },
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                OpenIdConnectDefaults.AuthenticationScheme
-            );
+        /// <summary>
+        /// Cierra la sesión del sistema. No cierra la sesión de Microsoft del navegador: esa cuenta
+        /// es de la persona y la usa en otros servicios.
+        /// </summary>
+        [HttpGet("cuenta/salir")]
+        [HttpGet("MicrosoftIdentity/Account/SignOut")]
+        public async Task<IActionResult> Salir()
+        {
+            await _signInManager.SignOutAsync();
+            return Redirect("/");
         }
     }
 }

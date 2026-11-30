@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Components.Server.Circuits;
+﻿using FireForce.Shared.Seguridad;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 
 namespace FireForce.Core.Services
 {
@@ -23,7 +24,8 @@ namespace FireForce.Core.Services
             if (httpContext != null)
             {
                 _logger.LogInformation("Circuit establecido para usuario: {User}",
-                    httpContext.User?.Identity?.Name ?? "Anónimo");
+                    httpContext.User?.FindFirst(ClaimsDeCuenta.NombreParaMostrar)?.Value
+                        ?? (httpContext.User?.Identity?.IsAuthenticated == true ? "Usuario de desarrollo" : "Anónimo"));
             }
             else
             {
