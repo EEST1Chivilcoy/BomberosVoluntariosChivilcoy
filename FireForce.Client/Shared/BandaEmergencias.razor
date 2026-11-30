@@ -1,0 +1,27 @@
+@* Banda de emergencias: el 100 siempre aclarado como línea SOLO para emergencias, separado de los fijos de consultas. *@
+
+<section class="sp-em" id="emergencias" aria-labelledby="em-titulo">
+    <div class="sp-em-card sp-reveal">
+        <div class="sp-em-txt">
+            <div class="sp-eyebrow">En caso de emergencia</div>
+            <div class="sp-em-title" id="em-titulo">Llamá solo por emergencias: incendios, accidentes o rescates.</div>
+        </div>
+
+        <a href="tel:@DatosDeContacto.Emergencias" class="sp-em-100" aria-label="Llamar al @DatosDeContacto.Emergencias, línea de emergencias">
+            <span class="sp-em-num">@DatosDeContacto.Emergencias</span>
+            <span class="sp-em-lbl">
+                <span><strong class="sp-ul">Línea de emergencias</strong></span>
+                <span>Bomberos y emergencias generales</span>
+                <span class="sp-em-call"><SpIcono Nombre="telefono" Tamano="13" Grosor="2.4" />Llamar al 100</span>
+            </span>
+        </a>
+
+        <div class="sp-em-fijas">
+            <div class="sp-em-fijas-lbl">Consultas y trámites (no emergencias)</div>
+            @foreach (var telefono in DatosDeContacto.Telefonos)
+            {
+                <a href="@telefono.Enlace" class="sp-em-fijo"><small>@telefono.CodigoDeArea</small><span class="sp-ul">@telefono.Numero</span></a>
+            }
+        </div>
+    </div>
+</section>

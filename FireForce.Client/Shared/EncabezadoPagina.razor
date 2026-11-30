@@ -1,0 +1,24 @@
+@* Encabezado de las páginas internas: misma composición que el hero del inicio, más bajo y con ruta. *@
+
+<section class="sp-hero sp-hero-page" style="@(MinAlto is null ? null : $"min-height:{MinAlto}px")">
+    <img class="sp-hero-img" src="@Imagen" alt="@ImagenAlt" style="object-position:@PosicionImagen" />
+    <div class="sp-hero-veil" aria-hidden="true"></div>
+    <div class="sp-hero-inner">
+        <nav class="sp-crumbs" aria-label="Ruta">
+            <a href="/">Inicio</a><span aria-hidden="true">/</span><span aria-current="page">@Titulo</span>
+        </nav>
+        <div class="sp-hero-eyebrow">@Antetitulo</div>
+        <h1 class="sp-hero-title">@Titulo</h1>
+        <p class="sp-hero-lead">@Bajada</p>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string Antetitulo { get; set; } = "";
+    [Parameter] public string Bajada { get; set; } = "";
+    [Parameter, EditorRequired] public string Imagen { get; set; } = "";
+    [Parameter] public string ImagenAlt { get; set; } = "";
+    [Parameter] public string PosicionImagen { get; set; } = "50% 58%";
+    [Parameter] public int? MinAlto { get; set; }
+}

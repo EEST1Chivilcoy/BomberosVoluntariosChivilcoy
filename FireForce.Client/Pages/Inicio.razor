@@ -3,98 +3,176 @@
 @using Microsoft.AspNetCore.Authorization
 @attribute [AllowAnonymous]
 
-<Content Class="hero-section">
-    <Row Style="min-height: 100%; width: 100%; display: flex; align-items: center;">
-        <AntDesign.Col Xs="24" Sm="24" Md="12" Lg="12" Xl="12">
-            <div style="padding: 40px 20px;">
-                <Title Level="1" Class="hero-title">
-                    Desde 1945 al Servicio de<br />
-                    la Comunidad
-                </Title>
-                <Paragraph Class="hero-description">
-                    FUNDADA EL 7 DE JULIO DE 1945, LA SOCIEDAD DE BOMBEROS<br />
-                    VOLUNTARIOS DE CHIVILCOY ES FIEL A SUS PRINCIPIOS.
-                </Paragraph>
-            </div>
-        </AntDesign.Col>
-        <AntDesign.Col Xs="24" Sm="24" Md="12" Lg="12" Xl="12">
-            <div style="text-align: center; display: flex; justify-content: center; align-items: center; height: 100%;">
-                <img src="/Imagenes/Logos.png"
-                     alt="Sociedad Bomberos Voluntarios Chivilcoy"
-                     class="main-logo"
-                     style="max-width: 350px; width: 100%; height: auto; margin: 0;" />
-            </div>
-        </AntDesign.Col>
-    </Row>
-</Content>
+<PageTitle>Bomberos Voluntarios de Chivilcoy</PageTitle>
 
-<div class="inst-separador">
-    <div class="separator-pattern"></div>
-</div>
+<section class="sp-hero" id="inicio">
+    <img class="sp-hero-img" src="/Imagenes/FondoInicio.jpg" alt="Frente del cuartel de Bomberos Voluntarios de Chivilcoy con una autobomba antigua" />
+    <div class="sp-hero-veil" aria-hidden="true"></div>
+    <div class="sp-hero-inner">
+        <div class="sp-hero-eyebrow">Fundada el 7 de julio de 1945</div>
+        <h1 class="sp-hero-title">Desde 1945 al servicio de la comunidad</h1>
+        <p class="sp-hero-lead">La Sociedad de Bomberos Voluntarios de Chivilcoy es fiel a sus principios: un cuartel sostenido por vecinos que salen a cada llamado, de día y de noche.</p>
+        <div class="sp-hero-actions">
+            <a class="sp-btn sp-btn-primary" href="/cuerpo-activo">Conocé el cuerpo activo <SpIcono Nombre="flecha" Tamano="14" Grosor="2.4" /></a>
+            <a class="sp-btn sp-btn-ghost" href="/historia">Nuestra historia</a>
+        </div>
+        <div class="sp-motto"><span>Abnegación</span><i>·</i><span>Desinterés</span><i>·</i><span>Sacrificio</span></div>
+    </div>
+</section>
 
-<div class="gallery-section">
-    <div class="gallery-header">
-        <Title Level="2" Class="gallery-title">
-            SOCIEDAD DE BOMBEROS VOLUNTARIOS DE CHIVILCOY
-        </Title>
-        <Paragraph Class="gallery-subtitle">
-            ABNEGACIÓN – DESINTERÉS – SACRIFICIO 
-        </Paragraph>
+<BandaEmergencias />
+
+<section class="sp-wrap" style="padding-top: 40px; padding-bottom: 72px" aria-labelledby="galeria-titulo">
+    <div class="sp-sec-head sp-reveal">
+        <div>
+            <div class="sp-eyebrow-gris">Sociedad de Bomberos Voluntarios de Chivilcoy</div>
+            <h2 class="sp-h2" id="galeria-titulo">Nuestra historia en imágenes</h2>
+        </div>
+        <a href="/historia" class="sp-more"><span class="sp-ul">Ver la historia completa</span><span class="sp-arr" aria-hidden="true">→</span></a>
     </div>
 
-    <div class="gallery-grid">
-        <div class="gallery-item">
-            <img src="/Imagenes/1eros_BOMBEROS.jpg" alt="Historia Bomberos 1" class="gallery-image" />
-            <div class="gallery-overlay">
-                <h4>Fundación 1945</h4>
-                <p>Los primeros años de la institución</p>
-            </div>
-        </div>
-
-        <div class="gallery-item">
-            <img src="/Imagenes/MOVIL3.jpg" alt="Historia Bomberos 2" class="gallery-image" />
-            <div class="gallery-overlay">
-                <h4>Primeros Equipos</h4>
-                <p>El crecimiento de la institución</p>
-            </div>
-        </div>
-
-        <div class="gallery-item">
-            <img src="/Imagenes/BOLIVAR-3.png" alt="Historia Bomberos 3" class="gallery-image" />
-            <div class="gallery-overlay">
-                <h4>Cuerpo Activo</h4>
-                <p>Nuestros bomberos en acción</p>
-            </div>
-        </div>
-
-        <div class="gallery-item">
-            <img src="/Imagenes/TecnologiaInnovadora.jpg" alt="Historia Bomberos 4" class="gallery-image" />
-            <div class="gallery-overlay">
-                <h4>Equipamiento Moderno</h4>
-                <p>Tecnología al servicio de la comunidad</p>
-            </div>
-        </div>
-
-        <div class="gallery-item">
-            <img src="/Imagenes/ServicioComunitario.jpg" alt="Historia Bomberos 5" class="gallery-image" />
-            <div class="gallery-overlay">
-                <h4>Servicio Comunitario</h4>
-                <p>Compromiso con Chivilcoy</p>
-            </div>
-        </div>
+    <div class="sp-gal">
+        @for (var i = 0; i < fotos.Length; i++)
+        {
+            var indice = i;
+            var foto = fotos[i];
+            <figure class="sp-tile sp-reveal @(foto.Ancha ? "sp-tile-wide" : "sp-tile-narrow")">
+                <button type="button" class="sp-tile-open" @ref="aperturas[indice]" @onclick="() => AbrirFoto(indice)" aria-label="Ver en pantalla completa: @foto.Titulo"></button>
+                <div class="sp-tile-media">
+                    <img src="@foto.Imagen" alt="@foto.Alt" loading="lazy" />
+                    <span class="sp-tile-zoom" aria-hidden="true"><SpIcono Nombre="ampliar" Tamano="16" /></span>
+                </div>
+                <figcaption>
+                    <div class="sp-tile-title">
+                        <span class="sp-ul">@foto.Titulo</span>
+                        @if (foto.Etiqueta is not null)
+                        {
+                            <span class="sp-badge">@foto.Etiqueta</span>
+                        }
+                    </div>
+                    <div class="sp-tile-desc">@foto.Descripcion</div>
+                </figcaption>
+            </figure>
+        }
     </div>
-</div>
+</section>
 
-<div class="inst-separador">
-    <div class="separator-pattern"></div>
-</div>
+<section class="sp-wrap" style="padding-top: 8px; padding-bottom: 88px" aria-labelledby="secciones-titulo">
+    <div class="sp-reveal" style="margin-bottom: 20px">
+        <div class="sp-eyebrow-gris">Conocé la institución</div>
+        <h2 class="sp-h2" id="secciones-titulo">Más sobre el cuartel</h2>
+    </div>
+    <nav class="sp-xrows" aria-label="Secciones del sitio">
+        @foreach (var s in accesos)
+        {
+            <a class="sp-xrow sp-reveal" href="@s.Ruta">
+                <span class="sp-xthumb"><img src="@s.Imagen" alt="" loading="lazy" /></span>
+                <span class="sp-xt"><b class="sp-ul">@s.Titulo</b><span>@s.Texto</span></span>
+                <span class="sp-xarr"><SpIcono Nombre="flecha" Tamano="18" /></span>
+            </a>
+        }
+    </nav>
+</section>
 
-<div class="emergency-section">
-    <img src="/Imagenes/EmergenciasPagina.png"
-         alt="Información de Emergencias"
-         class="emergency-image" />
-</div>
+@if (fotoAbierta is int actual)
+{
+    var foto = fotos[actual];
+    <div class="sp-lb" role="dialog" aria-modal="true" aria-label="Foto @(actual + 1) de @fotos.Length: @foto.Titulo"
+         tabindex="-1" @onkeydown="TeclaEnVisor">
+        @* Los dos "topes" mantienen el Tab dentro del visor: al llegar a uno, el foco da la vuelta.
+           El rebote se hace en el navegador (onfocus sin @): si pasara por el servidor, un Tab
+           rápido se escaparía a la página de fondo antes de que llegue la respuesta. *@
+        <span class="sp-lb-tope" tabindex="0" aria-hidden="true" onfocus="this.parentElement.querySelector('.sp-lb-close').focus()"></span>
+        <button type="button" class="sp-lb-bg" tabindex="-1" aria-hidden="true" @onclick="CerrarFoto"></button>
+        <figure class="sp-lb-fig" @key="actual">
+            <img src="@foto.Imagen" alt="@foto.Alt" />
+            <figcaption class="sp-lb-cap">
+                <div>
+                    <strong>@foto.Titulo@(foto.Etiqueta is null ? "" : $" · {foto.Etiqueta}")</strong>
+                    <span>@foto.Descripcion</span>
+                </div>
+                <span class="sp-lb-count">@(actual + 1) / @fotos.Length</span>
+            </figcaption>
+        </figure>
+        <button type="button" class="sp-lb-btn sp-lb-prev" aria-label="Foto anterior" @onclick="() => Mover(-1)"><SpIcono Nombre="anterior" Tamano="20" /></button>
+        <button type="button" class="sp-lb-btn sp-lb-next" aria-label="Foto siguiente" @onclick="() => Mover(1)"><SpIcono Nombre="siguiente" Tamano="20" /></button>
+        <button type="button" class="sp-lb-btn sp-lb-close" aria-label="Cerrar" @ref="botonCerrar" @onclick="CerrarFoto"><SpIcono Nombre="cerrar" Tamano="18" /></button>
+        <span class="sp-lb-tope" tabindex="0" aria-hidden="true" onfocus="this.parentElement.querySelector('.sp-lb-prev').focus()"></span>
+    </div>
+}
 
 @code {
+    private record Foto(string Imagen, string Alt, string Titulo, string Descripcion, bool Ancha, string? Etiqueta = null);
+    private record Acceso(string Ruta, string Imagen, string Titulo, string Texto);
 
+    private static readonly Foto[] fotos =
+    {
+        new("/Imagenes/1eros_BOMBEROS.jpg", "Los primeros bomberos voluntarios de Chivilcoy", "Fundación", "Los primeros años de la institución", true, "1945"),
+        new("/Imagenes/MOVIL3.jpg", "Uno de los primeros móviles del cuartel", "Primeros equipos", "El crecimiento de la institución", true),
+        new("/Imagenes/BOLIVAR-3.png", "Bomberos del cuerpo activo trabajando en una intervención", "Cuerpo activo", "Nuestros bomberos en acción", false),
+        new("/Imagenes/TecnologiaInnovadora.jpg", "Equipamiento moderno del cuartel", "Equipamiento moderno", "Tecnología al servicio de la comunidad", false),
+        new("/Imagenes/ServicioComunitario.jpg", "Bomberos en una actividad de servicio comunitario", "Servicio comunitario", "Compromiso con Chivilcoy", false),
+    };
+
+    private static readonly Acceso[] accesos =
+    {
+        new("/historia", "/Imagenes/1eros_BOMBEROS.jpg", "Nuestra historia", "De las primeras gestiones de 1944 al edificio propio de Pueyrredón y Rodríguez: cómo se formó la institución."),
+        new("/cuerpo-activo", "/Imagenes/BOLIVAR-3.png", "Cuerpo activo", "Quiénes integran el cuerpo activo, la reserva, la comisión directiva y los aspirantes."),
+        new("/contacto", "/Imagenes/FondoInicio.jpg", "Contacto", "Dirección del cuartel, teléfonos para consultas y trámites, correo y redes."),
+    };
+
+    private int? fotoAbierta;
+    private bool enfocarVisor;
+
+    // El botón que recibe el foco al abrir, y los de la galería para devolverlo al cerrar.
+    private ElementReference botonCerrar;
+    private readonly ElementReference[] aperturas = new ElementReference[fotos.Length];
+    private int abiertaDesde;
+    private bool devolverFoco;
+
+    private void AbrirFoto(int indice)
+    {
+        fotoAbierta = indice;
+        abiertaDesde = indice;
+        enfocarVisor = true;
+    }
+
+    private void CerrarFoto()
+    {
+        fotoAbierta = null;
+        devolverFoco = true;
+    }
+
+    private void Mover(int paso)
+    {
+        if (fotoAbierta is int actual)
+            fotoAbierta = (actual + paso + fotos.Length) % fotos.Length;
+    }
+
+    private void TeclaEnVisor(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "Escape": CerrarFoto(); break;
+            case "ArrowLeft": Mover(-1); break;
+            case "ArrowRight": Mover(1); break;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (enfocarVisor && fotoAbierta is not null)
+        {
+            // El foco entra a un botón del visor y no al contenedor: así Tab y Shift+Tab
+            // siempre pasan por un tope y no se escapan a la página de fondo.
+            enfocarVisor = false;
+            await botonCerrar.FocusAsync();
+        }
+        else if (devolverFoco && fotoAbierta is null)
+        {
+            // Al cerrar, el foco vuelve a la foto de la galería desde la que se abrió.
+            devolverFoco = false;
+            await aperturas[abiertaDesde].FocusAsync();
+        }
+    }
 }

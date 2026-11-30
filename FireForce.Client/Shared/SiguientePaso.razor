@@ -1,0 +1,26 @@
+@* Bloque de cierre de las páginas internas, con enlaces a otras secciones. *@
+
+<section class="sp-wrap sp-next sp-reveal">
+    <div class="sp-next-in">
+        <div>
+            <h2>@Titulo</h2>
+            <p>@Texto</p>
+        </div>
+        <div class="sp-next-links">
+            <a class="sp-btn sp-btn-primary" href="@RutaPrincipal">@TextoPrincipal <SpIcono Nombre="flecha" Tamano="14" Grosor="2.4" /></a>
+            @if (!string.IsNullOrEmpty(RutaSecundaria))
+            {
+                <a class="sp-btn" href="@RutaSecundaria">@TextoSecundario</a>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string Texto { get; set; } = "";
+    [Parameter, EditorRequired] public string RutaPrincipal { get; set; } = "";
+    [Parameter, EditorRequired] public string TextoPrincipal { get; set; } = "";
+    [Parameter] public string? RutaSecundaria { get; set; }
+    [Parameter] public string? TextoSecundario { get; set; }
+}

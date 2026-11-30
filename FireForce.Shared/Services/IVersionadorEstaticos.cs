@@ -9,7 +9,7 @@
     {
         /// <summary>
         /// Devuelve una marca de versión estable para la ruta relativa al wwwroot
-        /// (por ejemplo <c>css/institucional.css</c>). Cambia cuando cambia el archivo.
+        /// (por ejemplo <c>css/sitio-publico.css</c>). Cambia cuando cambia el archivo.
         /// </summary>
         string ObtenerVersion(string rutaRelativa);
     }
