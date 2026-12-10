@@ -1,4 +1,6 @@
 ﻿@using FireForce.Shared.Services
+@using FireForce.Shared.Seguridad
+@using FireForce.Client.Components
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components
 @using System.ComponentModel.DataAnnotations
@@ -12,8 +14,6 @@
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Shared.Enums.Personal.Cobrador
 @using FireForce.Shared.Enums.Socios
-@using Microsoft.Identity.Web
-@using Microsoft.Graph
 @using AntDesign
 
 @page "/fire-force/personal/cobrador/agregar"
@@ -21,10 +21,10 @@
 @*Servicios Utilizados*@
 @using FireForce.Client.Services
 @inject NavigationManager navigationManager
-@inject MicrosoftIdentityConsentAndConditionalAccessHandler ConsentHandler
 @inject IMessageService message
 @inject ICobradorService CobradorService
-@inject IEntraIDService EntraIDService
+@inject IGestionDeCuentas GestionDeCuentas
+@inject ModalService Modales
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -52,47 +52,26 @@
                 <div class="card-title">Información Personal</div>
                 <AntDesign.Row Gutter="24">
                     <AntDesign.Col Span="6">
-                        <div class="profile-photo-container">
-                            <div class="photo-preview">
-                                @if (ImageUrlPreview != null)
-                                {
-                                    <Avatar Src="@ImageUrlPreview" Alt="Foto de perfil" Size="@("10rem")" />
-                                }
-                                else
-                                {
-                                    <Avatar Icon="@IconType.Outline.User" Size="@("10rem")" />
-                                }
-                            </div>
-                        </div>
+                        <FotoDePersonal OnElegida="AlElegirFoto" />
                     </AntDesign.Col>
                     <AntDesign.Col Span="18">
                         <AntDesign.Row Gutter="16">
                             <AntDesign.Col Span="8">
                                 <FormItem Label="Nombre">
-                                    <Input @bind-Value="@personalView.Nombre" Disabled="@EntraIDisDisponbile" />
+                                    <Input @bind-Value="@personalView.Nombre" />
                                 </FormItem>
                             </AntDesign.Col>
                             <AntDesign.Col Span="8">
                                 <FormItem Label="Apellido">
-                                    <Input @bind-Value="@personalView.Apellido" Disabled="@EntraIDisDisponbile" />
+                                    <Input @bind-Value="@personalView.Apellido" />
                                 </FormItem>
                             </AntDesign.Col>
                         </AntDesign.Row>
 
                         <AntDesign.Row Gutter="16">
                             <AntDesign.Col Span="24">
-                                <FormItem Label="UPN">
-                                    <AntDesign.Input @bind-Value="@personalView.UPN" Disabled="@(!EntraIDisDisponbile)">
-                                        <AddOnAfter>
-                                            <label>@@bomberoschivilcoy.org.ar</label>
-                                            <AntDesign.Button Type="ButtonType.Primary"
-                                                              Size="ButtonSize.Small"
-                                                              Disabled="@(!EntraIDisDisponbile)"
-                                                              OnClick="@(() => BusquedaPorUPN(personalView.UPN))">
-                                                <Icon Type="search" />
-                                            </AntDesign.Button>
-                                        </AddOnAfter>
-                                    </AntDesign.Input>
+                                <FormItem Label="Correo institucional (opcional)">
+                                    <AntDesign.Input @bind-Value="@personalView.UPN" Placeholder="nombre.apellido@bomberoschivilcoy.org.ar" />
                                 </FormItem>
                             </AntDesign.Col>
                         </AntDesign.Row>
@@ -197,7 +176,7 @@
                 <Button Type="@ButtonType.Default" OnClick="Cancelar">
                     Cancelar
                 </Button>
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Disabled="@(!EntraIDisDisponbile)">
+                <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button">
                     Registrar Cobrador
                 </Button>
             </div>
@@ -220,13 +199,17 @@
 @code {
     private CobradorViewModel? personalView = new();
     private ImageViewModel imageViewModel = new();
-    private CancellationTokenSource? _debounceTokenSource;
-    private bool EntraIDisDisponbile = false;
-    private bool isLoading = true;
+    private bool isLoading = false;
 
-    private string? ImageUrlPreview => imageViewModel.Base64 != null
-        ? $"data:{imageViewModel.TipoImagen};base64,{imageViewModel.Base64}"
-        : null;
+    private void AlElegirFoto(FotoDePersonal.FotoElegida foto)
+    {
+        imageViewModel = new ImageViewModel
+        {
+            Base64 = foto.Base64,
+            TipoImagen = foto.TipoImagen,
+            NombreImagen = foto.NombreImagen
+        };
+    }
 
     private class ImageViewModel
     {
@@ -241,107 +224,12 @@
         return Task.CompletedTask;
     }
 
-    public async Task BusquedaPorUPN(string upn)
-    {
-        if (string.IsNullOrWhiteSpace(upn))
-        {
-            await message.ErrorAsync("El UPN no puede estar vacío.");
-            return;
-        }
-
-        _debounceTokenSource?.Cancel();
-        _debounceTokenSource = new CancellationTokenSource();
-        var token = _debounceTokenSource.Token;
-
-        try
-        {
-            isLoading = true;
-
-            StateHasChanged();
-
-            await Task.Delay(300, token); // debounce
-
-            var (bombero, foto) = await EntraIDService.BuscarPorUPNAsync(upn, token);
-
-            if (bombero == null)
-            {
-                await message.ErrorAsync($"No se encontró ningún usuario con el UPN '{upn}@bomberoschivilcoy.org.ar'.");
-                return;
-            }
-
-            personalView.Nombre = bombero.Nombre;
-            personalView.Apellido = bombero.Apellido;
-            personalView.EntraID = bombero.EntraID;
-            personalView.UPN = bombero.UPN;
-
-            if (foto != null)
-            {
-                if (foto.Datos != null && foto.Formato != null)
-                {
-                    var extension = foto.Formato.Split('/').LastOrDefault() ?? "jpg";
-                    var nombreImagen = $"foto_{Guid.NewGuid()}.{extension}";
-
-                    imageViewModel = new ImageViewModel
-                    {
-                        Base64 = Convert.ToBase64String(foto.Datos),
-                        TipoImagen = foto.Formato,
-                        NombreImagen = nombreImagen
-                    };
-                }
-            }
-
-            message.Success($"Usuario encontrado: {bombero.Nombre} {bombero.Apellido}");
-            StateHasChanged();
-        }
-        catch (Exception ex)
-        {
-            message.Error($"Error al buscar usuario: {ex.Message}");
-        }
-        finally
-        {
-            isLoading = false;
-            StateHasChanged();
-        }
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        isLoading = true;
-
-        try
-        {
-            EntraIDisDisponbile = await EntraIDService.CheckDisponibilidadAsync();
-
-            if (!EntraIDisDisponbile)
-            {
-                await message.ErrorAsync("El Servicio de Entra ID no está disponible. Por favor, intente más tarde.");
-                navigationManager.NavigateTo($"/fire-force/personal/cobradores", true);
-            }
-        }
-        catch (Exception ex)
-        {
-            ConsentHandler.HandleException(ex);
-            await message.ErrorAsync($"Error: {ex.Message}");
-            navigationManager.NavigateTo($"/fire-force/personal/cobradores", true);
-        }
-        finally
-        {
-            isLoading = false;
-        }
-    }
-
     private async Task OnFinish(EditContext editContext)
     {
         isLoading = true;
 
         try
         {
-            if (!EntraIDisDisponbile)
-            {
-                message.Error("El Servicio de entra id no esta disponible.");
-                return;
-            }
-
             // Preparar el objeto Cobrador para enviarlo al servicio
             Cobrador cobrador = new Cobrador()
             {
@@ -349,8 +237,9 @@
 
                 Nombre = personalView.Nombre,
                 Apellido = personalView.Apellido,
-                EntraId = personalView.EntraID,
-                UPN = personalView.UPN + "@bomberoschivilcoy.org.ar",
+                // El enlace con Microsoft se hace solo, la primera vez que la persona ingresa por ahí.
+                EntraId = null,
+                UPN = CorreoInstitucional.Normalizar(personalView.UPN),
                 Documento = personalView.Documento.Value,
                 FechaNacimiento = personalView.FechaNacimiento,
                 LugarNacimiento = personalView.LugarNacimiento,
@@ -386,8 +275,29 @@
                 };
             }
 
+            // Si el documento ya es el de una cuenta, la ficha nueva queda en esa cuenta. Está
+            // bien cuando es la misma persona (un ex bombero que integra la comisión) y es grave
+            // cuando el documento se tipeó mal: esa persona entraría a la cuenta de otra.
+            var cuentaExistente = await GestionDeCuentas.NombreDeCuentaConDocumentoAsync(personalView.Documento.Value);
+            if (cuentaExistente is not null)
+            {
+                var esLaMismaPersona = await Modales.ConfirmAsync(new ConfirmOptions
+                {
+                    Title = "Ese documento ya tiene una cuenta",
+                    Content = $"El documento {personalView.Documento.Value} ya pertenece a la cuenta de {cuentaExistente}. " +
+                              "Si es la misma persona, la ficha nueva se suma a esa cuenta. Si no, corregí el documento.",
+                    OkText = "Es la misma persona",
+                    CancelText = "Corregir el documento"
+                });
+
+                if (!esLaMismaPersona)
+                    return;
+            }
+
             // Creamos el cobrador
             await CobradorService.CrearCobradorAsync(cobrador, foto);
+            // La persona ya puede tener cuenta para ingresar: se crea sin contraseña.
+            await GestionDeCuentas.CrearCuentasFaltantesAsync();
             message.Success("Se agregó el cobrador.");
             navigationManager.NavigateTo($"/fire-force/personal/cobradores", true);
         }
