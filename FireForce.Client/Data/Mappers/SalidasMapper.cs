@@ -1,4 +1,4 @@
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Grupos.FuerzasIntervinientes;
 using FireForce.Client.Data.ViewModels.Accidente;
 using FireForce.Client.Data.ViewModels.Incendios;
@@ -316,9 +316,9 @@ namespace FireForce.Client.Data.Mappers
             destination.QuienLlenoId = source.BomberoPlanillaId;
 
             // Mapeo de colecciones
-            //destination.Damnificados = source.Damnificados?.Select(d => new Damnificado_Salida
+            //destination.Damnificados = source.Damnificados?.Select(d => new DamnificadoSalida
             //{
-            //    Damnificado_SalidaId = d.Damnificado_SalidaId,
+            //    DamnificadoSalidaId = d.DamnificadoSalidaId,
             //    Nombre = d.Nombre,
             //    Apellido = d.Apellido,
             //    Documento = d.Documento,
@@ -328,7 +328,7 @@ namespace FireForce.Client.Data.Mappers
             //    Destino = d.Destino,
             //    FuerzaIntervinienteId = d.FuerzaIntervinienteId,
             //    FuerzaInterviniente = null
-            //}).ToList() ?? new List<Damnificado_Salida>();
+            //}).ToList() ?? new List<DamnificadoSalida>();
 
             destination.Animales = source.AnimalesDamnificados?.Select(a => new AnimalSalida
             {
@@ -349,7 +349,7 @@ namespace FireForce.Client.Data.Mappers
             destination.CuerpoParticipante = source.CuerpoParticipante?.Select(cp => new BomberoSalida
             {
                 BomberoSalidaId = cp.BomberoSalidaId,
-                PersonaId = cp.PersonaId,
+                BomberoId = cp.BomberoId,
                 Bombero = (cp.Bombero != null && cp.Bombero.NumeroLegajo > 0) ? new Bombero { NumeroLegajo = cp.Bombero.NumeroLegajo } : null,
                 Grado = cp.Grado,
                 MovilId = cp.MovilId,
@@ -357,13 +357,13 @@ namespace FireForce.Client.Data.Mappers
 
             destination.FuerzasIntervinientes = source.FuerzasIntervinientes?.Select(fvm =>
             {
-                var fi = new FuerzaInterviniente_Salida
+                var fi = new FuerzaIntervinienteSalida
                 {
                     Id = (fvm?.Id) ?? 0,
                     FuerzaIntervinienteId = (fvm?.FuerzaViewModel) ?? 0,
                     EncargadoApellidoyNombre = fvm?.EncargadoApellidoyNombre,
                     NumeroUnidad = fvm?.NumeroUnidad,
-                    // Damnificados = new List<Damnificado_Salida>() 
+                    // Damnificados = new List<DamnificadoSalida>() 
                 };
                 if (!string.IsNullOrWhiteSpace(fvm?.NombreFuerza))
                 {
@@ -376,12 +376,12 @@ namespace FireForce.Client.Data.Mappers
 
                 // if (fvm.Damnificados != null)
                 // {
-                //     fi.Damnificados = fvm.Damnificados.Select(dvm => new Damnificado_Salida {
+                //     fi.Damnificados = fvm.Damnificados.Select(dvm => new DamnificadoSalida {
                 //     }).ToList();
                 // }
 
                 return fi;
-            }).ToList() ?? new List<FuerzaInterviniente_Salida>();
+            }).ToList() ?? new List<FuerzaIntervinienteSalida>();
         }
 
         public static SalidasViewModels ToViewModel(this Salida model, List<SimpleFuerzaViewModel> todasLasFuerzas)
@@ -615,8 +615,8 @@ namespace FireForce.Client.Data.Mappers
             viewModel.NombreReceptor = model.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).LastOrDefault()?.Trim();
             viewModel.ApellidoReceptor = model.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).FirstOrDefault()?.Trim();
             viewModel.TipoServicio = model.TipoServicio;
-            viewModel.CuerpoParticipante = model.CuerpoParticipante?.Select(cp => new BomberoSalida { BomberoSalidaId = cp.BomberoSalidaId, PersonaId = cp.PersonaId, Bombero = cp.Bombero, Grado = cp.Grado, MovilId = cp.MovilId, MovilAsignado = cp.MovilAsignado }).ToList() ?? new List<BomberoSalida>();
-            viewModel.BomberosParticipantes = model.CuerpoParticipante?.Select(cp => new BomberoViweModel { Id = cp.PersonaId, Nombre = cp.Bombero?.Nombre, Apellido = cp.Bombero?.Apellido, NumeroLegajo = cp.Bombero?.NumeroLegajo ?? 0 }).ToList() ?? new List<BomberoViweModel>();
+            viewModel.CuerpoParticipante = model.CuerpoParticipante?.Select(cp => new BomberoSalida { BomberoSalidaId = cp.BomberoSalidaId, BomberoId = cp.BomberoId, Bombero = cp.Bombero, Grado = cp.Grado, MovilId = cp.MovilId, MovilAsignado = cp.MovilAsignado }).ToList() ?? new List<BomberoSalida>();
+            viewModel.BomberosParticipantes = model.CuerpoParticipante?.Select(cp => new BomberoViweModel { Id = cp.BomberoId, Nombre = cp.Bombero?.Usuario.Nombre, Apellido = cp.Bombero?.Usuario.Apellido, NumeroLegajo = cp.Bombero?.NumeroLegajo ?? 0 }).ToList() ?? new List<BomberoViweModel>();
             viewModel.Moviles = model.Moviles.ToList();
             //viewModel.FuerzasIntervinientes = model.FuerzasIntervinientes?.Select(f => new FuerzaIntervinienteViewModel { Id = f.Id, EncargadoApellidoyNombre = f.EncargadoApellidoyNombre, NumeroUnidad = f.NumeroUnidad, FuerzaViewModel = new SimpleFuerzaViewModel { Id = f.FuerzaIntervinienteId, Nombre = f.Fuerzainterviniente?.NombreFuerza ?? string.Empty } }).ToList() ?? new List<FuerzaIntervinienteViewModel>();
 

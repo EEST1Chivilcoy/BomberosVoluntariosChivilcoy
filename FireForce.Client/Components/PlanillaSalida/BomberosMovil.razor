@@ -18,7 +18,7 @@
                 @: </p><p>
             }
 
-            <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Apellido, @BomberoSalida.Bombero.Nombre</span>
+            <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Usuario.Apellido, @BomberoSalida.Bombero.Usuario.Nombre</span>
 
             if (BMcount % 3 != 2)
             {
@@ -46,7 +46,7 @@
             @: </p><p>
         }
 
-        <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Apellido, @BomberoSalida.Bombero.Nombre</span>
+        <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Usuario.Apellido, @BomberoSalida.Bombero.Usuario.Nombre</span>
 
         if (BCcount % 3 != 2)
         {
@@ -60,6 +60,6 @@
 
 
 @code {
-    [Parameter] public List<Movil_Salida>? MovilesQueSalieron { get; set; }
+    [Parameter] public List<MovilSalida>? MovilesQueSalieron { get; set; }
     [Parameter] public List<BomberoSalida>? BomberosSalidas { get; set; }
 }

@@ -16,7 +16,7 @@ namespace FireForce.Data.Models.Salidas.Componentes
         public int DamnificadoSalidaId { get; set; }
 
         [ForeignKey(nameof(DamnificadoSalidaId))]
-        public Damnificado_Salida Damnificado { get; set; } = null!;
+        public DamnificadoSalida Damnificado { get; set; } = null!;
 
         public TipoOcupante Rol { get; set; } // Enum: Conductor, Pasajero
     }

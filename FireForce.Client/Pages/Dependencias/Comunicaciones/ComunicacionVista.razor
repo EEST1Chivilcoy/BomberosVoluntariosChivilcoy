@@ -5,8 +5,8 @@
 @using FireForce.Client.Data.ViewModels.Personal
 @using FireForce.Data.Models.Grupos.Dependencias.Comunicaciones
 @using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 
 @*Servicios Utilizados*@
 
@@ -403,8 +403,8 @@
                 Marca = c.Marca,
                 Modelo = c.Modelo,
                 NroSerie = c.NroSerie,
-                Nombre = c.Bombero?.Nombre,
-                Apellido = c.Bombero?.Apellido,
+                Nombre = c.Bombero?.Usuario.Nombre,
+                Apellido = c.Bombero?.Usuario.Apellido,
                 NumeroMovil = c.Movil?.NumeroMovil,
                 NroLegajo = c.Bombero?.NumeroLegajo,
                 Estado = c.Estado
@@ -423,8 +423,8 @@
         {
             BomberoViewModel bomberoVM = new()
             {
-                Nombre = b.Nombre,
-                Apellido = b.Apellido,
+                Nombre = b.Usuario.Nombre,
+                Apellido = b.Usuario.Apellido,
                 NumeroLegajo = b.NumeroLegajo,
                 EquipoId = b.EquipoId,
             };

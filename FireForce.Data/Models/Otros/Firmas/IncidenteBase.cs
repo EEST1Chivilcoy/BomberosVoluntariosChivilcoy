@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using FireForce.Data.Models.Personas;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Firmas;
 
@@ -68,7 +68,7 @@ namespace FireForce.Data.Models.Otros.Firmas
         /// <c>[Required]</c> para que se pueda validar la entidad con DataAnnotations teniendo solo
         /// la clave foránea cargada, sin materializar la navegación.
         /// </remarks>
-        public Persona Solicitante { get; set; } = null!;
+        public Ficha Solicitante { get; set; } = null!;
 
         // --- Encargado del incidente ---
 

@@ -1,5 +1,5 @@
 ﻿using FireForce.Client.Data.ViewModels.Personal;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Client.Data.Mappers
 {
@@ -18,28 +18,27 @@ namespace FireForce.Client.Data.Mappers
             var viewModel = new CobradorViewModel
             {
                 // Propiedades de Persona base
-                Id = cobrador.PersonaId,
-                Nombre = cobrador.Nombre,
-                Apellido = cobrador.Apellido,
-                Documento = cobrador.Documento,
-                Sexo = cobrador.Sexo,
-                Direccion = cobrador.Direccion,
+                Id = cobrador.FichaId,
+                Nombre = cobrador.Usuario.Nombre,
+                Apellido = cobrador.Usuario.Apellido,
+                Documento = cobrador.Usuario.Documento,
+                Sexo = cobrador.Usuario.Sexo,
+                Direccion = cobrador.Usuario.Direccion,
 
                 // Propiedades de Personal
-                FechaNacimiento = cobrador.FechaNacimiento,
+                FechaNacimiento = cobrador.Usuario.FechaNacimiento,
                 FechaAceptacion = cobrador.FechaAceptacion,
-                GrupoSanguineo = cobrador.GrupoSanguineo,
-                LugarNacimiento = cobrador.LugarNacimiento,
-                EntraID = cobrador.EntraId,
-                UPN = cobrador.UPN,
+                GrupoSanguineo = cobrador.Usuario.GrupoSanguineo,
+                LugarNacimiento = cobrador.Usuario.LugarNacimiento,
+                UPN = cobrador.Usuario.CorreoInstitucional,
 
                 // Mapeo de Contacto (si existe)
-                TelefonoCel = cobrador.Contacto?.TelefonoCel,
-                TelefonoLaboral = cobrador.Contacto?.TelefonoLaboral,
-                Email = cobrador.Contacto?.Email,
+                TelefonoCel = cobrador.Usuario.Contacto?.TelefonoCel,
+                TelefonoLaboral = cobrador.Usuario.Contacto?.TelefonoLaboral,
+                Email = cobrador.Usuario.Contacto?.Email,
 
                 // Mapeo de Imagen (si existe)
-                UrlImagen = cobrador.Imagen != null ? $"/api/imagenes/{cobrador.Imagen.ImagenId}" : null,
+                UrlImagen = cobrador.Usuario.Imagen != null ? $"/api/imagenes/{cobrador.Usuario.Imagen.ImagenId}" : null,
 
                 // Propiedades específicas de Cobrador
                 ZonasAsignadas = cobrador.ZonasAsignadas,

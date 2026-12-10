@@ -1,7 +1,7 @@
 ﻿@implements IDisposable
 @using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @inject NavigationManager navigationManager
 @inject IDbContextFactory<BomberosDbContext> DbFactory
 @inject IMessageService message
@@ -157,11 +157,11 @@
 
         foreach (var a in ascenso)
         {
-            var bomberoafectado = await Context.Bomberos.Where(b => b.PersonaId == a.PersonaId).SingleOrDefaultAsync();
+            var bomberoafectado = await Context.Bomberos.Where(b => b.FichaId == a.BomberoId).SingleOrDefaultAsync();
             AscensoViewModel ac = new()
             {
                 PersonalAfectado = bomberoafectado,
-                NombreYApellido = bomberoafectado.Nombre + " " + bomberoafectado.Apellido,
+                NombreYApellido = bomberoafectado.Usuario.Nombre + " " + bomberoafectado.Usuario.Apellido,
                 FechaAscenso = a.FechaAscenso,
                 Descripcion = a.Descripcion,
                 GradoAntiguo = a.GradoAntiguo,

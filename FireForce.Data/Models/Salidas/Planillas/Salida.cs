@@ -4,7 +4,7 @@ using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums;
 using FireForce.Data.Models.Personas;
 using FireForce.Data.Models.Salidas.Componentes;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Data.Models.Salidas.Planillas
 {
@@ -113,7 +113,7 @@ namespace FireForce.Data.Models.Salidas.Planillas
 
 
 
-        public List<Damnificado_Salida> Damnificados { get; set; } = new();
+        public List<DamnificadoSalida> Damnificados { get; set; } = new();
 
         public List<AnimalSalida> Animales { get; set; } = new();
 
@@ -122,12 +122,12 @@ namespace FireForce.Data.Models.Salidas.Planillas
 
 
         // Moviles que asistieron al Servicio
-        public List<Movil_Salida> Moviles { get; set; } = new();
+        public List<MovilSalida> Moviles { get; set; } = new();
 
         // Bomberos que asistieron al Servico
 
         public List<BomberoSalida> CuerpoParticipante { get; set; } = new();
-        public List<FuerzaInterviniente_Salida> FuerzasIntervinientes { get; set; } = new();
+        public List<FuerzaIntervinienteSalida> FuerzasIntervinientes { get; set; } = new();
 
         // Encargado (Obligatorio)
         public int EncargadoId { get; set; }

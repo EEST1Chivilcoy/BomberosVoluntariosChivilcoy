@@ -16,17 +16,22 @@ namespace FireForce.Core.Services.Cuentas
         Task<bool> EsAdministrativoAsync(Usuario usuario);
 
         /// <summary>
-        /// Busca (o enlaza por primera vez) la cuenta que corresponde a una identidad de Microsoft
-        /// ya autenticada.
+        /// Busca el usuario que corresponde a una identidad de Microsoft ya autenticada. Si la
+        /// identidad todavía no está enlazada, la enlaza al usuario que tenga cargado ese correo
+        /// institucional. No crea usuarios ni asigna roles.
         /// </summary>
         Task<ResultadoIngresoMicrosoft> ResolverCuentaDeMicrosoftAsync(ClaimsPrincipal identidadMicrosoft);
 
+        /// <summary>Crea los roles del sistema si todavía no existen.</summary>
+        Task AsegurarRolesAsync();
+
         /// <summary>
-        /// Crea las cuentas que falten para las fichas de personal. Es idempotente: se puede
-        /// ejecutar en cada arranque. No enlaza Microsoft: eso pasa en el primer ingreso.
+        /// Si el sistema no tiene ningún administrador, le da el rol a la persona indicada en la
+        /// configuración <c>Login:AdministradorInicial</c> (por documento, por correo
+        /// institucional, o los dos), creándola si no existe. Con un administrador cargado no
+        /// hace nada.
         /// </summary>
-        /// <returns>Cantidad de cuentas creadas.</returns>
-        Task<int> SincronizarCuentasConFichasAsync(CancellationToken cancellationToken = default);
+        Task AsegurarAdministradorInicialAsync();
     }
 
     /// <summary>Resultado de resolver una identidad de Microsoft contra las cuentas del sistema.</summary>
@@ -46,12 +51,14 @@ namespace FireForce.Core.Services.Cuentas
         public const string MicrosoftFallo = "microsoft";
         public const string MicrosoftSinCuenta = "microsoft-sin-cuenta";
         public const string MicrosoftOtroTenant = "microsoft-otro-tenant";
+        public const string UsuarioBloqueado = "usuario-bloqueado";
 
         public static string? Mensaje(string? codigo) => codigo switch
         {
             MicrosoftFallo => "No se pudo completar el ingreso con Microsoft. Probá de nuevo.",
-            MicrosoftSinCuenta => "Tu cuenta de Microsoft no está asociada a ninguna persona cargada en el sistema. Pedile a secretaría que revise tu ficha.",
+            MicrosoftSinCuenta => "Tu cuenta de Microsoft no está habilitada para ingresar al sistema. Pedile a un administrador que cargue tu correo institucional en tu usuario.",
             MicrosoftOtroTenant => "Esa cuenta de Microsoft no pertenece a la institución.",
+            UsuarioBloqueado => "Tu usuario está bloqueado o deshabilitado. Consultá con un administrador.",
             _ => null
         };
     }

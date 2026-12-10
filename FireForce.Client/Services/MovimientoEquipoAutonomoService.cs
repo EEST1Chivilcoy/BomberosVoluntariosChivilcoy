@@ -9,8 +9,8 @@ namespace FireForce.Client.Services
 {
     public interface IMovimientoEquipoAutonomoService
     {
-        Task CargarMovimientoAsync(Movimiento_EquipoAutonomo Movimiento);
-        Task<List<Movimiento_EquipoAutonomo>> ObtenerMovimientosPorEquipoAsync(int EquipoId);
+        Task CargarMovimientoAsync(MovimientoEquipoAutonomo Movimiento);
+        Task<List<MovimientoEquipoAutonomo>> ObtenerMovimientosPorEquipoAsync(int EquipoId);
     }
 
     public class MovimientoEquipoAutonomoService : IMovimientoEquipoAutonomoService
@@ -30,7 +30,7 @@ namespace FireForce.Client.Services
             _equipoAutonomoService = equipoAutonomoService;
         }
 
-        public async Task CargarMovimientoAsync(Movimiento_EquipoAutonomo Movimiento)
+        public async Task CargarMovimientoAsync(MovimientoEquipoAutonomo Movimiento)
         {
             var equipo = await _equipoAutonomoService.ObtenerEquipoAutonomoAsync(Movimiento.EquipoAutonomoId);
             var encargado = await _bomberoService.ObtenerBomberoPorIdAsync(Movimiento.EncargadoId);
@@ -150,7 +150,7 @@ namespace FireForce.Client.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task<List<Movimiento_EquipoAutonomo>> ObtenerMovimientosPorEquipoAsync(int EquipoId)
+        public async Task<List<MovimientoEquipoAutonomo>> ObtenerMovimientosPorEquipoAsync(int EquipoId)
         {
             return await _context.MovimientosEquiposAutonomos
                 .Include(m => m.Encargado)

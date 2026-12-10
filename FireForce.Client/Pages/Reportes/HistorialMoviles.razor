@@ -50,7 +50,7 @@
 
 @code {
     BomberosDbContext Context;
-    List<Movil_Salida> moviles = new List<Movil_Salida>();
+    List<MovilSalida> moviles = new List<MovilSalida>();
     List<MovilSalidaViewModel> MovilesSalidas { get; set; } = new();
     private MovilSalidaViewModel MovilSalidaViewModels { get; set; } = new();
 
@@ -113,7 +113,7 @@
     private async Task CargarSalidasMovil()
     {
         MovilesSalidas.Clear();
-        var movilsalidaVM = await Context.Set<Movil_Salida>().ToArrayAsync();
+        var movilsalidaVM = await Context.Set<MovilSalida>().ToArrayAsync();
         foreach (var s in movilsalidaVM)
         {
             var movil = await Context.Moviles.SingleOrDefaultAsync(m => m.VehiculoId == s.MovilId);

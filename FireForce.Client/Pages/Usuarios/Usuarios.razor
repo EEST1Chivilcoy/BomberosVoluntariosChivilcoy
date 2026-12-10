@@ -1,0 +1,122 @@
+@page "/fire-force/usuarios"
+
+@using System.Security.Claims
+@using FireForce.Client.Services
+@using FireForce.Shared.Extensions
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject IUsuarioService UsuarioService
+@inject NavigationManager Navegacion
+
+@* Listado de usuarios: las personas del sistema, con su acceso y sus fichas.
+   Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+<PageTitle>Usuarios</PageTitle>
+
+<div class="abm-page abm-page--titulo-acciones abm-page--usuarios">
+    <div class="abm-container">
+        <Card Class="abm-main-card">
+            <div class="abm-header-section">
+                <div class="title-container">
+                    <h1 class="main-title">
+                        <Icon Type="team" Class="title-icon" />
+                        USUARIOS
+                    </h1>
+                </div>
+                <div class="actions-row">
+                    <div class="search-container">
+                        <Search Placeholder="Buscar por nombre o documento" @bind-Value="busqueda" BindOnInput AllowClear />
+                    </div>
+                    <Button Type="ButtonType.Primary" Class="modern-button add-button" OnClick="Nuevo">
+                        <Icon Type="plus" /> Nuevo usuario
+                    </Button>
+                </div>
+            </div>
+
+            <div class="abm-table-container">
+                <Table TItem="UsuarioResumen" DataSource="@Filtrados" Loading="cargando" PageSize="15" Responsive
+                       OnRowClick="fila => Abrir(fila.Data.Id)" RowClassName="@(_ => "abm-fila-clicable")">
+                    <ColumnDefinitions Context="usuario">
+                        <PropertyColumn Title="👤 Apellido y nombre" Property="u => u.Apellido" Sortable>
+                            @(string.IsNullOrWhiteSpace(usuario.Apellido) ? usuario.Nombre : $"{usuario.Apellido}, {usuario.Nombre}")
+                        </PropertyColumn>
+                        <PropertyColumn Title="🪪 Documento" Property="u => u.Documento" Sortable />
+                        <Column TData="string" Title="📋 Fichas">
+                            @if (usuario.Fichas.Count == 0)
+                            {
+                                <span class="abm-texto-secundario">Sin ficha</span>
+                            }
+                            @foreach (var ficha in usuario.Fichas)
+                            {
+                                <Tag>@ficha.GetDisplayName()</Tag>
+                            }
+                        </Column>
+                        <Column TData="string" Title="🔑 Roles">
+                            @foreach (var rol in usuario.Roles)
+                            {
+                                <Tag Color="TagColor.Volcano">@rol</Tag>
+                            }
+                        </Column>
+                        <Column TData="string" Title="🚪 Acceso">
+                            @if (usuario.Acceso.Deshabilitado)
+                            {
+                                <Tag Color="TagColor.Red">Deshabilitado</Tag>
+                            }
+                            else if (!usuario.Acceso.PuedeIngresar)
+                            {
+                                <Tag>Sin acceso</Tag>
+                            }
+                            else
+                            {
+                                @if (usuario.Acceso.TieneContrasena)
+                                {
+                                    <Tag Color="TagColor.Blue">Contraseña</Tag>
+                                }
+                                @if (usuario.Acceso.CorreoInstitucional is not null)
+                                {
+                                    <Tag Color="TagColor.GeekBlue">@(usuario.Acceso.EnlazadoConMicrosoft ? "Microsoft" : "Microsoft (sin estrenar)")</Tag>
+                                }
+                                else if (usuario.Acceso.EnlazadoConMicrosoft)
+                                {
+                                    <Tag Color="TagColor.GeekBlue">Microsoft</Tag>
+                                }
+                                @if (usuario.Acceso.Bloqueado)
+                                {
+                                    <Tag Color="TagColor.Orange">Bloqueado</Tag>
+                                }
+                            }
+                        </Column>
+                    </ColumnDefinitions>
+                </Table>
+            </div>
+        </Card>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? EstadoDeAutenticacion { get; set; }
+
+    private List<UsuarioResumen> usuarios = new();
+    private string busqueda = string.Empty;
+    private bool cargando = true;
+
+    private IEnumerable<UsuarioResumen> Filtrados => string.IsNullOrWhiteSpace(busqueda)
+        ? usuarios
+        : usuarios.Where(u => u.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                           || u.Apellido.Contains(busqueda, StringComparison.OrdinalIgnoreCase)
+                           || u.Documento.ToString().Contains(busqueda.Replace(".", string.Empty)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = EstadoDeAutenticacion is null ? new ClaimsPrincipal() : (await EstadoDeAutenticacion).User;
+
+        usuarios = (await UsuarioService.ListarAsync(actor)).ToList();
+        cargando = false;
+    }
+
+    private void Nuevo() => Navegacion.NavigateTo("/fire-force/usuarios/nuevo");
+
+    private void Abrir(int usuarioId) => Navegacion.NavigateTo($"/fire-force/usuarios/{usuarioId}");
+}

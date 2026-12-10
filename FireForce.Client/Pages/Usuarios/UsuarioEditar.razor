@@ -1,0 +1,642 @@
+@page "/fire-force/usuarios/nuevo"
+@page "/fire-force/usuarios/{UsuarioId:int}"
+@page "/fire-force/usuarios/ficha/{FichaId:int}"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using FireForce.Client.Components
+@using FireForce.Client.Services
+@using FireForce.Shared.Enums
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Enums.Personal.Cobrador
+@using FireForce.Shared.Enums.Personal.ComisionDirectiva
+@using FireForce.Shared.Enums.Socios
+@using FireForce.Shared.Seguridad
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject IUsuarioService UsuarioService
+@inject IMessageService Mensajes
+@inject NavigationManager Navegacion
+
+@* Una persona: sus datos, que se cargan una sola vez, su acceso y sus fichas de personal.
+   Esta pantalla no tiene reglas: muestra, junta lo que se tipea y se lo pasa a IUsuarioService,
+   que valida de nuevo y decide. Las reglas de cada campo están en los modelos (DatosPersonales,
+   DatosDeBombero, ...): el formulario las muestra y el servicio las exige.
+   Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+<PageTitle>@(EsNuevo ? "Nuevo usuario" : usuario?.NombreCompleto ?? "Usuario")</PageTitle>
+
+<div class="abm-page abm-page--personal-form abm-page--usuario">
+    <div class="page-title">
+        <div>
+            <Icon Type="user" Theme="IconThemeType.Outline" Class="page-title-icon" />
+            <span>@(EsNuevo ? "Nuevo usuario" : usuario?.NombreCompleto)</span>
+        </div>
+        <Button Type="@ButtonType.Default" OnClick="Volver"><Icon Type="arrow-left" /> Volver al listado</Button>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="card"><Spin Tip="Cargando..." /></div>
+    }
+    else if (!EsNuevo && usuario is null)
+    {
+        <Result Status="ResultStatus.Warning" Title="No se encontró el usuario"
+                SubTitle="Puede que no exista o que no tengas permiso para verlo.">
+            <Extra><Button Type="@ButtonType.Primary" OnClick="Volver">Volver al listado</Button></Extra>
+        </Result>
+    }
+    else
+    {
+        <Tabs @bind-ActiveKey="pestana" Animated="false">
+
+            @* ---------------- Datos personales ---------------- *@
+            <TabPane Key="datos" Tab="Datos personales">
+                <Form Model="@datos" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarDatos" Loading="guardando">
+                    <div class="card">
+                        <div class="card-title">Información personal</div>
+                        <AntDesign.Row Gutter="24">
+                            <AntDesign.Col Span="6">
+                                <FotoDeUsuario UrlActual="@usuario?.UrlDeFoto" OnElegida="@(foto => fotoNueva = foto)" />
+                            </AntDesign.Col>
+                            <AntDesign.Col Span="18">
+                                <AntDesign.Row Gutter="16">
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Nombre">
+                                            <Input @bind-Value="@context.Nombre" />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Apellido">
+                                            <Input @bind-Value="@context.Apellido" />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Documento" Help="Es con lo que la persona ingresa al sistema.">
+                                            <AntDesign.InputNumber TValue="int?" @bind-Value="@context.Documento" Style="width: 100%;" />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                </AntDesign.Row>
+                                <AntDesign.Row Gutter="16">
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Fecha de nacimiento">
+                                            <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" @bind-Value="@context.FechaNacimiento"
+                                                        Picker="@DatePickerType.Date" Style="width: 100%;" AllowClear />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Lugar de nacimiento">
+                                            <Input @bind-Value="@context.LugarNacimiento" />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Sexo">
+                                            <EnumSelect TEnum="TipoSexo?" @bind-Value="@context.Sexo" AllowClear />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                </AntDesign.Row>
+                                <AntDesign.Row Gutter="16">
+                                    <AntDesign.Col Span="16">
+                                        <FormItem Label="Dirección">
+                                            <Input @bind-Value="@context.Direccion" />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                    <AntDesign.Col Span="8">
+                                        <FormItem Label="Grupo sanguíneo">
+                                            <EnumSelect TEnum="TipoGrupoSanguineo?" @bind-Value="@context.GrupoSanguineo" AllowClear />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                </AntDesign.Row>
+                            </AntDesign.Col>
+                        </AntDesign.Row>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Contacto</div>
+                        <AntDesign.Row Gutter="16">
+                            <AntDesign.Col Span="8">
+                                <FormItem Label="Teléfono celular">
+                                    <Input @bind-Value="@context.TelefonoCelular" />
+                                </FormItem>
+                            </AntDesign.Col>
+                            <AntDesign.Col Span="8">
+                                <FormItem Label="Teléfono laboral">
+                                    <Input @bind-Value="@context.TelefonoLaboral" />
+                                </FormItem>
+                            </AntDesign.Col>
+                            <AntDesign.Col Span="8">
+                                <FormItem Label="Correo de contacto" Help="El personal. El institucional se carga en Acceso.">
+                                    <Input @bind-Value="@context.CorreoDeContacto" />
+                                </FormItem>
+                            </AntDesign.Col>
+                        </AntDesign.Row>
+                    </div>
+
+                    <div class="action-buttons">
+                        <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Loading="guardando">
+                            @(EsNuevo ? "Crear usuario" : "Guardar datos")
+                        </Button>
+                    </div>
+                </Form>
+            </TabPane>
+
+            @if (usuario is not null)
+            {
+                @* ---------------- Acceso ---------------- *@
+                <TabPane Key="acceso" Tab="Acceso">
+                    <div class="card">
+                        <div class="card-title">Estado</div>
+                        <Space Wrap>
+                            @if (usuario.Acceso.Deshabilitado)
+                            {
+                                <SpaceItem><Tag Color="TagColor.Red">Deshabilitado</Tag></SpaceItem>
+                            }
+                            else if (!usuario.Acceso.PuedeIngresar)
+                            {
+                                <SpaceItem><Tag>Todavía no puede ingresar: dale una contraseña o cargale el correo institucional</Tag></SpaceItem>
+                            }
+                            @if (usuario.Acceso.EsAdministrativo)
+                            {
+                                <SpaceItem><Tag Color="TagColor.Volcano">Administrativo: necesita segundo factor</Tag></SpaceItem>
+                            }
+                            @if (usuario.Acceso.Bloqueado)
+                            {
+                                <SpaceItem><Tag Color="TagColor.Orange">Bloqueado por intentos fallidos</Tag></SpaceItem>
+                            }
+                        </Space>
+                        <div class="action-buttons action-buttons--inicio">
+                            @if (usuario.Acceso.Bloqueado)
+                            {
+                                <Button OnClick="@(() => Ejecutar(UsuarioService.DesbloquearAsync, "Usuario desbloqueado."))">Desbloquear</Button>
+                            }
+                            @if (usuario.Acceso.Deshabilitado)
+                            {
+                                <Button Type="@ButtonType.Primary" OnClick="() => CambiarHabilitacion(true)">Habilitar</Button>
+                            }
+                            else
+                            {
+                                <Popconfirm Title="¿Deshabilitar este usuario? No va a poder ingresar y se cierran sus sesiones."
+                                            OnConfirm="() => CambiarHabilitacion(false)" OkText="Sí, deshabilitar" CancelText="No">
+                                    <Button Danger>Deshabilitar</Button>
+                                </Popconfirm>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Ingreso con documento y contraseña</div>
+                        <p>
+                            @if (!usuario.Acceso.TieneContrasena)
+                            {
+                                <span>No tiene contraseña.</span>
+                            }
+                            else if (usuario.Acceso.DebeCambiarContrasena)
+                            {
+                                <span>Tiene una contraseña temporal que todavía no cambió.</span>
+                            }
+                            else
+                            {
+                                <span>Tiene contraseña propia.</span>
+                            }
+                            @(usuario.Acceso.TieneSegundoFactor ? " Tiene configurada la app de autenticación." : string.Empty)
+                        </p>
+                        <div class="action-buttons action-buttons--inicio">
+                            <Popconfirm Title="@(usuario.Acceso.TieneContrasena ? "¿Generar una contraseña temporal nueva? La actual deja de servir." : "¿Generar una contraseña temporal para este usuario?")"
+                                        OnConfirm="RestablecerContrasena" OkText="Sí" CancelText="No">
+                                <Button>@(usuario.Acceso.TieneContrasena ? "Restablecer contraseña" : "Dar contraseña")</Button>
+                            </Popconfirm>
+                            @if (usuario.Acceso.TieneSegundoFactor)
+                            {
+                                <Popconfirm Title="¿Quitar la app de autenticación? Usalo si perdió el celular: la configura de nuevo en su próximo ingreso."
+                                            OnConfirm="@(() => Ejecutar(UsuarioService.QuitarSegundoFactorAsync, "Se quitó la app de autenticación."))" OkText="Sí" CancelText="No">
+                                    <Button>Quitar app de autenticación</Button>
+                                </Popconfirm>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Ingreso con Microsoft</div>
+                        <Form Model="@correo" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarCorreo">
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="12">
+                                    <FormItem Label="Correo institucional"
+                                              Help="@AyudaDelCorreo">
+                                        <Input @bind-Value="@context.Correo" Placeholder="@($"nombre.apellido{CorreoInstitucional.Dominio}")" AllowClear />
+                                    </FormItem>
+                                </AntDesign.Col>
+                            </AntDesign.Row>
+                            <div class="action-buttons action-buttons--inicio">
+                                <Button Type="@ButtonType.Primary" HtmlType="submit" Loading="guardando">Guardar correo</Button>
+                                @if (usuario.Acceso.EnlazadoConMicrosoft)
+                                {
+                                    <Popconfirm Title="¿Desenlazar la identidad de Microsoft? La próxima persona que entre con ese correo queda enlazada."
+                                                OnConfirm="@(() => Ejecutar(UsuarioService.DesenlazarMicrosoftAsync, "Se desenlazó de Microsoft."))" OkText="Sí" CancelText="No">
+                                        <Button>Desenlazar de Microsoft</Button>
+                                    </Popconfirm>
+                                }
+                            </div>
+                        </Form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Roles</div>
+                        <CheckboxGroup TValue="string" Options="opcionesDeRoles" @bind-Value="rolesElegidos" />
+                        <div class="action-buttons action-buttons--inicio">
+                            <Button Type="@ButtonType.Primary" OnClick="GuardarRoles" Loading="guardando">Guardar roles</Button>
+                        </div>
+                    </div>
+                </TabPane>
+
+                @* ---------------- Ficha de bombero ---------------- *@
+                <TabPane Key="bombero" Tab="@TituloDeFicha(TipoFicha.Bombero, usuario.Bombero is not null)">
+                    <Form Model="@bombero" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarBombero" Loading="guardando">
+                        <div class="card">
+                            <div class="card-title">@(usuario.Bombero is null ? "Agregar ficha de bombero" : "Ficha de bombero")</div>
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Número de legajo">
+                                        <AntDesign.InputNumber TValue="int?" @bind-Value="@context.NumeroLegajo" Style="width: 100%;" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Jerarquía">
+                                        <EnumSelect TEnum="EscalafonJerarquico?" @bind-Value="@context.Grado" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Dotación">
+                                        <EnumSelect TEnum="TipoDotaciones?" @bind-Value="@context.Dotacion" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Estado">
+                                        <EnumSelect TEnum="EstadoBombero?" @bind-Value="@context.Estado" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                            </AntDesign.Row>
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Fecha de aceptación">
+                                        <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" @bind-Value="@context.FechaAceptacion"
+                                                    Picker="@DatePickerType.Date" Style="width: 100%;" AllowClear />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Número de IOMA">
+                                        <Input @bind-Value="@context.NumeroIoma" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="¿Es chofer?">
+                                        <Switch @bind-Checked="@context.Chofer" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                @if (context.Chofer)
+                                {
+                                    <AntDesign.Col Span="6">
+                                        <FormItem Label="Vencimiento del registro">
+                                            <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" @bind-Value="@context.VencimientoRegistro"
+                                                        Picker="@DatePickerType.Date" Style="width: 100%;" AllowClear />
+                                        </FormItem>
+                                    </AntDesign.Col>
+                                }
+                            </AntDesign.Row>
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Altura (cm)">
+                                        <AntDesign.InputNumber TValue="int?" @bind-Value="@context.Altura" Style="width: 100%;" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Peso (kg)">
+                                        <AntDesign.InputNumber TValue="int?" @bind-Value="@context.Peso" Style="width: 100%;" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Nivel de estudios">
+                                        <Input @bind-Value="@context.NivelEstudios" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Profesión">
+                                        <Input @bind-Value="@context.Profesion" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                            </AntDesign.Row>
+                            <FormItem Label="Observaciones">
+                                <TextArea @bind-Value="@context.Observaciones" Rows="3" />
+                            </FormItem>
+                        </div>
+                        <div class="action-buttons">
+                            <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Loading="guardando">
+                                @(usuario.Bombero is null ? "Agregar ficha" : "Guardar ficha")
+                            </Button>
+                        </div>
+                    </Form>
+                </TabPane>
+
+                @* ---------------- Ficha de cobrador ---------------- *@
+                <TabPane Key="cobrador" Tab="@TituloDeFicha(TipoFicha.Cobrador, usuario.Cobrador is not null)">
+                    <Form Model="@cobrador" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarCobrador" Loading="guardando">
+                        <div class="card">
+                            <div class="card-title">@(usuario.Cobrador is null ? "Agregar ficha de cobrador" : "Ficha de cobrador")</div>
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Estado">
+                                        <EnumSelect TEnum="EstadoCobrador?" @bind-Value="@context.Estado" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="12">
+                                    <FormItem Label="Zonas asignadas">
+                                        <EnumSelect Mode="SelectMode.Multiple" TEnum="Zona" @bind-Value="@context.ZonasAsignadas" AllowClear />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="6">
+                                    <FormItem Label="Fecha de aceptación">
+                                        <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" @bind-Value="@context.FechaAceptacion"
+                                                    Picker="@DatePickerType.Date" Style="width: 100%;" AllowClear />
+                                    </FormItem>
+                                </AntDesign.Col>
+                            </AntDesign.Row>
+                        </div>
+                        <div class="action-buttons">
+                            <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Loading="guardando">
+                                @(usuario.Cobrador is null ? "Agregar ficha" : "Guardar ficha")
+                            </Button>
+                        </div>
+                    </Form>
+                </TabPane>
+
+                @* ---------------- Ficha de comisión directiva ---------------- *@
+                <TabPane Key="comision" Tab="@TituloDeFicha(TipoFicha.ComisionDirectiva, usuario.Comision is not null)">
+                    <Form Model="@comision" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarComision" Loading="guardando">
+                        <div class="card">
+                            <div class="card-title">@(usuario.Comision is null ? "Agregar ficha de comisión directiva" : "Ficha de comisión directiva")</div>
+                            <AntDesign.Row Gutter="16">
+                                <AntDesign.Col Span="8">
+                                    <FormItem Label="Cargo">
+                                        <EnumSelect TEnum="GradoComisionDirectiva?" @bind-Value="@context.Grado" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="8">
+                                    <FormItem Label="Estado">
+                                        <EnumSelect TEnum="EstadoComisionDirectiva?" @bind-Value="@context.Estado" />
+                                    </FormItem>
+                                </AntDesign.Col>
+                                <AntDesign.Col Span="8">
+                                    <FormItem Label="Fecha de aceptación">
+                                        <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" @bind-Value="@context.FechaAceptacion"
+                                                    Picker="@DatePickerType.Date" Style="width: 100%;" AllowClear />
+                                    </FormItem>
+                                </AntDesign.Col>
+                            </AntDesign.Row>
+                        </div>
+                        <div class="action-buttons">
+                            <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Loading="guardando">
+                                @(usuario.Comision is null ? "Agregar ficha" : "Guardar ficha")
+                            </Button>
+                        </div>
+                    </Form>
+                </TabPane>
+            }
+        </Tabs>
+    }
+</div>
+
+<Modal Title="Contraseña temporal" Visible="contrasenaTemporal is not null" Centered Width="460"
+       WrapClassName="modal-abm modal-cuenta-contrasena" Footer="null" OnCancel="() => contrasenaTemporal = null">
+    <div class="modal-content-abm">
+        <p>Entregale esta contraseña a <strong>@usuario?.NombreCompleto</strong>. Va a tener que cambiarla en su próximo ingreso.</p>
+        <p class="cuenta-contrasena-temporal">@contrasenaTemporal</p>
+        <p>No se vuelve a mostrar: si la perdés, restablecela de nuevo.</p>
+        <div class="modal-footer-abm">
+            <Button Type="@ButtonType.Primary" OnClick="() => contrasenaTemporal = null">Ya la anoté</Button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public int? UsuarioId { get; set; }
+
+    /// <summary>Cuando se llega desde un listado de personal: se abre la persona dueña de esa ficha.</summary>
+    [Parameter] public int? FichaId { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? EstadoDeAutenticacion { get; set; }
+
+    private ClaimsPrincipal actor = new();
+    private UsuarioDetalle? usuario;
+    private bool cargando = true;
+    private bool guardando;
+    private string pestana = "datos";
+
+    // Modelos de los formularios: copias de trabajo de lo que devuelve el servicio.
+    private DatosPersonales datos = new();
+    private DatosDeBombero bombero = new();
+    private DatosDeCobrador cobrador = new();
+    private DatosDeComision comision = new();
+    private CorreoDelUsuario correo = new();
+    private FotoDeUsuario.FotoElegida? fotoNueva;
+
+    private string[] rolesElegidos = Array.Empty<string>();
+    private readonly CheckboxOption<string>[] opcionesDeRoles = RolesDeCuenta.Administrativos
+        .Select(rol => new CheckboxOption<string> { Label = rol, Value = rol })
+        .ToArray();
+
+    private string? contrasenaTemporal;
+
+    private bool EsNuevo => UsuarioId is null && FichaId is null;
+
+    private string AyudaDelCorreo => usuario?.Acceso switch
+    {
+        { EnlazadoConMicrosoft: true } => "Ya ingresó con Microsoft: su identidad quedó enlazada. Cambiar el correo la desenlaza.",
+        { CorreoInstitucional: not null } => "Todavía no ingresó con Microsoft. La primera persona que entre con este correo queda enlazada.",
+        _ => "Opcional. Cargarlo habilita el ingreso con Microsoft."
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (EstadoDeAutenticacion is not null)
+            actor = (await EstadoDeAutenticacion).User;
+
+        // Llegada desde un listado de personal: se resuelve la persona y se abre en su ficha.
+        if (FichaId is int fichaId)
+        {
+            var dueno = await UsuarioService.UsuarioDeLaFichaAsync(fichaId);
+            if (dueno is int id)
+            {
+                Navegacion.NavigateTo($"/fire-force/usuarios/{id}?ficha={fichaId}", replace: true);
+                return;
+            }
+        }
+
+        await Cargar();
+
+        if (usuario is not null && Navegacion.ToAbsoluteUri(Navegacion.Uri).Query.Contains("ficha="))
+            pestana = PestanaDeLaFicha(Navegacion.ToAbsoluteUri(Navegacion.Uri).Query);
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        usuario = UsuarioId is int id ? await UsuarioService.ObtenerAsync(actor, id) : null;
+
+        datos = usuario?.Datos ?? new DatosPersonales();
+        bombero = usuario?.Bombero ?? new DatosDeBombero();
+        cobrador = usuario?.Cobrador ?? new DatosDeCobrador();
+        comision = usuario?.Comision ?? new DatosDeComision();
+        correo = new CorreoDelUsuario { Correo = usuario?.Acceso.CorreoInstitucional };
+        rolesElegidos = usuario?.Roles.ToArray() ?? Array.Empty<string>();
+        fotoNueva = null;
+        cargando = false;
+    }
+
+    /// <summary>Pestaña que corresponde a la ficha indicada en la consulta <c>?ficha=</c>.</summary>
+    private string PestanaDeLaFicha(string consulta)
+    {
+        var valor = consulta.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("ficha="))?["ficha=".Length..];
+        if (!int.TryParse(valor, out var fichaId) || usuario is null)
+            return "datos";
+
+        return fichaId == usuario.Bombero?.FichaId ? "bombero"
+             : fichaId == usuario.Cobrador?.FichaId ? "cobrador"
+             : fichaId == usuario.Comision?.FichaId ? "comision"
+             : "datos";
+    }
+
+    private static string TituloDeFicha(TipoFicha tipo, bool existe) => tipo switch
+    {
+        TipoFicha.Bombero => existe ? "Bombero" : "+ Bombero",
+        TipoFicha.Cobrador => existe ? "Cobrador" : "+ Cobrador",
+        _ => existe ? "Comisión directiva" : "+ Comisión directiva"
+    };
+
+    private void Volver() => Navegacion.NavigateTo("/fire-force/usuarios");
+
+    // ---------------- Datos personales ----------------
+
+    private async Task GuardarDatos()
+    {
+        guardando = true;
+
+        var resultado = EsNuevo
+            ? await UsuarioService.CrearAsync(actor, datos)
+            : await UsuarioService.ActualizarDatosPersonalesAsync(actor, usuario!.Id, datos);
+
+        if (resultado.Exitoso && fotoNueva is not null && resultado.Id is int id)
+        {
+            var foto = await UsuarioService.GuardarFotoAsync(actor, id, fotoNueva.NombreImagen, fotoNueva.TipoImagen, fotoNueva.Base64);
+            if (!foto.Exitoso)
+                Mensajes.Warning("Los datos se guardaron, pero la foto no: " + foto.Error);
+        }
+
+        guardando = false;
+
+        if (!resultado.Exitoso)
+        {
+            Mensajes.Error(resultado.Error);
+            return;
+        }
+
+        if (EsNuevo)
+        {
+            Mensajes.Success("Usuario creado. Ahora podés darle acceso y agregarle sus fichas.");
+            Navegacion.NavigateTo($"/fire-force/usuarios/{resultado.Id}");
+            return;
+        }
+
+        Mensajes.Success("Datos guardados.");
+        await Cargar();
+    }
+
+    // ---------------- Fichas ----------------
+
+    private Task GuardarBombero() => GuardarFicha(() => UsuarioService.GuardarFichaDeBomberoAsync(actor, usuario!.Id, bombero), "bombero");
+
+    private Task GuardarCobrador() => GuardarFicha(() => UsuarioService.GuardarFichaDeCobradorAsync(actor, usuario!.Id, cobrador), "cobrador");
+
+    private Task GuardarComision() => GuardarFicha(() => UsuarioService.GuardarFichaDeComisionAsync(actor, usuario!.Id, comision), "comision");
+
+    private async Task GuardarFicha(Func<Task<Resultado>> guardar, string pestanaDeLaFicha)
+    {
+        guardando = true;
+        var resultado = await guardar();
+        guardando = false;
+
+        if (!resultado.Exitoso)
+        {
+            Mensajes.Error(resultado.Error);
+            return;
+        }
+
+        Mensajes.Success("Ficha guardada.");
+        await Cargar();
+        pestana = pestanaDeLaFicha;
+    }
+
+    // ---------------- Acceso ----------------
+
+    private async Task GuardarCorreo()
+    {
+        guardando = true;
+        var resultado = await UsuarioService.CambiarCorreoInstitucionalAsync(actor, usuario!.Id, correo.Correo);
+        guardando = false;
+
+        await Informar(resultado, "Correo institucional guardado.");
+    }
+
+    private async Task GuardarRoles()
+    {
+        guardando = true;
+        var resultado = await UsuarioService.CambiarRolesAsync(actor, usuario!.Id, rolesElegidos);
+        guardando = false;
+
+        await Informar(resultado, "Roles guardados. Valen desde el próximo ingreso del usuario.");
+    }
+
+    private async Task RestablecerContrasena()
+    {
+        var resultado = await UsuarioService.RestablecerContrasenaAsync(actor, usuario!.Id);
+        if (!resultado.Exitoso)
+        {
+            Mensajes.Error(resultado.Error);
+            return;
+        }
+
+        await Cargar();
+        pestana = "acceso";
+        contrasenaTemporal = resultado.ContrasenaTemporal;
+    }
+
+    private async Task CambiarHabilitacion(bool habilitado) =>
+        await Informar(
+            await UsuarioService.CambiarHabilitacionAsync(actor, usuario!.Id, habilitado),
+            habilitado ? "Usuario habilitado." : "Usuario deshabilitado.");
+
+    /// <summary>Ejecuta una operación de acceso que solo necesita al usuario, e informa el resultado.</summary>
+    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<Resultado>> operacion, string exito) =>
+        await Informar(await operacion(actor, usuario!.Id), exito);
+
+    private async Task Informar(Resultado resultado, string exito)
+    {
+        if (!resultado.Exitoso)
+        {
+            Mensajes.Error(resultado.Error);
+            return;
+        }
+
+        Mensajes.Success(exito);
+        await Cargar();
+        pestana = "acceso";
+    }
+
+    /// <summary>Modelo del formulario del correo institucional: valida el dominio antes de enviar.</summary>
+    private sealed class CorreoDelUsuario
+    {
+        [StringLength(100, ErrorMessage = "El correo institucional no puede superar los 100 caracteres.")]
+        [RegularExpression(@"^\s*[^@\s]+@bomberoschivilcoy\.org\.ar\s*$", ErrorMessage = "Tiene que ser un correo del dominio @bomberoschivilcoy.org.ar.")]
+        public string? Correo { get; set; }
+    }
+}

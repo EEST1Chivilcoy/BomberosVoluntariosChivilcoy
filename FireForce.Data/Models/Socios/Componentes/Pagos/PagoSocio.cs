@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Socios;
 

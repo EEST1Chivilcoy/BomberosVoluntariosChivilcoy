@@ -1,5 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Data.Models.Grupos.Brigadas
 {
@@ -22,7 +22,7 @@ namespace FireForce.Data.Models.Grupos.Brigadas
         /// <summary>
         /// Bomberos que pertenecen a la brigada.
         /// </summary>
-        public List<Bombero_Brigada> Bomberos { get; set; } = new List<Bombero_Brigada>();
+        public List<BomberoBrigada> Bomberos { get; set; } = new List<BomberoBrigada>();
 
         /// <summary>
         /// Encargado de la brigada. Campo obligatorio.

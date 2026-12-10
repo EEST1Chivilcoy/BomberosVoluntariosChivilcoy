@@ -1,7 +1,7 @@
 ﻿@using FireForce.Data.Models.Grupos.Dependencias
 @using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Data.Mappers
 
 @*Servicios Utilizados*@
@@ -122,8 +122,8 @@
 		var encargadoId = await DependenciaService.ObtenerEncargadoDeDependenciaIdAsync(DependenciaId);
 		DependenciaBomberos = await DependenciaService.ObtenerBomberosDeDependenciaAsync(DependenciaId);
 		var bomberosParaAgregar = bomberosTodos.Where(b =>
-			b.PersonaId != encargadoId &&
-			!DependenciaBomberos.Any(db => db?.PersonaId == b.PersonaId)).ToList();
+			b.FichaId != encargadoId &&
+			!DependenciaBomberos.Any(db => db?.FichaId == b.FichaId)).ToList();
 		BomberosParaAgregarViewModel = bomberosParaAgregar.ToBomberoViewModelList();
 
 		BomberosViewModel = MapFirefightersToDepartmentViewModels(DependenciaBomberos)!;
@@ -142,9 +142,9 @@
 				if (bombero is null) continue;
 				viewModels.Add(new BomberoDependenciaViewModel
 				{
-					Id = bombero.PersonaId,
+					Id = bombero.FichaId,
 					NroLeg = bombero.NumeroLegajo,
-					ApellidoYNombre = $"{bombero.Apellido}, {bombero.Nombre}"
+					ApellidoYNombre = $"{bombero.Usuario.Apellido}, {bombero.Usuario.Nombre}"
 				});
 			}
 			return viewModels;

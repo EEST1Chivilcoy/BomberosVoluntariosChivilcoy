@@ -1,5 +1,5 @@
 ﻿using FireForce.Client.Data.ViewModels.Personal;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Client.Data.Mappers
 {
@@ -18,24 +18,23 @@ namespace FireForce.Client.Data.Mappers
             var viewModel = new BomberoViweModel
             {
                 // Propiedades de Persona base
-                Id = bombero.PersonaId,
-                Nombre = bombero.Nombre,
-                Apellido = bombero.Apellido,
-                Documento = bombero.Documento,
-                Sexo = bombero.Sexo,
-                Direccion = bombero.Direccion,
+                Id = bombero.FichaId,
+                Nombre = bombero.Usuario.Nombre,
+                Apellido = bombero.Usuario.Apellido,
+                Documento = bombero.Usuario.Documento,
+                Sexo = bombero.Usuario.Sexo,
+                Direccion = bombero.Usuario.Direccion,
 
                 // Propiedades de Personal
-                FechaNacimiento = bombero.FechaNacimiento,
+                FechaNacimiento = bombero.Usuario.FechaNacimiento,
                 FechaAceptacion = bombero.FechaAceptacion,
-                GrupoSanguineo = bombero.GrupoSanguineo,
-                LugarNacimiento = bombero.LugarNacimiento,
+                GrupoSanguineo = bombero.Usuario.GrupoSanguineo,
+                LugarNacimiento = bombero.Usuario.LugarNacimiento,
                 Observaciones = bombero.Observaciones,
                 Profesion = bombero.Profesion,
                 NivelEstudios = bombero.NivelEstudios,
                 NumeroIoma = bombero.NumeroIoma,
-                EntraID = bombero.EntraId,
-                UPN = bombero.UPN,
+                UPN = bombero.Usuario.CorreoInstitucional,
 
                 // Propiedades específicas de Bombero
                 NumeroLegajo = bombero.NumeroLegajo,
@@ -48,9 +47,9 @@ namespace FireForce.Client.Data.Mappers
                 VencimientoRegistro = bombero.VencimientoRegistro,
 
                 // Mapeo de Contacto (si existe)
-                TelefonoCel = bombero.Contacto?.TelefonoCel,
-                TelefonoLaboral = bombero.Contacto?.TelefonoLaboral,
-                Email = bombero.Contacto?.Email,
+                TelefonoCel = bombero.Usuario.Contacto?.TelefonoCel,
+                TelefonoLaboral = bombero.Usuario.Contacto?.TelefonoLaboral,
+                Email = bombero.Usuario.Contacto?.Email,
 
                 FechaAscenso = bombero.Ascensos?
                 .OrderByDescending(a => a.FechaAscenso)
@@ -58,7 +57,7 @@ namespace FireForce.Client.Data.Mappers
                 .FirstOrDefault(),
 
                 // Mapeo de Imagen (si existe)
-                UrlImagen = bombero.Imagen != null ? $"/api/imagenes/{bombero.Imagen.ImagenId}" : null,
+                UrlImagen = bombero.Usuario.Imagen != null ? $"/api/imagenes/{bombero.Usuario.Imagen.ImagenId}" : null,
 
                 // Mapeo de Brigada (hacer que mapee solo los nombres)
             };
