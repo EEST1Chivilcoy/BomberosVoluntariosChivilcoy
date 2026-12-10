@@ -33,6 +33,13 @@
 /* site.css bloquea el scroll de html/body para el sistema; en el sitio público scrollea la ventana */
 html:has(.sp), html:has(.sp) body { display: block; height: auto; min-height: 100%; overflow-x: hidden; overflow-y: visible; }
 html:has(.sp) { overflow-y: auto; }
+/* Navegadores sin :has() (Firefox anterior a 121, iOS anterior a 15.4): ahí la regla de arriba se
+   descarta entera y el sitio quedaría sin scroll. Esta hoja solo la carga el sitio público, así
+   que para ellos alcanza con la regla sin condición. */
+@supports not selector(:has(*)) {
+    html, body { display: block; height: auto; min-height: 100%; overflow-x: hidden; overflow-y: visible; }
+    html { overflow-y: auto; }
+}
 
 .sp main { flex: 1 0 auto; }
 .sp > header, .sp > footer { flex-shrink: 0; }

@@ -10,8 +10,22 @@ using FireForce.Data;
 
 namespace FireForce.Client.Services
 {
+    /// <summary>
+    /// Lo único de un bombero que muestra el sitio público. No incluye ningún dato personal más
+    /// que el nombre, ni la foto en sí: solo su identificador.
+    /// </summary>
+    public record BomberoPublico(
+        string Nombre, string Apellido, EscalafonJerarquico Grado, EstadoBombero Estado,
+        DateTime? FechaAceptacion, int? ImagenId);
+
     public interface IBomberoService
     {
+        /// <summary>
+        /// Bomberos del cuerpo activo y de la reserva, para la página pública "Cuerpo activo".
+        /// La página la abre cualquiera sin sesión: se trae solo lo que se muestra y se filtra
+        /// en la base, sin cargar las fichas completas ni las fotos.
+        /// </summary>
+        Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync();
         Task<bool> BorrarBombero(Bombero bombero);
         Task<Sancion> SancionarBombero(Sancion sancion);
         Task<bool> CambiarEstado(int id, EstadoBombero estado);
@@ -136,6 +150,17 @@ namespace FireForce.Client.Services
             _context.AscensoBomberos.Add(ascenso);
             await _context.SaveChangesAsync();
             return ascenso;
+        }
+
+        public async Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync()
+        {
+            return await _context.Bomberos
+                .AsNoTracking()
+                .Where(b => b.Estado == EstadoBombero.CuerpoActivo || b.Estado == EstadoBombero.Reserva)
+                .Select(b => new BomberoPublico(
+                    b.Usuario.Nombre, b.Usuario.Apellido, b.Grado, b.Estado, b.FechaAceptacion,
+                    b.Usuario.Imagen != null ? b.Usuario.Imagen.ImagenId : (int?)null))
+                .ToListAsync();
         }
 
         public async Task<List<Bombero>> ObtenerTodosLosBomberosAsync(

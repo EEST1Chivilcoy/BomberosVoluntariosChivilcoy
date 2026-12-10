@@ -2,6 +2,8 @@
 @layout InicioLayout
 @inject IBomberoService BomberoService
 @inject IComisionDirectivaService ComisionDirectivaService
+@inject PersistentComponentState EstadoPersistido
+@implements IDisposable
 @using FireForce.Data.Models.Fichas
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Client.Services
@@ -103,7 +105,7 @@
 
     private record CategoriaInfo(Categoria Categoria, string Clave, string Nombre);
 
-    private class PersonaViewModel
+    public class PersonaViewModel
     {
         public string Nombre { get; set; } = "";
         public string Rango { get; set; } = "";
@@ -131,42 +133,70 @@
     private bool cargando = true;
     private bool error;
 
+    /// <summary>Las cuatro listas, tal como viajan del primer render al circuito.</summary>
+    public record PersonalPublico(
+        List<PersonaViewModel> Activos, List<PersonaViewModel> Reserva,
+        List<PersonaViewModel> Comision, List<PersonaViewModel> Aspirantes);
+
+    private const string ClaveDeEstado = "cuerpo-activo";
+    private PersistingComponentStateSubscription suscripcion;
+
     protected override async Task OnInitializedAsync()
     {
+        // La página se renderiza dos veces: una en el servidor, para mandar el HTML, y otra al
+        // conectarse el circuito. Lo que cargó la primera viaja con la página, así la segunda no
+        // vuelve a consultar la base ni reemplaza la lista por "Cargando…" durante un instante.
+        suscripcion = EstadoPersistido.RegisterOnPersisting(() =>
+        {
+            if (!error)
+                EstadoPersistido.PersistAsJson(ClaveDeEstado,
+                    new PersonalPublico(bomberosActivos, bomberosReserva, comisionDirectiva, aspirantes));
+            return Task.CompletedTask;
+        });
+
+        if (EstadoPersistido.TryTakeFromJson<PersonalPublico>(ClaveDeEstado, out var guardado) && guardado is not null)
+        {
+            bomberosActivos = guardado.Activos;
+            bomberosReserva = guardado.Reserva;
+            comisionDirectiva = guardado.Comision;
+            aspirantes = guardado.Aspirantes;
+            cargando = false;
+            return;
+        }
+
         try
         {
-            var todosBomberos = await BomberoService.ObtenerTodosLosBomberosAsync(true);
+            var todosBomberos = await BomberoService.ObtenerBomberosParaSitioPublicoAsync();
 
             bomberosActivos = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Usuario.Apellido)
+                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
             bomberosReserva = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.Reserva)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Usuario.Apellido)
+                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
             aspirantes = todosBomberos
                 .Where(b => b.Grado == EscalafonJerarquico.Aspirante && b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Usuario.Apellido)
+                .OrderBy(b => b.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
-            var todosComision = await ComisionDirectivaService.ObtenerTodosLosMiembrosDeComisionDirectivaAsync(true);
+            var todosComision = await ComisionDirectivaService.ObtenerComisionParaSitioPublicoAsync();
             comisionDirectiva = todosComision
-                .Where(c => c.Estado == EstadoComisionDirectiva.Activo)
                 .OrderBy(c => c.Grado)
                 .Select(c => new PersonaViewModel
                 {
-                    Nombre = $"{c.Usuario.Nombre} {c.Usuario.Apellido}",
+                    Nombre = $"{c.Nombre} {c.Apellido}",
                     Rango = c.Grado.GetDisplayName(),
                     Grupo = c.Grado <= GradoComisionDirectiva.IntendenteDeSede ? "Mesa directiva" : "Vocales y revisores de cuentas",
                     Orden = (int)c.Grado,
                     MostrarAnios = false,
-                    Foto = c.Usuario.Imagen != null ? $"/api/Imagenes/{c.Usuario.Imagen.ImagenId}" : ""
+                    Foto = c.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
                 })
                 .ToList();
         }
@@ -181,15 +211,19 @@
         }
     }
 
-    private static PersonaViewModel DeBombero(Bombero b) => new()
+    private static PersonaViewModel DeBombero(BomberoPublico b) => new()
     {
-        Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
+        Nombre = $"{b.Nombre} {b.Apellido}",
         Rango = b.Grado.GetDisplayName(),
         Grupo = GrupoJerarquico(b.Grado),
         Orden = (int)b.Grado,
         AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-        Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
+        // Sin fecha de ingreso cargada no se muestra la antigüedad: "0 años" sería inventarla.
+        MostrarAnios = b.FechaAceptacion is not null,
+        Foto = b.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
     };
+
+    public void Dispose() => suscripcion.Dispose();
 
     private static string GrupoJerarquico(EscalafonJerarquico grado) => grado switch
     {
