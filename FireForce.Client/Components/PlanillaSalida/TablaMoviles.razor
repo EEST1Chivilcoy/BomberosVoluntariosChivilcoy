@@ -17,12 +17,12 @@
             <tr>
                 <td>@Movil.Movil.NumeroMovil</td>
                 <td>@Movil.KmLlegada</td>
-                <td>@($"{Movil.Chofer.Apellido}, {Movil.Chofer.Nombre}")</td>
+                <td>@($"{Movil.Chofer.Usuario.Apellido}, {Movil.Chofer.Usuario.Nombre}")</td>
             </tr>
         }
     </tbody>
 </table>
 
 @code {
-    [Parameter] public List<Movil_Salida> movilesSalida { get; set; }
+    [Parameter] public List<MovilSalida> movilesSalida { get; set; }
 }

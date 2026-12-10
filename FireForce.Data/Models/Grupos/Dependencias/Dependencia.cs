@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Data.Models.Grupos.Dependencias
 {
@@ -26,11 +26,11 @@ namespace FireForce.Data.Models.Grupos.Dependencias
         public Bombero Encargado { get; set; } = null!;
 
         [ForeignKey(nameof(Encargado))]
-        public int EncargadoPersonaId { get; set; }
+        public int EncargadoId { get; set; }
 
         /// <summary>
         /// Lista de bomberos que pertenecen a la dependencia.
         /// </summary>
-        public List<Bombero_Dependencia> Bomberos { get; set; } = new();
+        public List<BomberoDependencia> Bomberos { get; set; } = new();
     }
 }

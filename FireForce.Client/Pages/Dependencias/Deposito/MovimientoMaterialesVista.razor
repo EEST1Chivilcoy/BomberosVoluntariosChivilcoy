@@ -3,8 +3,8 @@
 @using System.ComponentModel.DataAnnotations
 @using FireForce.Client.Services
 @using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Data.Models.Objetos
 @using FireForce.Data.Models.Objetos.Componentes
 @using AntDesign.TableModels
@@ -260,7 +260,7 @@
             {
                 if (BomberoAsignado != null)
                 {
-                    return BomberoAsignado.Nombre + "," + BomberoAsignado.Apellido;
+                    return BomberoAsignado.Usuario.Nombre + "," + BomberoAsignado.Usuario.Apellido;
                 }
                 else if (MovilAsignado != null)
                 {
@@ -366,8 +366,8 @@
         {
             BomberoViewModel b = new()
             {
-                PersonaId = item.PersonaId,
-                NombreYApellido = item.Nombre + ' ' + item.Apellido,
+                PersonaId = item.FichaId,
+                NombreYApellido = item.Usuario.Nombre + ' ' + item.Usuario.Apellido,
                 NumeroLegajo = item.NumeroLegajo
             };
             bomberoTodos.Add(b);
@@ -423,7 +423,7 @@
         {
             if (FiltrarDestino == "Bombero")
             {
-                Movimientos = Movimientos.Where(b => b.DestinoBombero?.PersonaId == FiltrarBombero).ToList();
+                Movimientos = Movimientos.Where(b => b.DestinoBombero?.FichaId == FiltrarBombero).ToList();
             }
             else if (FiltrarDestino == "Movil")
             {

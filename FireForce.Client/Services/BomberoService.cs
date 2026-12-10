@@ -1,20 +1,18 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
-using FireForce.Data.Models.Personas.Personal.Componentes;
+using FireForce.Data.Models.Fichas.Componentes;
 using FireForce.Client.Helpers;
 using FireForce.Shared.Enums;
 using FireForce.Data.Models.Imagenes;
-using FireForce.Data.Models.Personas.Personal.Componentes;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas.Componentes;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data;
 
 namespace FireForce.Client.Services
 {
     public interface IBomberoService
     {
-        Task CrearBomberoAsync(Bombero bombero, Imagen? imagen = null);
         Task<bool> BorrarBombero(Bombero bombero);
-        Task EditarBombero(Bombero bombero);
         Task<Sancion> SancionarBombero(Sancion sancion);
         Task<bool> CambiarEstado(int id, EstadoBombero estado);
         Task<AscensoBombero> AscenderBombero(AscensoBombero ascenso);
@@ -23,7 +21,6 @@ namespace FireForce.Client.Services
             bool ConTodasLasDemasRelaciones = false,
             params Expression<Func<Bombero, object>>[] includes);
         Task<Bombero> ObtenerBomberoPorIdAsync(int id, bool asnotracking = false, bool conRelaciones = true);
-        Task<Bombero> ObtenerBomberoPorEntraIdAsync(Guid id, bool asnotracking = false, bool conRelaciones = true);
         Task<Bombero> ObtenerBomberoObjetoPorLegajoAsync(int numeroLegajo);
     }
 
@@ -45,11 +42,11 @@ namespace FireForce.Client.Services
             if (conRelaciones)
             {
                 query = query
-                    .Include(b => b.Imagen)
+                    .Include(b => b.Usuario.Imagen)
                     .Include(b => b.Brigadas)
                     .Include(b => b.VehiculosEncargado)
                     .Include(b => b.Dependencias)
-                    .Include(b => b.Contacto);
+                    .Include(b => b.Usuario.Contacto);
             }
 
             if (asNoTracking)
@@ -57,7 +54,7 @@ namespace FireForce.Client.Services
                 query = query.AsNoTracking();
             }
 
-            var bombero = await query.FirstOrDefaultAsync(b => b.PersonaId == id);
+            var bombero = await query.FirstOrDefaultAsync(b => b.FichaId == id);
 
             if (bombero is null)
             {
@@ -65,243 +62,11 @@ namespace FireForce.Client.Services
             }
 
             return bombero;
-        }
-
-        public async Task<Bombero> ObtenerBomberoPorEntraIdAsync(Guid id, bool asNoTracking = false, bool conRelaciones = true)
-        {
-            IQueryable<Bombero> query = _context.Bomberos;
-
-            if (conRelaciones)
-            {
-                query = query
-                    .Include(b => b.Imagen)
-                    .Include(b => b.Brigadas)
-                    .Include(b => b.VehiculosEncargado)
-                    .Include(b => b.Dependencias)
-                    .Include(b => b.Contacto);
-            }
-
-            if (asNoTracking)
-            {
-                query = query.AsNoTracking();
-            }
-
-            var bombero = await query.FirstOrDefaultAsync(b => b.EntraId == id);
-
-            if (bombero is null)
-            {
-                throw new KeyNotFoundException($"No se encontró un bombero con el ID {id}.");
-            }
-
-            return bombero;
-        }
-
-        public async Task CrearBomberoAsync(Bombero bombero, Imagen? imagen = null)
-        {
-            // --- 1. Validaciones ---
-
-            // --- Paso A: Validaciones "Baratas" (en memoria) ---
-            if (bombero == null)
-            {
-                throw new ArgumentNullException(nameof(bombero), "El bombero no puede ser nulo.");
-            }
-
-            ValidationHelper.Validar(bombero);
-
-            // --- Paso B: Validaciones "Caras" (contra la BD) ---
-            // (Se hacen antes de iniciar la transacción para no abrirla innecesariamente)
-
-            if (await _context.Bomberos.AnyAsync(b => b.Documento == bombero.Documento))
-            {
-                throw new InvalidOperationException("Número de documento ya existente.");
-            }
-            if (await _context.Bomberos.AnyAsync(b => b.NumeroLegajo == bombero.NumeroLegajo))
-            {
-                throw new InvalidOperationException("Número de legajo ya existente.");
-            }
-
-            // --- 2. Inicio de la Transacción ---
-            // Esta será la transacción "principal" que controlará todo.
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-
-            try
-            {
-                // --- Paso A: Guardar el Bombero ---
-                _context.Bomberos.Add(bombero);
-
-                // Guardamos para que la BD genere el 'bombero.PersonaId'
-                await _context.SaveChangesAsync();
-
-                // --- Paso B: Guardar la Imagen (usando el Service) ---
-                if (imagen != null)
-                {
-                    if (imagen is Imagen_Personal imagenPersonal)
-                    {
-                        // Asignamos el ID del bombero recién creado
-                        imagenPersonal.PersonalId = bombero.PersonaId;
-
-                        // Llamamos al servicio.
-                        // Si GuardarImagenAsync falla, lanzará una excepción
-                        // que será capturada por nuestro bloque 'catch' más abajo.
-                        await _imagenService.GuardarImagenAsync(imagenPersonal);
-                    }
-                    else
-                    {
-                        // Esta excepción también será capturada y provocará un Rollback.
-                        throw new InvalidOperationException("La imagen proporcionada no es del tipo correcto para un bombero.");
-                    }
-                }
-
-                // --- Paso C: Confirmar la Transacción ---
-                // Si llegamos aquí, tanto el SaveChanges del Bombero como
-                // el SaveChanges (dentro del service) de la Imagen fueron exitosos.
-                await transaction.CommitAsync();
-            }
-            catch (Exception ex)
-            {
-                // --- Manejo de Error ---
-                // Si CUALQUIER operación falla (el primer SaveChanges,
-                // la lógica del service, o el segundo SaveChanges dentro del service),
-                // revertimos TODA la operación.
-                await transaction.RollbackAsync();
-
-                // Limpiar el contexto para evitar conflictos futuros
-                _context.ChangeTracker.Clear();
-
-                // Lanza una excepción genérica o la 'ex' original
-                // para que la capa superior sepa que algo falló.
-                if (ex is DbUpdateException)
-                {
-                    throw new Exception("Error al guardar en la base de datos. Verifique datos duplicados.", ex);
-                }
-
-                // Re-lanza la excepción (ej. la ValidationException del service)
-                throw;
-            }
-        }
-
-        public async Task EditarBombero(Bombero bombero)
-        {
-            // --- 1. Validaciones ---
-
-            // --- Paso A: Validaciones "Baratas" (en memoria) ---
-            if (bombero == null)
-            {
-                throw new ArgumentNullException(nameof(bombero), "El bombero no puede ser nulo.");
-            }
-
-            ValidationHelper.Validar(bombero);
-
-            // --- 2. Inicio de la Transacción ---
-            // Esta será la transacción "principal" que controlará todo.
-            using var transaction = await _context.Database.BeginTransactionAsync();
-
-            try
-            {
-                // Buscar el bombero existente incluyendo su contacto
-                var bomberoExistente = await _context.Bomberos
-                    .Include(b => b.Contacto)
-                    .SingleOrDefaultAsync(e => e.PersonaId == bombero.PersonaId);
-
-                if (bomberoExistente == null)
-                {
-                    throw new KeyNotFoundException($"No se encontró un bombero con el ID {bombero.PersonaId}.");
-                }
-
-                // Validar que no exista otro bombero con el mismo número de legajo (si se cambió)
-                if (bomberoExistente.NumeroLegajo != bombero.NumeroLegajo)
-                {
-                    bool legajoExistente = await _context.Bomberos
-                        .AnyAsync(b => b.NumeroLegajo == bombero.NumeroLegajo && b.PersonaId != bombero.PersonaId);
-
-                    if (legajoExistente)
-                    {
-                        throw new InvalidOperationException("Número de legajo ya existente para otro bombero.");
-                    }
-                }
-
-                // Validar que no exista otro bombero con el mismo documento (si se cambió)
-                if (bomberoExistente.Documento != bombero.Documento)
-                {
-                    bool documentoExistente = await _context.Bomberos
-                        .AnyAsync(b => b.Documento == bombero.Documento && b.PersonaId != bombero.PersonaId);
-                    if (documentoExistente)
-                    {
-                        throw new InvalidOperationException("Número de documento ya existente para otro bombero.");
-                    }
-                }
-
-                // Actualizar las propiedades del bombero existente
-                bomberoExistente.Nombre = bombero.Nombre;
-                bomberoExistente.Apellido = bombero.Apellido;
-                bomberoExistente.Documento = bombero.Documento;
-                bomberoExistente.NumeroLegajo = bombero.NumeroLegajo;
-                bomberoExistente.NumeroIoma = bombero.NumeroIoma;
-                bomberoExistente.LugarNacimiento = bombero.LugarNacimiento;
-                bomberoExistente.Grado = bombero.Grado;
-                bomberoExistente.Dotacion = bombero.Dotacion;
-                bomberoExistente.GrupoSanguineo = bombero.GrupoSanguineo;
-                bomberoExistente.Altura = bombero.Altura;
-                bomberoExistente.Peso = bombero.Peso;
-                bomberoExistente.Estado = bombero.Estado;
-                bomberoExistente.Chofer = bombero.Chofer;
-                bomberoExistente.VencimientoRegistro = bombero.VencimientoRegistro;
-                bomberoExistente.Direccion = bombero.Direccion;
-                bomberoExistente.Observaciones = bombero.Observaciones;
-                bomberoExistente.Profesion = bombero.Profesion;
-                bomberoExistente.NivelEstudios = bombero.NivelEstudios;
-                bomberoExistente.FechaAceptacion = bombero.FechaAceptacion;
-                bomberoExistente.FechaNacimiento = bombero.FechaNacimiento;
-                bomberoExistente.Sexo = bombero.Sexo;
-
-                // Información de contacto
-                if (bomberoExistente.Contacto == null)
-                {
-                    bomberoExistente.Contacto = new Contacto
-                    {
-                        PersonalId = bomberoExistente.PersonaId,
-                        TelefonoCel = bombero.Contacto?.TelefonoCel,
-                        TelefonoLaboral = bombero.Contacto?.TelefonoLaboral,
-                        Email = bombero.Contacto?.Email
-                    };
-                }
-                else
-                {
-                    bomberoExistente.Contacto.TelefonoCel = bombero.Contacto?.TelefonoCel;
-                    bomberoExistente.Contacto.TelefonoLaboral = bombero.Contacto?.TelefonoLaboral;
-                    bomberoExistente.Contacto.Email = bombero.Contacto?.Email;
-                }
-
-                // Guardar los cambios
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-            }
-            catch (Exception ex)
-            {
-                // --- Manejo de Error ---
-                // Si CUALQUIER operación falla (el primer SaveChanges,
-                // la lógica del service, o el segundo SaveChanges dentro del service),
-                // revertimos TODA la operación.
-                await transaction.RollbackAsync();
-
-                // Limpiar el contexto para evitar conflictos futuros
-                _context.ChangeTracker.Clear();
-
-                // Lanza una excepción genérica o la 'ex' original
-                // para que la capa superior sepa que algo falló.
-                if (ex is DbUpdateException)
-                {
-                    throw new Exception("Error al guardar en la base de datos. Verifique datos duplicados.", ex);
-                }
-
-                // Re-lanza la excepción (ej. la ValidationException del service)
-                throw;
-            }
         }
 
         public async Task<bool> CambiarEstado(int id, EstadoBombero estado)
         {
-            Bombero? BomberoE = await _context.Bomberos.SingleOrDefaultAsync(b => b.PersonaId == id);
+            Bombero? BomberoE = await _context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == id);
 
             if (BomberoE == null)
             {
@@ -391,7 +156,7 @@ namespace FireForce.Client.Services
             // Carga condicional de relaciones
             if (ConImagenes)
             {
-                query = query.Include(b => b.Imagen);
+                query = query.Include(b => b.Usuario.Imagen);
             }
 
             if (ConTodasLasDemasRelaciones)

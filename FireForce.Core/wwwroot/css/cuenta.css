@@ -1,0 +1,233 @@
+/* Pantalla de ingreso (Pages/Cuenta/Ingresar.cshtml).
+   Es una página suelta, fuera de Blazor y de Ant Design, así que trae sus propios estilos.
+   Los colores salen de los tokens --abm-* de abm.css para no duplicar la paleta. */
+
+.cuenta-body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(160deg, var(--abm-primary-color, #c0392b) 0%, #5c1a14 100%);
+    color: #1f1f1f;
+}
+
+.cuenta-tarjeta {
+    width: 100%;
+    max-width: 380px;
+    padding: 32px 28px 24px;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    text-align: center;
+}
+
+.cuenta-logo {
+    max-width: 96px;
+    height: auto;
+}
+
+.cuenta-titulo {
+    margin: 12px 0 20px;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.cuenta-error {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border: 1px solid #ffccc7;
+    border-radius: var(--abm-radius-sm, 8px);
+    background: #fff2f0;
+    color: #a8071a;
+    font-size: 14px;
+    text-align: left;
+}
+
+.cuenta-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+}
+
+.cuenta-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.cuenta-campo input {
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #d9d9d9;
+    border-radius: var(--abm-radius-sm, 8px);
+    font-size: 16px; /* 16px evita el zoom automático de iOS al enfocar */
+    font-family: inherit;
+}
+
+.cuenta-campo input:focus-visible {
+    outline: none;
+    border-color: var(--abm-primary-color, #c0392b);
+    box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.2);
+}
+
+.cuenta-validacion {
+    color: #cf1322;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.cuenta-validacion:empty {
+    display: none;
+}
+
+.cuenta-boton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    border-radius: var(--abm-radius-sm, 8px);
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.cuenta-boton--principal {
+    margin-top: 4px;
+    border: none;
+    background: var(--abm-primary-color, #c0392b);
+    color: #fff;
+}
+
+.cuenta-boton--principal:hover {
+    filter: brightness(0.92);
+}
+
+.cuenta-boton--microsoft {
+    border: 1px solid #8c8c8c;
+    background: #fff;
+    color: #1f1f1f;
+}
+
+.cuenta-boton--microsoft:hover {
+    background: #f5f5f5;
+}
+
+.cuenta-boton:focus-visible {
+    outline: 3px solid rgba(192, 57, 43, 0.4);
+    outline-offset: 2px;
+}
+
+.cuenta-ayuda {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: #595959;
+}
+
+.cuenta-separador {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    color: #8c8c8c;
+    font-size: 13px;
+}
+
+.cuenta-separador::before,
+.cuenta-separador::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e8e8e8;
+}
+
+.cuenta-volver {
+    display: inline-block;
+    margin-top: 20px;
+    font-size: 13px;
+    color: #595959;
+}
+
+/* ───── Segundo factor (SegundoFactor.cshtml y ConfigurarSegundoFactor.cshtml) ───── */
+
+.cuenta-tarjeta--ancha {
+    max-width: 440px;
+}
+
+.cuenta-texto {
+    margin: 0 0 16px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #434343;
+    text-align: left;
+}
+
+.cuenta-pasos {
+    margin: 0 0 16px;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.cuenta-pasos li + li {
+    margin-top: 10px;
+}
+
+.cuenta-qr {
+    display: block;
+    width: 200px;
+    height: 200px;
+    margin: 10px auto;
+    image-rendering: pixelated;
+}
+
+.cuenta-clave {
+    display: block;
+    font-size: 13px;
+    color: #595959;
+}
+
+.cuenta-clave code {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+    color: #1f1f1f;
+    word-break: break-all;
+}
+
+.cuenta-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.cuenta-codigos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0 0 20px;
+    padding: 14px;
+    list-style: none;
+    border: 1px dashed #bfbfbf;
+    border-radius: var(--abm-radius-sm, 8px);
+    background: #fafafa;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 15px;
+}
+
+a.cuenta-boton {
+    text-decoration: none;
+    box-sizing: border-box;
+}

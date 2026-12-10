@@ -1,5 +1,5 @@
-﻿@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+﻿@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Data.Mappers
 
 @*Servicios utilizados*@
@@ -310,10 +310,10 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
                 Id = l.LicenciaId,
                 TipoLicencia = l.TipoLicencia,
                 NumeroLegajo = l.BomberoAfectado?.NumeroLegajo ?? 0,
-                PersonaId = l.PersonalId,
+                PersonaId = l.BomberoId,
                 PersonalAfectado = l.BomberoAfectado?.ToBomberoViewModel(),
                 ApellidoYNombre = l.BomberoAfectado != null
-                    ? $"{l.BomberoAfectado.Apellido}, {l.BomberoAfectado.Nombre}"
+                    ? $"{l.BomberoAfectado.Usuario.Apellido}, {l.BomberoAfectado.Usuario.Nombre}"
                     : string.Empty,
                 Descripcion = l.Descripcion,
                 Desde = l.Desde,

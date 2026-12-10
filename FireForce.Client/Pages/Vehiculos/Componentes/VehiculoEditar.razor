@@ -1,6 +1,6 @@
 ﻿@using System.Reflection
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Data.Models.Imagenes
 @using FireForce.Data.Models.Vehiculos.Flota
 @using FireForce.Client.Data.Mappers
@@ -303,7 +303,7 @@
                 imagenView.Base64 = vehiculo.Imagen.Base64Imagen;
             }
 
-            vehiculoView.EncargadoId = vehiculo.Encargado?.PersonaId;
+            vehiculoView.EncargadoId = vehiculo.Encargado?.FichaId;
 
             StateHasChanged();
         }
@@ -346,7 +346,7 @@
                     return;
                 }
 
-                Imagen_VehiculoSalida? imagen = string.IsNullOrEmpty(imagenView.Base64) ? null : new()
+                ImagenVehiculoSalida? imagen = string.IsNullOrEmpty(imagenView.Base64) ? null : new()
                 {
                     NombreImagen = imagenView.Nombre,
                     TipoImagen = imagenView.TipoImagen,

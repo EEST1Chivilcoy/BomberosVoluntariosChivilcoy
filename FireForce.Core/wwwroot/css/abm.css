@@ -1,4 +1,4 @@
-/* ============================================================================
+﻿/* ============================================================================
    abm.css — Estilos compartidos de las pantallas ABM.
 
    Por qué existe
@@ -5029,3 +5029,18 @@
    TODAS sus reglas con el rechazo de Licencias a través de la clase
    `modal-rechazo`, en el grupo "Modales de rechazo" (buscar `.modal-rechazo`).
    Acá no queda nada propio. */
+
+/* Pantalla de Cuentas: la contraseña temporal se muestra grande y monoespaciada para
+   copiarla a mano sin errores. */
+.modal-cuenta-contrasena .cuenta-contrasena-temporal {
+    margin: 12px 0;
+    padding: 12px;
+    border: 1px dashed #bfbfbf;
+    border-radius: var(--abm-radius-sm);
+    background: #fafafa;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 22px;
+    letter-spacing: 1px;
+    text-align: center;
+    user-select: all;
+}

@@ -60,6 +60,6 @@ namespace FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos
         /// <summary>
         /// Movimientos históricos del equipo autónomo.
         /// </summary>
-        public List<Movimiento_EquipoAutonomo> Movimientos { get; set; } = new();
+        public List<MovimientoEquipoAutonomo> Movimientos { get; set; } = new();
     }
 }

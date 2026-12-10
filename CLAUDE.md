@@ -19,6 +19,27 @@ arquitectura no obvia, conviene consultar antes de propagar un patrón.
 **El código y la UI están en español** (identificadores, comentarios, dominio). Escribí el código
 nuevo, los comentarios y los términos de dominio en español para mantener la coherencia.
 
+### Convenciones de código
+
+- **PascalCase siempre**, que es la convención de C#: clases, propiedades y también **tablas y
+  columnas** de la base (`BomberoEstado`, no `Bombero_Estado`). Lo que tiene su propia convención
+  (CSS, por ejemplo) usa la suya.
+- **El código viejo no es un estándar.** Si un nombre o un patrón existente está mal, se corrige
+  al tocarlo en lugar de copiarlo.
+- **Servicio separado de la pantalla.** Las reglas viven en el servicio; el componente muestra,
+  junta lo que se tipea y llama.
+- **Sin patrón repositorio.** El repositorio es el `DbContext`, que se instancia en cada servicio.
+- **Validación doble** en formularios, en el frontend y en el backend:
+  - **Frontend:** las validaciones de Ant Design (`<Form Model="..." ValidateOnChange>`), que
+    leen las Data Annotations del modelo y marcan cada campo.
+  - **Backend:** el servicio valida primero el DTO con sus **Data Annotations**
+    (`Validator.TryValidateObject`) y **después** aplica las reglas de negocio, que son las que
+    necesitan mirar la base o el resto del dominio (un documento que no se repite, un bombero en
+    actividad que no puede integrar la comisión). Nunca confía en que la pantalla ya validó.
+  - El formulario y el servicio comparten el mismo DTO, así las reglas de formato se escriben
+    una sola vez. Ejemplo completo: `DatosPersonales` en `IUsuarioService.cs` y
+    `UsuarioService.CrearAsync`.
+
 ### ⚠️ La app está en producción
 
 La aplicación ya está desplegada y en uso (funciona como un QA, pero esa **misma base de datos se va a
@@ -71,26 +92,27 @@ No hay proyecto de tests.
   ```bash
   dotnet user-secrets set "ConnectionString" "Server=...;Database=bomberos;User=...;Password=...;" --project FireForce.Core
   ```
-- `appsettings.json` contiene la config de Azure AD (Entra ID), Microsoft Graph y Nominatim (sin secretos).
+- `appsettings.json` contiene la config de Azure AD (Entra ID), la puerta de contraseña (`Login`) y
+  Nominatim (sin secretos).
 
 ## Arquitectura
 
 **Blazor Server (.NET 8) + EF Core + MySQL (Pomelo)**, UI con **Ant Design Blazor**, autenticación con
-**Microsoft Entra ID (Azure AD)** vía OpenID Connect + Microsoft Graph.
+**ASP.NET Core Identity** (ver "Usuarios, fichas e inicio de sesión").
 
 Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Core`.
 
 - **`FireForce.Core`** (`Sdk.Web`) — host ASP.NET Core y **startup project**. `Program.cs` (DI, auth,
   localización, registro de servicios), controladores, las páginas host de Blazor (`Pages/_Host.cshtml`,
   `_Layout.cshtml`) y servicios propios del host: `InitData` (aplica migraciones), Nominatim (geocoding),
-  `EntraIDService`, `CircuitHandlerService`.
+  `CircuitHandlerService`, y las cuentas e inicio de sesión (`Services/Cuentas`, `Pages/Cuenta`).
 - **`FireForce.Client`** (`Sdk.Razor`, Razor Class Library) — la UI Blazor (`Pages`, `Components`,
   `Shared` layouts) **y la mayoría de los servicios de dominio** (`Services/BomberoService.cs`,
   `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá, se **registran** en
   `FireForce.Core/Program.cs` e inyectan `BomberosDbContext` directamente. También: `Helpers`
   (Base64, export a Excel con ClosedXML), `Data/ViewModels` y `Data/Mappers`.
 - **`FireForce.Data`** — capa de datos EF Core: `BomberosDbContext`, `Models/` (dominio rico, agrupado
-  por área: Personas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes) y `Migrations/`.
+  por área: Usuarios, Fichas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes) y `Migrations/`.
 - **`FireForce.Shared`** — transversal: `Enums/` (muchísimos, con `[Display(Name=...)]`), `DTOs/`,
   `ViewModels/`, `Extensions/` (`EnumExtensions.GetDisplayName()`) e interfaces de servicio compartidas.
 
@@ -99,7 +121,7 @@ Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Co
 El modelo usa intensivamente **Table-Per-Hierarchy** con **enums como discriminador**, todo configurado
 en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 
-- `Persona` → `Bombero` / `ComisionDirectiva` / `Cobrador` (discriminador `TipoPersonal`)
+- `Ficha` → `Bombero` / `ComisionDirectiva` / `Cobrador` (discriminador `TipoFicha`, tabla `Fichas`)
 - `Salida` → decenas de tipos de emergencia: `Incendio*`, `Rescate*`, `Accidente`, `MaterialPeligroso`,
   `FactorClimatico`, `ServicioEspecial*`… (discriminador `TipoDeEmergencia`)
 - `Vehiculo` → `Movil` / `Embarcacion` / `VehiculoAfectado` / `Vehiculo_Personal` (discriminador `TipoVehiculo`)
@@ -107,6 +129,17 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 
 **Al agregar un subtipo nuevo:** agregá el valor al enum discriminador y registralo con
 `.HasValue<NuevoTipo>(Enum.Valor)` en `OnModelCreating`, después generá la migración.
+
+**Dos trampas de EF con estas jerarquías**, las dos ya sufridas:
+
+- Cuando dos subtipos tienen una propiedad con el mismo nombre (`Estado`, `Grado`, `TipoLugar`),
+  la columna de uno lleva el nombre del tipo adelante, y **cuál lo lleva lo decide EF según el
+  orden de los tipos**. Cambiar la clase base lo puede dar vuelta sin avisar. Por eso esos nombres
+  están fijados con `HasColumnName` en `OnModelCreating`: al agregar una propiedad repetida,
+  fijá su columna ahí.
+- Al renombrar a la vez una entidad y su tabla, **`dotnet ef migrations add` genera un
+  `DropTable` + `CreateTable`**, que pierde los datos. Revisá siempre la migración generada: si
+  aparece eso, hay que reescribirla con `RenameTable` y `RenameColumn`.
 
 ### Convenciones de enums
 
@@ -116,13 +149,84 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 - Casi todos los valores llevan `[Display(Name = "...")]` con la etiqueta en español; en la UI se leen
   con `EnumExtensions.GetDisplayName()`, no con `.ToString()`.
 
+### Usuarios, fichas e inicio de sesión
+
+**Un usuario es una persona.** `Usuario : IdentityUser<int>` (tablas `AspNet*`) tiene sus datos
+personales, que se cargan una sola vez (nombre, documento, nacimiento, contacto, foto, vehículos
+particulares), y su acceso. Lo que la persona es dentro de la institución se expresa con sus
+**fichas** (`Ficha` → `Bombero`, `Cobrador`, `ComisionDirectiva`), que guardan solo lo propio de
+ese rol. Puede tener varias fichas (un ex bombero que integra la comisión) o ninguna (quien
+administra el sistema sin ser personal), pero no dos del mismo tipo.
+
+- **Nada se crea ni se enlaza solo.** Los usuarios, sus fichas, sus roles y su acceso los carga un
+  administrador en la pantalla **Usuarios** (`/fire-force/usuarios`), con una pestaña para los
+  datos personales, otra para el acceso y una por ficha. Las listas de Bomberos, Cobradores y
+  Comisión son de consulta: su botón "Gestionar" abre a la persona en Usuarios.
+- Todo pasa por `IUsuarioService` (interfaz en `FireForce.Client/Services`, implementación en
+  `FireForce.Core/Services/Cuentas/UsuarioService.cs`). Cada operación comprueba **en la base**
+  que quien la pide sea administrador (una pestaña de Blazor abierta conserva los roles con los
+  que se abrió) y valida los datos aunque la pantalla ya lo haya hecho. Abre un scope propio por
+  operación: desde un componente nunca uses `UserManager` directo.
+- `ficha.Usuario` se carga siempre junto con la ficha (`AutoInclude`), así que
+  `bombero.Usuario.Nombre` sirve en una consulta y en memoria. Consecuencia: **no hagas
+  `Users.Include(u => u.Fichas)`** en una consulta sin seguimiento, porque cierra un ciclo; pedí
+  las fichas aparte con `IgnoreAutoIncludes()`.
+- **Tener usuario no da acceso.** Para ingresar hace falta que un administrador le dé una
+  contraseña o le cargue el correo institucional. El nombre de usuario de Identity es siempre el
+  documento como texto; se muestra el claim `ClaimsDeCuenta.NombreParaMostrar`.
+- Solo el rol `administrador` gestiona usuarios. `secretaria` es un rol administrativo (necesita
+  segundo factor) pero no entra a Usuarios.
+
+Dos formas de ingresar, que terminan en el mismo usuario:
+
+- **Documento y contraseña.** Se habilita con `Login:ContrasenaHabilitada` (apagada en
+  `appsettings.json`). Las contraseñas las entrega un administrador: son temporales
+  (`Usuario.DebeCambiarContrasena`) y se cambian en el primer ingreso. No hay autorregistro ni
+  recuperación por correo.
+- **Ingresar con Microsoft.** Entra ID solo autentica: no se consulta Graph ni se importan sus
+  roles. El enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`. El primer ingreso
+  enlaza la identidad con el usuario que tenga cargado ese `Usuario.CorreoInstitucional`, y solo
+  si ese usuario todavía no tiene otra identidad: un correo se puede reasignar a otra persona.
+  Cambiar el correo o "Desenlazar" quita el enlace.
+
+Puntos a respetar:
+
+- **El ingreso es una Razor Page** (`FireForce.Core/Pages/Cuenta/Ingresar`), no un componente:
+  iniciar sesión escribe una cookie y eso no se puede hacer dentro de un circuito de Blazor.
+- **Usuario administrativo** = tiene rol `administrador`/`secretaria` **o** alguna de sus fichas
+  es encargada de una dependencia o de un móvil. "Encargado" no es un rol asignado: sale de los
+  datos (`CuentaService.EsAdministrativoAsync`). Los administrativos necesitan **segundo factor**:
+  el código de la app de autenticación (TOTP de Identity, páginas `Cuenta/SegundoFactor` y
+  `Cuenta/ConfigurarSegundoFactor`) o el de Microsoft, que cuenta solo si el token trae
+  `amr = mfa` (claim opcional habilitado en el app registration).
+- El orden del ingreso (deshabilitado → contraseña temporal → segundo factor → sesión) está en un
+  solo lugar: `FlujoDeIngreso`.
+- **Deshabilitar** un usuario es bloquearlo sin vencimiento (`LockoutEnd`), que todas las formas
+  de ingresar respetan; el bloqueo por intentos fallidos vence solo a los 15 minutos.
+- **El primer administrador sale de la configuración** `Login:AdministradorInicial`
+  (`Documento`, `Nombre`, `Apellido`, `Correo`, `Contrasena`): al arrancar, si no hay ningún
+  administrador, esa persona recibe el rol (se la crea si no existe). Puede entrar con el correo
+  institucional, con la contraseña temporal, o con las dos. Con un administrador cargado, esa
+  configuración no hace nada.
+- Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
+  (`FireForce.Client/Services`), nunca los claims a mano.
+
 ### Otros detalles
 
 - DbContext registrado con `AddDbContextFactory<BomberosDbContext>`; los servicios reciben el
   `BomberosDbContext` por inyección (scoped).
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
-- Autorización por roles de Entra ID mediante políticas: `AdminOnly` (rol `administrador`) y
+- Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
   `SecretariaOrAdmin` (`secretaria` o `administrador`).
+- **En desarrollo también se ingresa** (no existe más el modo sin login). `InitData` deja listo
+  un administrador (`Login:AdministradorDeDesarrollo` en `appsettings.Development.json`) y les
+  pone a todos los usuarios sin contraseña la de `Login:ContrasenaDeDesarrollo`, así se puede
+  entrar con el documento de cualquier persona. Eso se hace **solo si el servidor de la cadena de
+  conexión figura en `Login:ServidoresDeDesarrollo`** (`localhost` y el `db` de docker-compose):
+  apuntar una máquina de desarrollo a la base compartida no siembra nada. `Login:OmitirSegundoFactor` evita pedir la app de
+  autenticación y solo vale en entorno Development; para probar el segundo factor, levantá la
+  app con `--Login:OmitirSegundoFactor=false`. El administrador de desarrollo no tiene ficha: para
+  lo que exige una (reportar un incidente, por ejemplo) entrá con el documento de un bombero.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
 ### Sitio público

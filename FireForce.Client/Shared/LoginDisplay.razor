@@ -1,9 +1,9 @@
-<AuthorizeView>
+﻿<AuthorizeView>
     <Authorized>
-        Hello, @context.User.Identity?.Name!
-        <a href="MicrosoftIdentity/Account/SignOut">Log out</a>
+        Hola, @(context.User.FindFirst(FireForce.Shared.Seguridad.ClaimsDeCuenta.NombreParaMostrar)?.Value ?? context.User.Identity?.Name)
+        <a href="cuenta/salir">Salir</a>
     </Authorized>
     <NotAuthorized>
-        <a href="MicrosoftIdentity/Account/SignIn">Log in</a>
+        <a href="cuenta/ingresar">Ingresar</a>
     </NotAuthorized>
 </AuthorizeView>

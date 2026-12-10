@@ -1,7 +1,7 @@
 ﻿@using FireForce.Client.Data.ViewModels
 @using FireForce.Client.Data.ViewModels.Personal
 @using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas.Personal
+@using FireForce.Data.Models.Fichas
 @using FireForce.Client.Data.Mappers
 
 @*Servicios Utilizados*@
@@ -136,11 +136,11 @@
                                 </Template>
                             </PropertyColumn>
 
-                            <PropertyColumn Property="c => c.Chofer.Nombre"
+                            <PropertyColumn Property="c => c.Chofer.Usuario.Nombre"
                                             Title="Chofer">
                                 <Template>
                                     <div>
-                                        <strong>@($"{MovilesSalidasL1.Chofer.Apellido}, {MovilesSalidasL1.Chofer.Nombre}")</strong>
+                                        <strong>@($"{MovilesSalidasL1.Chofer.Usuario.Apellido}, {MovilesSalidasL1.Chofer.Usuario.Nombre}")</strong>
                                         <br />
                                         <small style="color: #666;">Legajo: @MovilesSalidasL1.Chofer.NumeroLegajo</small>
                                     </div>
@@ -304,7 +304,7 @@
         // Inicializar la lista de moviles si es null
         if (Model.Moviles == null)
         {
-            Model.Moviles = new List<Movil_Salida>();
+            Model.Moviles = new List<MovilSalida>();
         }
 
         // Clonar la lista para que el componente hijo trabaje con una copia
@@ -419,7 +419,7 @@
         Console.WriteLine($"Failed:{JsonSerializer.Serialize(movilSalidaView)}");
     }
 
-    private async Task DeleteRowMovil(Movil_Salida movil_Salida)
+    private async Task DeleteRowMovil(MovilSalida movil_Salida)
     {
         string? numeroMovil = movil_Salida.Movil.NumeroMovil;
 
@@ -476,7 +476,7 @@
             string? QuienLleno = movilSalidaView.QuienLleno != null ? $"{movilSalidaView.QuienLleno.Apellido}, {movilSalidaView.QuienLleno.Nombre}" : null;
 
             // Crear el Objeto Movil Salida
-            Movil_Salida m = new()
+            MovilSalida m = new()
             {
                 Movil = Movilsalida,
                 CargoCombustible = switchMoviles,

@@ -1,4 +1,4 @@
-﻿using FireForce.Data.Models.Personas.Personal;
+﻿using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Shared.Enums;
 
@@ -15,7 +15,7 @@ namespace FireForce.Client.Data.ViewModels.Personal
         public Movil? Movil { get; set; }
         public string NombreYApellido
         {
-            get { return Bombero.Nombre + "," + Bombero.Apellido; }
+            get { return Bombero.Usuario.Nombre + "," + Bombero.Usuario.Apellido; }
         }
     }
 }

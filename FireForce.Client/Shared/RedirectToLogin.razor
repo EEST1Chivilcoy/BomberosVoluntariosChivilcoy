@@ -1,11 +1,11 @@
-@inject NavigationManager Navigation
+﻿@inject NavigationManager Navigation
 
 @code {
     protected override void OnAfterRender(bool firstRender)
     {
         if (firstRender)
         {
-            Navigation.NavigateTo($"MicrosoftIdentity/Account/SignIn?redirectUri={Uri.EscapeDataString(Navigation.Uri)}", forceLoad: true);
+            Navigation.NavigateTo($"cuenta/ingresar?returnUrl={Uri.EscapeDataString(Navigation.Uri)}", forceLoad: true);
         }
     }
 }

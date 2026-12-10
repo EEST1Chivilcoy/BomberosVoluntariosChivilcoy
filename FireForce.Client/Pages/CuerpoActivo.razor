@@ -2,7 +2,7 @@
 @layout InicioLayout
 @inject IBomberoService BomberoService
 @inject IComisionDirectivaService ComisionDirectivaService
-@using FireForce.Data.Models.Personas.Personal
+@using FireForce.Data.Models.Fichas
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Client.Services
 @using Microsoft.AspNetCore.Authorization
@@ -139,19 +139,19 @@
 
             bomberosActivos = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
+                .OrderBy(b => b.Grado).ThenBy(b => b.Usuario.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
             bomberosReserva = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.Reserva)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
+                .OrderBy(b => b.Grado).ThenBy(b => b.Usuario.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
             aspirantes = todosBomberos
                 .Where(b => b.Grado == EscalafonJerarquico.Aspirante && b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Apellido)
+                .OrderBy(b => b.Usuario.Apellido)
                 .Select(DeBombero)
                 .ToList();
 
@@ -161,12 +161,12 @@
                 .OrderBy(c => c.Grado)
                 .Select(c => new PersonaViewModel
                 {
-                    Nombre = $"{c.Nombre} {c.Apellido}",
+                    Nombre = $"{c.Usuario.Nombre} {c.Usuario.Apellido}",
                     Rango = c.Grado.GetDisplayName(),
                     Grupo = c.Grado <= GradoComisionDirectiva.IntendenteDeSede ? "Mesa directiva" : "Vocales y revisores de cuentas",
                     Orden = (int)c.Grado,
                     MostrarAnios = false,
-                    Foto = c.Imagen != null ? $"/api/Imagenes/{c.Imagen.ImagenId}" : ""
+                    Foto = c.Usuario.Imagen != null ? $"/api/Imagenes/{c.Usuario.Imagen.ImagenId}" : ""
                 })
                 .ToList();
         }
@@ -183,12 +183,12 @@
 
     private static PersonaViewModel DeBombero(Bombero b) => new()
     {
-        Nombre = $"{b.Nombre} {b.Apellido}",
+        Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
         Rango = b.Grado.GetDisplayName(),
         Grupo = GrupoJerarquico(b.Grado),
         Orden = (int)b.Grado,
         AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-        Foto = b.Imagen != null ? $"/api/Imagenes/{b.Imagen.ImagenId}" : ""
+        Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
     };
 
     private static string GrupoJerarquico(EscalafonJerarquico grado) => grado switch

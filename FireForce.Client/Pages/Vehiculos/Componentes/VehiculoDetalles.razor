@@ -1,6 +1,6 @@
 ﻿@using FireForce.Data.Models.Imagenes
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Data.Models.Vehiculos.Flota
 @*Servicios utilizados*@
 @using FireForce.Client.Services
@@ -247,7 +247,7 @@ else
             if (vehiculo.EncargadoId != null)
             {
                 var Encargado = await BomberoService.ObtenerBomberoPorIdAsync(vehiculo.EncargadoId.Value, conRelaciones: false, asnotracking: true);
-                vehiculoView.Encargado = $"{Encargado?.Nombre} {Encargado?.Apellido}".Trim();
+                vehiculoView.Encargado = $"{Encargado?.Usuario.Nombre} {Encargado?.Usuario.Apellido}".Trim();
             }
 
             if (vehiculo is Movil movil)

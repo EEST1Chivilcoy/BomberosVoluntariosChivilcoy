@@ -10,8 +10,8 @@
 @using System.Text.Json;
 @using FireForce.Client.Pages.Bomberos;
 @using FireForce.Data.Models.Grupos.Brigadas;
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -99,12 +99,12 @@
         var bomberos = await Context.Bomberos.ToListAsync();
         foreach (var a in bomberos)
         {
-            var contacto = await Context.Contactos.Where(c => c.PersonalId == a.PersonaId).SingleOrDefaultAsync();
+            var contacto = await Context.Contactos.Where(c => c.UsuarioId == a.UsuarioId).SingleOrDefaultAsync();
             BomberoViweModel Bm = new()
             {
                 NumeroLegajo = a.NumeroLegajo,
-                Nombre = a.Nombre,
-                Apellido = a.Apellido,
+                Nombre = a.Usuario.Nombre,
+                Apellido = a.Usuario.Apellido,
                 Grado = a.Grado,
                 TelefonoCel = contacto?.TelefonoCel,
                 TelefonoLaboral = contacto?.TelefonoLaboral,

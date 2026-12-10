@@ -6,15 +6,12 @@
 @using FireForce.Data.Models.Vehiculos.Flota
 @using FireForce.Client.Services
 @using FireForce.Shared.Enums
-@using Microsoft.Identity.Web
-@using Microsoft.Graph
 
 @attribute [Authorize]
 
 @*Servicios Utilizados*@
 @inject NavigationManager navigationManager
-@inject MicrosoftIdentityConsentAndConditionalAccessHandler ConsentHandler
-@inject IEntraIDService EntraIDService
+@inject IUsuarioActual UsuarioActual
 @inject IMessageService message
 @inject IEquipoAutonomoService EquipoAutonomoService
 @inject IMovimientoEquipoAutonomoService MovimientoEquipoAutonomoService
@@ -283,7 +280,7 @@
                 throw new Exception("No se pudo obtener el ID del encargado para el movimiento.");
             }
 
-            var movimiento = new Movimiento_EquipoAutonomo
+            var movimiento = new MovimientoEquipoAutonomo
             {
                 EquipoAutonomoId = EquipoIDSel,
                 EncargadoId = encargadoId.Value,
@@ -331,7 +328,6 @@
 
         try
         {
-            var EntraIDisDisponbile = await EntraIDService.CheckDisponibilidadAsync();
             await LoadEquipoAsync();
             CargarTiposMovimientoPermitidos();
             await LoadDependenciasAsync();
@@ -339,7 +335,6 @@
         }
         catch (Exception ex)
         {
-            ConsentHandler.HandleException(ex);
             await message.ErrorAsync($"Error: Se produjo un error al inicializar el formulario.\nDetalles: {ex.Message}");
         }
         finally
@@ -396,17 +391,17 @@
     {
         try
         {
-            string userIdString = await EntraIDService.GetUserIdAsync();
-            Guid userId = Guid.Parse(userIdString);
-            var bombero = await BomberoService.ObtenerBomberoPorEntraIdAsync(userId);
+            // El responsable del movimiento es el bombero de la cuenta con la que se ingresó.
+            var cuenta = await UsuarioActual.ObtenerAsync();
+            var bombero = cuenta?.FichaDeBombero;
 
             if (bombero != null)
             {
-                return bombero.PersonaId;
+                return bombero.FichaId;
             }
             else
             {
-                await message.ErrorAsync("Error al obtener el ID del responsable: Bombero no encontrado.");
+                await message.ErrorAsync("No se puede registrar el movimiento: tu cuenta no tiene una ficha de bombero asociada.");
             }
         }
         catch (Exception ex)

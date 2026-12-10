@@ -1,4 +1,5 @@
-﻿using FireForce.Client.Helpers;
+﻿using Microsoft.EntityFrameworkCore;
+using FireForce.Client.Helpers;
 using FireForce.Shared.DTOs;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data;
@@ -11,6 +12,11 @@ namespace FireForce.Client.Services
         Task GuardarImagenAsync(Imagen imagen);
         Task EditarImagenAsync(Imagen imagen);
         Task EliminarImagenAsync(int? id);
+
+        /// <summary>
+        /// Guarda la foto de una ficha de personal: reemplaza la que tenía o crea una nueva.
+        /// </summary>
+        Task GuardarFotoDeUsuarioAsync(int usuarioId, string nombreImagen, string tipoImagen, string base64);
     }
 
     public class ImagenService : IImagenService
@@ -45,15 +51,15 @@ namespace FireForce.Client.Services
             // --- 2. Manejar las relaciones ---
             switch (imagen)
             {
-                case Imagen_VehiculoSalida imagen_VehiculoSalida:
+                case ImagenVehiculoSalida imagen_VehiculoSalida:
                     if (imagen_VehiculoSalida.VehiculoId == 0)
                         throw new ArgumentException("El ID del vehículo no puede ser cero.");
 
                     break;
 
-                case Imagen_Personal imagen_Personal:
-                    if (imagen_Personal.PersonalId == 0)
-                        throw new ArgumentException("El ID del personal no puede ser cero.");
+                case ImagenPersonal imagen_Personal:
+                    if (imagen_Personal.UsuarioId == 0)
+                        throw new ArgumentException("La foto tiene que pertenecer a un usuario.");
 
                     break;
 
@@ -80,6 +86,30 @@ namespace FireForce.Client.Services
                 _context.Imagen.Update(imagenExistente);
                 await _context.SaveChangesAsync();
             }
+        }
+
+        public async Task GuardarFotoDeUsuarioAsync(int usuarioId, string nombreImagen, string tipoImagen, string base64)
+        {
+            var existente = await _context.Imagen
+                .OfType<ImagenPersonal>()
+                .FirstOrDefaultAsync(i => i.UsuarioId == usuarioId);
+
+            if (existente is null)
+            {
+                await GuardarImagenAsync(new ImagenPersonal
+                {
+                    UsuarioId = usuarioId,
+                    NombreImagen = nombreImagen,
+                    TipoImagen = tipoImagen,
+                    Base64Imagen = base64
+                });
+                return;
+            }
+
+            existente.NombreImagen = nombreImagen;
+            existente.TipoImagen = tipoImagen;
+            existente.Base64Imagen = base64;
+            await _context.SaveChangesAsync();
         }
 
         public async Task EliminarImagenAsync(int? id)

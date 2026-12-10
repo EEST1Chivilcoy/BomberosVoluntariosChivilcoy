@@ -1,5 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using FireForce.Data.Models.Personas.Personal.Componentes;
+using FireForce.Data.Models.Fichas.Componentes;
 
 namespace FireForce.Data.Models.Imagenes
 {

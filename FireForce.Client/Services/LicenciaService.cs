@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using FireForce.Shared.Enums;
-using FireForce.Data.Models.Personas.Personal.Componentes;
+using FireForce.Data.Models.Fichas.Componentes;
 using FireForce.Data;
 
 namespace FireForce.Client.Services

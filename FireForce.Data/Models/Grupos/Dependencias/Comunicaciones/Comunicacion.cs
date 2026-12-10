@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using FireForce.Shared.Enums;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 
 namespace FireForce.Data.Models.Grupos.Dependencias.Comunicaciones

@@ -345,7 +345,7 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
             Estado = pago.Estado,
             CobradorId = pago is PagoEfectivo pe ? pe.CobradorId : 0,
             NombreCobrador = pago is PagoEfectivo pe2 && pe2.Cobrador is not null
-                ? $"{pe2.Cobrador.Nombre} {pe2.Cobrador.Apellido}".Trim()
+                ? $"{pe2.Cobrador.Usuario.Nombre} {pe2.Cobrador.Usuario.Apellido}".Trim()
                 : null,
             Observaciones = pago is PagoEfectivo pe3 ? pe3.Observaciones : null
         };
