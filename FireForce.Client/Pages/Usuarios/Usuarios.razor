@@ -88,6 +88,13 @@
                                 }
                             }
                         </Column>
+                        <ActionColumn Title="⚙️ Acciones" Align="ColumnAlign.Center">
+                            <div class="abm-action-buttons" @onclick:stopPropagation>
+                                <Button Type="default" OnClick="() => Abrir(usuario.Id)">
+                                    <Icon Type="edit" /> Gestionar
+                                </Button>
+                            </div>
+                        </ActionColumn>
                     </ColumnDefinitions>
                 </Table>
             </div>
