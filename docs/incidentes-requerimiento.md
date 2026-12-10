@@ -95,7 +95,7 @@ flowchart TD
 | Solicitante | Categorías que puede crear |
 |---|---|
 | **Bombero** | **Todas** (Novedad, Gestión, Limpieza, Mantenimiento, Puesta en marcha) |
-| Cualquier otra `Persona` (comisión directiva, cobrador…) | **Solo `Novedad`** |
+| Cualquier otra `Ficha` (comisión directiva, cobrador…) | **Solo `Novedad`** |
 
 **Firmas:**
 
@@ -104,7 +104,7 @@ flowchart TD
 - El encargado decide **cuántas** — no es una constante. Ej.: 5 firmas por una limpieza.
 - ✅ **`Novedad` no otorga firmas.** Ej. de novedad: *"el tubo de oxígeno 4 está casi vacío"*.
   Ej. que sí otorga: *"se limpió la caja del móvil 1"*.
-- ✅ **Nunca se otorgan firmas a una `Persona` que no es `Bombero`.**
+- ✅ **Nunca se otorgan firmas a una `Ficha` que no es `Bombero`.**
 - "Firmas" es como le dicen ellos; **cada firma = 1 punto**. El **sistema de puntajes no entra en
   este módulo**, pero lo consume.
 
@@ -141,7 +141,7 @@ grupo electrógeno hasta un móvil.
 | **Depto. destino** | `DependenciaANotificar` en el incidente | `Tarea.Dependencia` | ⬇️ |
 | **Estados incidente** | 3 | 4 (+`EnProceso`) | ➕ |
 | **Categorías** | 4 | 5 (+`PuestaEnMarcha`) | ➕ |
-| **Quién reporta** | `AtendidoPor: Bombero` | `Solicitante: Persona` | 🔄 |
+| **Quién reporta** | `AtendidoPor: Bombero` | `Solicitante: Ficha` | 🔄 |
 | **Ruteo por categoría** | reglas por categoría | ❌ **descartado** | — |
 | **Firmas** | sin rastro | cantidad variable por incidente | 🆕 |
 
@@ -160,7 +160,7 @@ Quedan en git por si sirven de contexto:
 git show master:FireForce.Shared/Enums/CategoriaIncidente.cs
 ```
 
-### `Solicitante: Persona` — ✅ intencional y post-PO
+### `Solicitante: Ficha` — ✅ intencional y post-PO
 
 Verificado: `stash@{2}` = commit **`ae0fd108`, 2026-04-13 22:42, José Luis Orihuela Conde**.
 No fue solo ampliar el tipo; también cambió la semántica (`AtendidoPor` = quien atiende →
@@ -180,7 +180,7 @@ No fue solo ampliar el tipo; también cambió la semántica (`AtendidoPor` = qui
 | 4 | **Subtareas sin FK padre** | `Tarea.Tareas` es auto-referencial sin `TareaPadreId`. Depende de la pregunta de §7. |
 | 5 | **Móvil sin encargado** | `Dependencia.Encargado` es **obligatorio**, pero `VehiculoSalida.Encargado` es **`Bombero?` (opcional)**. Un incidente sobre un móvil sin encargado no tendría a quién asignarse. Decidir: ¿se exige encargado en el móvil, o el incidente admite quedar sin asignar? |
 | 6 | **Validaciones de negocio** | En el servicio: (a) si el `Solicitante` no es `Bombero` → la categoría **debe** ser `Novedad`; (b) no otorgar firmas si la categoría es `Novedad` o el solicitante no es bombero. |
-| 7 | **Nombre confuso** | `MovimientoIncidente.Encargado` es `Persona` — correcto (el movimiento de `Creacion` lo hace el solicitante, que puede no ser bombero), pero el **nombre** engaña. Conviene `Autor` o `Responsable`. |
+| 7 | **Nombre confuso** | `MovimientoIncidente.Encargado` es `Ficha` — correcto (el movimiento de `Creacion` lo hace el solicitante, que puede no ser bombero), pero el **nombre** engaña. Conviene `Autor` o `Responsable`. |
 | 8 | **FK a tipo TPH abstracto** | `IncidenteMovil.Vehiculo` → `VehiculoSalida` (abstracta) comparte tabla con `VehiculoAfectado` y `Vehiculo_Personal`. Nada a nivel base impide asociar un vehículo que no es de la flota → validar en el servicio. |
 
 > ✅ **Resueltos por las respuestas de José** (estaban mal marcados como huecos):
