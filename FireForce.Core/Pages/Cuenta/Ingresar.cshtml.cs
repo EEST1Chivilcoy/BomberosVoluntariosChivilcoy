@@ -148,7 +148,9 @@ namespace FireForce.Core.Pages.Cuenta
                 return PorDefecto;
 
             // Blazor manda la URL absoluta de la página pedida: solo sirve si es de este mismo sitio.
-            if (Uri.TryCreate(returnUrl, UriKind.Absolute, out var absoluta))
+            // Lo que empieza con "/" ya es una ruta local y no se intenta leer como URL: en Linux
+            // "/algo" se interpreta como un archivo (file:///algo) y la ruta se perdería.
+            if (!returnUrl.StartsWith('/') && Uri.TryCreate(returnUrl, UriKind.Absolute, out var absoluta))
             {
                 var mismoSitio = string.Equals(absoluta.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase)
                     && (absoluta.Scheme == Uri.UriSchemeHttp || absoluta.Scheme == Uri.UriSchemeHttps);

@@ -37,6 +37,14 @@ namespace FireForce.Client.Services
         /// <summary>
         /// Crea las cuentas que falten para las fichas de personal. Se llama después de un alta.
         /// </summary>
+        /// <summary>
+        /// Nombre de la cuenta que ya ingresa con ese documento, o <c>null</c> si no hay ninguna.
+        /// Sirve para avisar, al dar de alta una ficha, que va a quedar en una cuenta existente:
+        /// está bien si es la misma persona (un ex bombero que integra la comisión) y es un error
+        /// si el documento se tipeó mal.
+        /// </summary>
+        Task<string?> NombreDeCuentaConDocumentoAsync(int documento);
+
         Task CrearCuentasFaltantesAsync();
 
         /// <summary>

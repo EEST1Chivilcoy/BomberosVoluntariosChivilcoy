@@ -122,7 +122,9 @@ namespace FireForce.Core.Pages.Cuenta
             }
 
             var pendiente = await _signInManager.GetTwoFactorAuthenticationUserAsync();
-            if (pendiente is null || !pendiente.DebeCambiarContrasena)
+            // Solo vale si el ingreso empezó con la contraseña temporal. Quien entró con Microsoft
+            // y espera el segundo factor no puede fijar una contraseña sin conocer la anterior.
+            if (pendiente is null || !await SegundoFactorPendiente.FaltaCambiarContrasenaAsync(HttpContext, pendiente))
                 return null;
 
             EsObligatorio = true;

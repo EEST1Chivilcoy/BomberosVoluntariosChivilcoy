@@ -91,7 +91,7 @@ namespace FireForce.Core.Services.Cuentas
                     ?? identidadMicrosoft.FindFirstValue(ClaimTypes.Upn)
                     ?? identidadMicrosoft.FindFirstValue(ClaimTypes.Email);
 
-                var ficha = await BuscarFichaAsync(oid, correo);
+                var (ficha, porCorreo) = await BuscarFichaAsync(oid, correo);
 
                 if (ficha is not null)
                 {
@@ -102,6 +102,18 @@ namespace FireForce.Core.Services.Cuentas
                     // Cuenta sin ficha: quien administra el sistema sin ser personal del cuartel.
                     // Solo se crea si Entra ID ya le había dado un rol de la aplicación.
                     usuario = await CrearCuentaSinFichaAsync(correo, NombreDeMicrosoft(identidadMicrosoft));
+                    porCorreo = true;
+                }
+
+                // El correo solo sirve para el primer enlace de una cuenta. Un correo se puede
+                // reasignar a otra persona en el tenant: si la cuenta ya tiene una identidad de
+                // Microsoft, una identidad distinta con el mismo correo no entra.
+                if (usuario is not null && porCorreo && await TieneMicrosoftAsync(usuario))
+                {
+                    _logger.LogWarning(
+                        "Ingreso con Microsoft rechazado: la identidad {Oid} coincide por correo con la cuenta {UsuarioId}, que ya está enlazada a otra identidad.",
+                        oid, usuario.Id);
+                    return new(null, ErroresDeIngreso.MicrosoftSinCuenta);
                 }
 
                 if (usuario is null)
@@ -110,17 +122,23 @@ namespace FireForce.Core.Services.Cuentas
                     return new(null, ErroresDeIngreso.MicrosoftSinCuenta);
                 }
 
-                // Se pregunta antes de enlazar: una persona puede tener más de una identidad de
-                // Microsoft (dos fichas con el mismo DNI), y solo la primera trae roles.
-                var yaTeniaMicrosoft = (await _userManager.GetLoginsAsync(usuario))
-                    .Any(l => l.LoginProvider == ProveedorMicrosoft);
+                // Se pregunta antes de enlazar: los roles solo se importan en el primer enlace
+                // con Microsoft de la cuenta, no en el de cada identidad.
+                var yaTeniaMicrosoft = await TieneMicrosoftAsync(usuario);
 
                 await EnlazarMicrosoftAsync(usuario, oid);
 
+                // La ficha encontrada por correo queda atada a esta identidad: la próxima vez se
+                // la encuentra por el identificador, que no cambia aunque cambie el correo.
+                if (ficha is not null && porCorreo && Guid.TryParse(oid, out var entraId))
+                {
+                    ficha.EntraId = entraId;
+                    await _db.SaveChangesAsync();
+                }
+
                 // Los roles de Entra ID se importan una sola vez por cuenta, en su primer enlace
                 // con Microsoft. Es el puente para que quien ya administraba conserve su rol el
-                // día del despliegue; desde ahí la única autoridad es la pantalla de Cuentas. Si
-                // se reimportaran, quitar un rol en la app no duraría.
+                // día del despliegue; desde ahí la única autoridad es la pantalla de Cuentas.
                 if (!yaTeniaMicrosoft)
                     await ImportarRolesAsync(usuario, rolesDelToken);
             }
@@ -170,22 +188,29 @@ namespace FireForce.Core.Services.Cuentas
 
         /// <summary>
         /// Busca la ficha de una identidad de Microsoft: primero por el identificador de Entra ID
-        /// guardado en la ficha y, si no, por el correo institucional (solo para el primer enlace).
+        /// guardado en la ficha y, si no, por el correo institucional. Por correo solo se aceptan
+        /// fichas que todavía no tienen identidad: una ficha con identidad es de otra persona
+        /// aunque el correo coincida.
         /// </summary>
-        private async Task<Personal?> BuscarFichaAsync(string oid, string? correo)
+        /// <returns>La ficha y si se la encontró por el correo.</returns>
+        private async Task<(Personal? Ficha, bool PorCorreo)> BuscarFichaAsync(string oid, string? correo)
         {
             if (Guid.TryParse(oid, out var entraId))
             {
                 var porId = await _db.Set<Personal>().FirstOrDefaultAsync(p => p.EntraId == entraId);
                 if (porId is not null)
-                    return porId;
+                    return (porId, false);
             }
 
             if (string.IsNullOrWhiteSpace(correo))
-                return null;
+                return (null, false);
 
-            return await _db.Set<Personal>().FirstOrDefaultAsync(p => p.UPN == correo);
+            var porCorreo = await _db.Set<Personal>().FirstOrDefaultAsync(p => p.UPN == correo && p.EntraId == null);
+            return (porCorreo, porCorreo is not null);
         }
+
+        private async Task<bool> TieneMicrosoftAsync(Usuario usuario) =>
+            (await _userManager.GetLoginsAsync(usuario)).Any(l => l.LoginProvider == ProveedorMicrosoft);
 
         /// <summary>
         /// Devuelve la cuenta del DNI de la ficha, creándola si no existe, y deja la ficha
