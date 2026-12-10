@@ -2,237 +2,239 @@
 @layout InicioLayout
 @inject IBomberoService BomberoService
 @inject IComisionDirectivaService ComisionDirectivaService
-@inject IMessageService MessageService
-@using AntDesign
+@inject PersistentComponentState EstadoPersistido
+@implements IDisposable
 @using FireForce.Data.Models.Fichas
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Client.Services
 @using Microsoft.AspNetCore.Authorization
 @attribute [AllowAnonymous]
 
-<Content Class="cuerpo-section">
-    <div class="cuerpo-container">
-        <div class="cuerpo-header">
-            <Title Level="1" Class="cuerpo-title">
-                @GetTituloPorCategoria()
-            </Title>
-            <div class="cuerpo-separator"></div>
-            <Paragraph Class="cuerpo-subtitle">
-                @GetSubtituloPorCategoria()
-            </Paragraph>
-        </div>
+<PageTitle>Cuerpo activo · Bomberos Voluntarios de Chivilcoy</PageTitle>
 
-        <Row Gutter="(24, 24)" Style="margin-bottom: 80px;">
-            @foreach (var persona in personasMostradas)
+<EncabezadoPagina Titulo="@TituloCategoria"
+                  Antetitulo="Bomberos voluntarios"
+                  Bajada="@SubtituloCategoria"
+                  Imagen="/Imagenes/BOLIVAR-3.png"
+                  ImagenAlt="Bomberos del cuerpo activo trabajando en una intervención"
+                  PosicionImagen="50% 45%" />
+
+<section class="sp-wrap" style="padding-top: 40px; padding-bottom: 64px">
+    <div class="sp-tabs" role="tablist" aria-label="Categorías de personal">
+        @foreach (var cat in categorias)
+        {
+            var c = cat;
+            <button type="button" role="tab" class="sp-tab" id="tab-@c.Clave"
+                    aria-selected="@(seleccionada == c.Categoria ? "true" : "false")"
+                    aria-controls="panel-categoria"
+                    @onclick="() => seleccionada = c.Categoria">
+                @c.Nombre <span class="n">@Lista(c.Categoria).Count</span>
+            </button>
+        }
+    </div>
+
+    <div class="sp-panel" id="panel-categoria" role="tabpanel" aria-labelledby="tab-@ClaveSeleccionada" @key="seleccionada">
+        @if (cargando)
+        {
+            <p class="sp-loading">Cargando personal…</p>
+        }
+        else if (error)
+        {
+            <div class="sp-empty">
+                <b>No pudimos cargar el personal</b>
+                <p>Probá de nuevo en unos minutos. Si el problema sigue, podés comunicarte con el cuartel.</p>
+                <a class="sp-btn" href="/contacto">Ver cómo contactarnos</a>
+            </div>
+        }
+        else if (Lista(seleccionada).Count == 0)
+        {
+            <div class="sp-empty">
+                <b>@MensajeVacio</b>
+                <p>Cuando se incorporen personas a esta categoría, van a aparecer acá.</p>
+                @if (seleccionada == Categoria.Aspirantes)
+                {
+                    <p>Si te interesa sumarte como bombero voluntario, acercate al cuartel.</p>
+                    <a class="sp-btn" href="/contacto">Ver cómo contactarnos</a>
+                }
+            </div>
+        }
+        else
+        {
+            @foreach (var grupo in Lista(seleccionada).GroupBy(p => p.Grupo).OrderBy(g => g.Min(p => p.Orden)))
             {
-                <AntDesign.Col Xs="24" Sm="12" Md="8" Lg="6" Xl="6" Style="margin-bottom: 30px; display: flex;">
-                    <Card Class="persona-card" Hoverable
-                          Style="width: 100%; display: flex; flex-direction: column; overflow: visible;">
-                        <div class="persona-content">
-                            <div class="persona-photo-wrapper">
-                                <div class="persona-photo-circle">
-                                    @if (!string.IsNullOrEmpty(persona.Foto))
+                <div class="sp-group">
+                    <div class="sp-group-h"><h3>@grupo.Key</h3><span>@grupo.Count() @(grupo.Count() == 1 ? "persona" : "personas")</span></div>
+                    <div class="sp-people">
+                        @foreach (var p in grupo)
+                        {
+                            <article class="sp-pc">
+                                <div class="sp-pc-photo">
+                                    @if (!string.IsNullOrEmpty(p.Foto))
                                     {
-                                        <img src="@persona.Foto" alt="@persona.Nombre" class="persona-photo-img" />
+                                        <img src="@p.Foto" alt="Foto de @p.Nombre" loading="lazy" />
                                     }
                                     else
                                     {
-                                        <div class="persona-photo-placeholder">
-                                            <i class="fa-solid fa-user" style="font-size: 3rem; color: #ffffffff;"></i>
-                                        </div>
+                                        <SpIcono Nombre="persona" Tamano="44" Grosor="1.4" />
                                     }
                                 </div>
-                                <div class="persona-badge">
-                                    @persona.Rango
+                                <div class="sp-pc-body">
+                                    <div class="sp-pc-rank">@p.Rango</div>
+                                    <div class="sp-pc-name">@p.Nombre</div>
+                                    @if (p.MostrarAnios)
+                                    {
+                                        <div class="sp-pc-years">@(p.AniosServicio == 1 ? "1 año de servicio" : $"{p.AniosServicio} años de servicio")</div>
+                                    }
                                 </div>
-                            </div>
-                            <div class="persona-info">
-                                <Title Level="4" Class="persona-nombre">
-                                    @persona.Nombre
-                                </Title>
-                                <div class="persona-stats">
-                                    <div class="stat-item">
-                                        <span class="stat-icon">🚒</span>
-                                        <Text Style="font-weight: 500; color: #666;">@persona.AniosServicio años</Text>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </Card>
-                </AntDesign.Col>
+                            </article>
+                        }
+                    </div>
+                </div>
             }
-        </Row>
-
-        <Row Gutter="(16, 16)" Style="justify-content: center; margin-top: 60px;">
-            <AntDesign.Col Xs="12" Sm="6" Md="6" Lg="6" Xl="6">
-                <div @onclick="() => CambiarCategoria(CategoriaPersonal.CuerpoActivo)" class="filter-card-wrapper">
-                    <Card Class="@GetFilterCardClass(CategoriaPersonal.CuerpoActivo)" Hoverable>
-                        <div class="filter-icon">👥</div>
-                        <Title Level="2" Class="filter-number">
-                            @cantidadCuerpoActivo
-                        </Title>
-                        <Text Class="inst-filtro-label">
-                            Bomberos Activos
-                        </Text>
-                    </Card>
-                </div>
-            </AntDesign.Col>
-            <AntDesign.Col Xs="12" Sm="6" Md="6" Lg="6" Xl="6">
-                <div @onclick="() => CambiarCategoria(CategoriaPersonal.Reserva)" class="filter-card-wrapper">
-                    <Card Class="@GetFilterCardClass(CategoriaPersonal.Reserva)" Hoverable>
-                        <div class="filter-icon">👥</div>
-                        <Title Level="2" Class="filter-number">
-                            @cantidadReserva
-                        </Title>
-                        <Text Class="inst-filtro-label">
-                            Personal de Reserva
-                        </Text>
-                    </Card>
-                </div>
-            </AntDesign.Col>
-            <AntDesign.Col Xs="12" Sm="6" Md="6" Lg="6" Xl="6">
-                <div @onclick="() => CambiarCategoria(CategoriaPersonal.ComisionDirectiva)" class="filter-card-wrapper">
-                    <Card Class="@GetFilterCardClass(CategoriaPersonal.ComisionDirectiva)" Hoverable>
-                        <div class="filter-icon">👥</div>
-                        <Title Level="2" Class="filter-number">
-                            @cantidadComisionDirectiva
-                        </Title>
-                        <Text Class="inst-filtro-label">
-                            Comisión Directiva
-                        </Text>
-                    </Card>
-                </div>
-            </AntDesign.Col>
-
-            <AntDesign.Col Xs="12" Sm="6" Md="6" Lg="6" Xl="6">
-                <div @onclick="() => CambiarCategoria(CategoriaPersonal.Aspirantes)" class="filter-card-wrapper">
-                    <Card Class="@GetFilterCardClass(CategoriaPersonal.Aspirantes)" Hoverable>
-                        <div class="filter-icon">👥</div>
-                        <Title Level="2" Class="filter-number">
-                            @cantidadAspirantes
-                        </Title>
-                        <Text Class="inst-filtro-label">
-                            Aspirantes
-                        </Text>
-                    </Card>
-                </div>
-            </AntDesign.Col>
-        </Row>
+        }
     </div>
-</Content>
+</section>
 
+<SiguientePaso Titulo="¿Querés conocer de dónde venimos?"
+               Texto="La historia de la institución, desde las primeras gestiones de 1944."
+               RutaPrincipal="/historia" TextoPrincipal="Nuestra historia"
+               RutaSecundaria="/contacto" TextoSecundario="Contacto" />
 
 @code {
-    // Enumeración para las categorías de personal
-    private enum CategoriaPersonal
-    {
-        CuerpoActivo,
-        Reserva,
-        ComisionDirectiva,
-        Aspirantes
-    }
+    private enum Categoria { CuerpoActivo, Reserva, ComisionDirectiva, Aspirantes }
 
-    // Clase para representar una persona (bombero o comisión directiva)
+    private record CategoriaInfo(Categoria Categoria, string Clave, string Nombre);
+
     public class PersonaViewModel
     {
         public string Nombre { get; set; } = "";
         public string Rango { get; set; } = "";
+        public string Grupo { get; set; } = "";
+        public int Orden { get; set; }
         public int AniosServicio { get; set; }
+        public bool MostrarAnios { get; set; } = true;
         public string Foto { get; set; } = "";
     }
 
-    // Listas de datos
+    private static readonly CategoriaInfo[] categorias =
+    {
+        new(Categoria.CuerpoActivo, "activo", "Cuerpo activo"),
+        new(Categoria.Reserva, "reserva", "Reserva"),
+        new(Categoria.ComisionDirectiva, "comision", "Comisión directiva"),
+        new(Categoria.Aspirantes, "aspirantes", "Aspirantes"),
+    };
+
     private List<PersonaViewModel> bomberosActivos = new();
     private List<PersonaViewModel> bomberosReserva = new();
     private List<PersonaViewModel> comisionDirectiva = new();
     private List<PersonaViewModel> aspirantes = new();
-    private List<PersonaViewModel> personasMostradas = new();
 
-    // Contadores
-    private int cantidadCuerpoActivo = 0;
-    private int cantidadReserva = 0;
-    private int cantidadComisionDirectiva = 0;
-    private int cantidadAspirantes = 0;
+    private Categoria seleccionada = Categoria.CuerpoActivo;
+    private bool cargando = true;
+    private bool error;
 
-    // Categoría seleccionada
-    private CategoriaPersonal categoriaSeleccionada = CategoriaPersonal.CuerpoActivo;
+    /// <summary>Las cuatro listas, tal como viajan del primer render al circuito.</summary>
+    public record PersonalPublico(
+        List<PersonaViewModel> Activos, List<PersonaViewModel> Reserva,
+        List<PersonaViewModel> Comision, List<PersonaViewModel> Aspirantes);
+
+    private const string ClaveDeEstado = "cuerpo-activo";
+    private PersistingComponentStateSubscription suscripcion;
 
     protected override async Task OnInitializedAsync()
     {
+        // La página se renderiza dos veces: una en el servidor, para mandar el HTML, y otra al
+        // conectarse el circuito. Lo que cargó la primera viaja con la página, así la segunda no
+        // vuelve a consultar la base ni reemplaza la lista por "Cargando…" durante un instante.
+        suscripcion = EstadoPersistido.RegisterOnPersisting(() =>
+        {
+            if (!error)
+                EstadoPersistido.PersistAsJson(ClaveDeEstado,
+                    new PersonalPublico(bomberosActivos, bomberosReserva, comisionDirectiva, aspirantes));
+            return Task.CompletedTask;
+        });
+
+        if (EstadoPersistido.TryTakeFromJson<PersonalPublico>(ClaveDeEstado, out var guardado) && guardado is not null)
+        {
+            bomberosActivos = guardado.Activos;
+            bomberosReserva = guardado.Reserva;
+            comisionDirectiva = guardado.Comision;
+            aspirantes = guardado.Aspirantes;
+            cargando = false;
+            return;
+        }
+
         try
         {
-            // Obtener todos los bomberos
-            var todosBomberos = await BomberoService.ObtenerTodosLosBomberosAsync(true);
-            
-            // Filtrar por Cuerpo Activo
+            var todosBomberos = await BomberoService.ObtenerBomberosParaSitioPublicoAsync();
+
             bomberosActivos = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Grado)
-                .Select(b => new PersonaViewModel
-                {
-                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
-                    Rango = b.Grado.GetDisplayName(),
-                    AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
-                })
+                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
+                .Select(DeBombero)
                 .ToList();
 
-            // Filtrar por Reserva
             bomberosReserva = todosBomberos
                 .Where(b => b.Estado == EstadoBombero.Reserva)
-                .OrderBy(b => b.Grado)
-                .Select(b => new PersonaViewModel
-                {
-                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
-                    Rango = b.Grado.GetDisplayName(),
-                    AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
-                })
+                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
+                .Select(DeBombero)
                 .ToList();
 
-            // Filtrar Aspirantes (bomberos con grado Aspirante)
             aspirantes = todosBomberos
                 .Where(b => b.Grado == EscalafonJerarquico.Aspirante && b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Usuario.Apellido)
-                .Select(b => new PersonaViewModel
-                {
-                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
-                    Rango = b.Grado.GetDisplayName(),
-                    AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
-                })
+                .OrderBy(b => b.Apellido)
+                .Select(DeBombero)
                 .ToList();
 
-            // Obtener comisión directiva activa
-            var todosComisionDirectiva = await ComisionDirectivaService.ObtenerTodosLosMiembrosDeComisionDirectivaAsync(true);
-            comisionDirectiva = todosComisionDirectiva
-                .Where(c => c.Estado == EstadoComisionDirectiva.Activo)
+            var todosComision = await ComisionDirectivaService.ObtenerComisionParaSitioPublicoAsync();
+            comisionDirectiva = todosComision
                 .OrderBy(c => c.Grado)
                 .Select(c => new PersonaViewModel
                 {
-                    Nombre = $"{c.Usuario.Nombre} {c.Usuario.Apellido}",
+                    Nombre = $"{c.Nombre} {c.Apellido}",
                     Rango = c.Grado.GetDisplayName(),
-                    AniosServicio = CalcularAniosServicio(c.FechaAceptacion),
-                    Foto = c.Usuario.Imagen != null ? $"/api/Imagenes/{c.Usuario.Imagen.ImagenId}" : ""
+                    Grupo = c.Grado <= GradoComisionDirectiva.IntendenteDeSede ? "Mesa directiva" : "Vocales y revisores de cuentas",
+                    Orden = (int)c.Grado,
+                    MostrarAnios = false,
+                    Foto = c.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
                 })
                 .ToList();
-
-            // Actualizar contadores
-            cantidadCuerpoActivo = bomberosActivos.Count;
-            cantidadReserva = bomberosReserva.Count;
-            cantidadComisionDirectiva = comisionDirectiva.Count;
-            cantidadAspirantes = aspirantes.Count;
-
-            // Mostrar cuerpo activo por defecto
-            personasMostradas = bomberosActivos;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error al cargar datos: {ex.Message}");
+            error = true;
+            Console.WriteLine($"Error al cargar el personal: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
         }
     }
 
-    private int CalcularAniosServicio(DateTime? fechaAceptacion)
+    private static PersonaViewModel DeBombero(BomberoPublico b) => new()
+    {
+        Nombre = $"{b.Nombre} {b.Apellido}",
+        Rango = b.Grado.GetDisplayName(),
+        Grupo = GrupoJerarquico(b.Grado),
+        Orden = (int)b.Grado,
+        AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
+        // Sin fecha de ingreso cargada no se muestra la antigüedad: "0 años" sería inventarla.
+        MostrarAnios = b.FechaAceptacion is not null,
+        Foto = b.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
+    };
+
+    public void Dispose() => suscripcion.Dispose();
+
+    private static string GrupoJerarquico(EscalafonJerarquico grado) => grado switch
+    {
+        EscalafonJerarquico.Jefe or EscalafonJerarquico.Segundojefe => "Jefatura",
+        EscalafonJerarquico.PrimerOficial or EscalafonJerarquico.SegundoOficial or EscalafonJerarquico.TercerOficial => "Oficiales",
+        EscalafonJerarquico.Bombero => "Bomberos",
+        EscalafonJerarquico.Aspirante => "Aspirantes",
+        _ => "Suboficiales"
+    };
+
+    private static int CalcularAniosServicio(DateTime? fechaAceptacion)
     {
         if (fechaAceptacion == null) return 0;
         var hoy = DateTime.Today;
@@ -242,72 +244,37 @@
         return anios;
     }
 
-    private void CambiarCategoria(CategoriaPersonal nuevaCategoria)
+    private List<PersonaViewModel> Lista(Categoria categoria) => categoria switch
     {
-        categoriaSeleccionada = nuevaCategoria;
+        Categoria.Reserva => bomberosReserva,
+        Categoria.ComisionDirectiva => comisionDirectiva,
+        Categoria.Aspirantes => aspirantes,
+        _ => bomberosActivos
+    };
 
-        personasMostradas = nuevaCategoria switch
-        {
-            CategoriaPersonal.CuerpoActivo => bomberosActivos,
-            CategoriaPersonal.Reserva => bomberosReserva,
-            CategoriaPersonal.ComisionDirectiva => comisionDirectiva,
-            CategoriaPersonal.Aspirantes => aspirantes,
-            _ => bomberosActivos
-        };
+    private string ClaveSeleccionada => categorias.First(c => c.Categoria == seleccionada).Clave;
 
-        StateHasChanged();
-    }
-
-    private string GetTituloPorCategoria()
+    private string TituloCategoria => seleccionada switch
     {
-        return categoriaSeleccionada switch
-        {
-            CategoriaPersonal.CuerpoActivo => "CUERPO ACTIVO",
-            CategoriaPersonal.Reserva => "PERSONAL DE RESERVA",
-            CategoriaPersonal.ComisionDirectiva => "COMISIÓN DIRECTIVA",
-            CategoriaPersonal.Aspirantes => "ASPIRANTES",
-            _ => "CUERPO ACTIVO"
-        };
-    }
+        Categoria.Reserva => "Personal de reserva",
+        Categoria.ComisionDirectiva => "Comisión directiva",
+        Categoria.Aspirantes => "Aspirantes",
+        _ => "Cuerpo activo"
+    };
 
-    private string GetSubtituloPorCategoria()
+    private string SubtituloCategoria => seleccionada switch
     {
-        return categoriaSeleccionada switch
-        {
-            CategoriaPersonal.CuerpoActivo => "Nuestros Bomberos Voluntarios al Servicio de la Comunidad",
-            CategoriaPersonal.Reserva => "Bomberos en Estado de Reserva",
-            CategoriaPersonal.ComisionDirectiva => "Miembros de la Comisión Directiva de la Institución",
-            CategoriaPersonal.Aspirantes => "Futuros Bomberos en Formación",
-            _ => "Nuestros Bomberos Voluntarios al Servicio de la Comunidad"
-        };
-    }
+        Categoria.Reserva => "Bomberos en estado de reserva.",
+        Categoria.ComisionDirectiva => "Miembros de la comisión directiva de la institución.",
+        Categoria.Aspirantes => "Futuros bomberos en formación.",
+        _ => "Nuestros bomberos voluntarios al servicio de la comunidad."
+    };
 
-    private string GetCardStyle(CategoriaPersonal categoria)
+    private string MensajeVacio => seleccionada switch
     {
-        var baseStyle = "text-align: center; padding: 30px 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); border: 1px solid rgba(139, 0, 0, 0.1); cursor: pointer; transition: transform 0.3s ease, box-shadow 0.3s ease;";
-        
-        if (categoriaSeleccionada == categoria)
-        {
-            return baseStyle + " border: 3px solid #8b0000; transform: scale(1.05);";
-        }
-        
-        return baseStyle;
-    }
-
-    private RenderFragment GetCardCover(PersonaViewModel persona)
-    {
-        return @<div class="bombero-photo" style="position: relative; height: 200px; overflow: hidden; background: linear-gradient(135deg, #8b0000, #b22222);">
-            <img src="@persona.Foto" alt="@persona.Nombre" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.9;" />
-            <div class="bombero-badge" style="position: absolute; top: 15px; right: 15px; background: rgba(255, 255, 255, 0.95); padding: 5px 12px; border-radius: 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);">
-                <Text Style="font-size: 0.85rem; font-weight: 600; color: #8b0000; text-transform: uppercase; letter-spacing: 0.5px;">
-                    @persona.Rango
-                </Text>
-            </div>
-        </div>;
-    }
-
-    private string GetFilterCardClass(CategoriaPersonal categoria)
-    {
-        return categoriaSeleccionada == categoria ? "filter-card filter-card-active" : "filter-card";
-    }
+        Categoria.Reserva => "Por ahora no hay personal de reserva cargado",
+        Categoria.ComisionDirectiva => "Por ahora no hay miembros de la comisión directiva cargados",
+        Categoria.Aspirantes => "Por ahora no hay aspirantes en formación",
+        _ => "Por ahora no hay bomberos del cuerpo activo cargados"
+    };
 }

@@ -236,6 +236,13 @@ Puntos a respetar:
   lo que exige una (reportar un incidente, por ejemplo) entrá con el documento de un bombero.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
+### Sitio público
+
+Las páginas públicas (Inicio, Nuestra historia, Cuerpo activo, Contacto) usan `InicioLayout` y su
+propio estilo, documentado en [`docs/design-system-sitio-publico.md`](docs/design-system-sitio-publico.md).
+**Leelo antes de crear o modificar cualquier página pública**: colores, tipografía, componentes,
+movimiento y la regla de que el 100 se muestra siempre como línea solo para emergencias.
+
 ## Despliegue
 
 GitHub Actions (`.github/workflows/master_bomberos.yml`) compila y publica `FireForce.Core` y lo
