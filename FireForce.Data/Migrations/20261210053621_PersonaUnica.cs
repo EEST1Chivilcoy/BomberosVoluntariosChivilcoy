@@ -18,12 +18,38 @@ namespace FireForce.Core.Data.Migrations
             // quitar las columnas viejas. Ensayado sobre una copia de producción.
 
             // 0. Control previo. MySQL no deshace cambios de estructura: si esto va a fallar, tiene que
-            //    fallar acá, antes de tocar nada. Dos fichas del mismo tipo con el mismo documento
-            //    terminarían en el mismo usuario, que no puede tener dos fichas iguales.
+            //    fallar acá, antes de tocar nada. Si falla después del paso 1 no se puede reintentar: hay
+            //    que restaurar la copia de seguridad.
+            //    Cada control es una subconsulta que devuelve dos filas por cada caso encontrado, así
+            //    que con un solo caso MySQL corta con "Subquery returns more than 1 row". El comentario
+            //    de la sentencia que falló (queda en el log) dice qué hay que corregir en los datos.
             migrationBuilder.Sql(@"
-                CREATE TEMPORARY TABLE _control_fichas (clave varchar(64) NOT NULL PRIMARY KEY);
-                INSERT INTO _control_fichas SELECT CONCAT(Tipo, '-', Documento) FROM Persona;
-                DROP TEMPORARY TABLE _control_fichas;
+                /* CONTROL: hay dos fichas del mismo tipo con el mismo documento. Un usuario no puede tener dos fichas iguales. */
+                SELECT (SELECT 1 FROM (SELECT 1 AS n FROM Persona GROUP BY Tipo, Documento HAVING COUNT(*) > 1) a
+                        UNION ALL
+                        SELECT 1 FROM (SELECT 1 AS n FROM Persona GROUP BY Tipo, Documento HAVING COUNT(*) > 1) b);
+            ");
+            migrationBuilder.Sql(@"
+                /* CONTROL: hay fichas de distinto tipo con el mismo documento y distinto nombre. Serían dos personas distintas unidas en un solo usuario. */
+                SELECT (SELECT 1 FROM (SELECT 1 AS n FROM Persona GROUP BY Documento
+                                       HAVING COUNT(DISTINCT UPPER(TRIM(Apellido)), UPPER(TRIM(Nombre))) > 1) a
+                        UNION ALL
+                        SELECT 1 FROM (SELECT 1 AS n FROM Persona GROUP BY Documento
+                                       HAVING COUNT(DISTINCT UPPER(TRIM(Apellido)), UPPER(TRIM(Nombre))) > 1) b);
+            ");
+            migrationBuilder.Sql(@"
+                /* CONTROL: hay fichas con un documento que no tiene 7 u 8 dígitos. El documento pasa a ser el nombre de usuario. */
+                SELECT (SELECT 1 FROM Persona WHERE Documento NOT BETWEEN 1000000 AND 99999999
+                        UNION ALL
+                        SELECT 1 FROM Persona WHERE Documento NOT BETWEEN 1000000 AND 99999999);
+            ");
+            migrationBuilder.Sql(@"
+                /* CONTROL: el documento provisorio de un usuario sin documento (1000000 + Id) coincide con el documento real de una ficha. */
+                SELECT (SELECT 1 FROM Persona p JOIN AspNetUsers u ON p.Documento = 1000000 + u.Id
+                        WHERE u.UserName NOT REGEXP '^[0-9]{7,8}$'
+                        UNION ALL
+                        SELECT 1 FROM Persona p JOIN AspNetUsers u ON p.Documento = 1000000 + u.Id
+                        WHERE u.UserName NOT REGEXP '^[0-9]{7,8}$');
             ");
             // 1. Se sueltan las claves foráneas que apuntan a la tabla de fichas (se rearman al final).
             migrationBuilder.DropForeignKey(
@@ -445,24 +471,33 @@ namespace FireForce.Core.Data.Migrations
                 type: "int",
                 nullable: true);
 
-            // 4. Un usuario por cada documento que todavía no tiene.
+            // 4. Un usuario por cada documento que todavía no tiene. Los usuarios que ya existían
+            //    toman primero su documento del nombre de usuario. Todas las comparaciones son entre
+            //    números: comparar textos de distinto origen falla en MySQL 8 cuando la conexión y la
+            //    base no usan la misma colación ("Illegal mix of collations").
+            migrationBuilder.Sql(@"
+                UPDATE AspNetUsers SET Documento = CAST(UserName AS UNSIGNED) WHERE UserName REGEXP '^[0-9]{7,8}$';
+            ");
             migrationBuilder.Sql(@"
                 INSERT INTO AspNetUsers (UserName, NormalizedUserName, EmailConfirmed, SecurityStamp, ConcurrencyStamp,
                                          PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount,
                                          Nombre, Apellido, Documento, DebeCambiarContrasena)
-                SELECT d.Doc, d.Doc, 0, UPPER(REPLACE(UUID(), '-', '')), UUID(), 0, 0, 1, 0, '', '', 0, 0
-                FROM (SELECT DISTINCT CAST(Documento AS CHAR) AS Doc FROM Persona WHERE UsuarioId IS NULL) d
-                WHERE NOT EXISTS (SELECT 1 FROM AspNetUsers u WHERE u.UserName = d.Doc);
+                SELECT CAST(d.Documento AS CHAR), CAST(d.Documento AS CHAR), 0, UPPER(REPLACE(UUID(), '-', '')), UUID(),
+                       0, 0, 1, 0, '', '', d.Documento, 0
+                FROM (SELECT DISTINCT Documento FROM Persona WHERE UsuarioId IS NULL) d
+                WHERE NOT EXISTS (SELECT 1 FROM AspNetUsers u WHERE u.Documento = d.Documento);
             ");
             // 5. Cada ficha queda en el usuario de su documento.
             migrationBuilder.Sql(@"
                 UPDATE Persona p
-                JOIN AspNetUsers u ON u.UserName = CAST(p.Documento AS CHAR)
+                JOIN AspNetUsers u ON u.Documento = p.Documento
                 SET p.UsuarioId = u.Id
                 WHERE p.UsuarioId IS NULL;
             ");
             // 6. Datos personales: se toman de la ficha principal de cada usuario (la de bombero si
-            //    tiene; si no, la más antigua). Los usuarios sin ficha conservan el nombre que tenían.
+            //    tiene; si no, la de comisión; si no, la de cobrador). El control previo garantiza que
+            //    todas las fichas de un documento llevan el mismo nombre. Los usuarios sin ficha
+            //    conservan el nombre que tenían.
             migrationBuilder.Sql(@"
                 UPDATE AspNetUsers u
                 JOIN Persona p ON p.UsuarioId = u.Id
@@ -478,11 +513,8 @@ namespace FireForce.Core.Data.Migrations
                     u.GrupoSanguineo = p.GrupoSanguineo,
                     u.CorreoInstitucional = NULLIF(LOWER(TRIM(p.UPN)), '');
             ");
-            // 7. El documento del usuario es su nombre de usuario. Los que no ingresaban con un documento
-            //    (cuentas de prueba creadas con un correo; en producción no hay) reciben uno provisorio.
-            migrationBuilder.Sql(@"
-                UPDATE AspNetUsers SET Documento = CAST(UserName AS UNSIGNED) WHERE UserName REGEXP '^[0-9]{7,8}$';
-            ");
+            // 7. Los usuarios que no ingresaban con un documento (cuentas de prueba creadas con un
+            //    correo; en producción no hay) reciben uno provisorio.
             migrationBuilder.Sql(@"
                 UPDATE AspNetUsers
                 SET Documento = 1000000 + Id,
@@ -505,8 +537,9 @@ namespace FireForce.Core.Data.Migrations
             migrationBuilder.Sql(@"
                 INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, ProviderDisplayName, UserId)
                 SELECT 'Microsoft', k.Clave, 'Microsoft', MIN(k.UsuarioId)
-                FROM (SELECT LOWER(CAST(EntraId AS CHAR)) AS Clave, UsuarioId FROM Persona WHERE EntraId IS NOT NULL) k
-                WHERE NOT EXISTS (SELECT 1 FROM AspNetUserLogins l WHERE l.LoginProvider = 'Microsoft' AND l.ProviderKey = k.Clave)
+                FROM (SELECT LOWER(CONVERT(EntraId USING utf8mb4)) AS Clave, UsuarioId FROM Persona WHERE EntraId IS NOT NULL) k
+                WHERE NOT EXISTS (SELECT 1 FROM AspNetUserLogins l
+                                  WHERE l.LoginProvider = 'Microsoft' AND l.ProviderKey = k.Clave COLLATE utf8mb4_bin)
                 GROUP BY k.Clave;
             ");
             // 10. Contacto, foto y vehículos particulares pasan de la ficha al usuario. Si una persona
