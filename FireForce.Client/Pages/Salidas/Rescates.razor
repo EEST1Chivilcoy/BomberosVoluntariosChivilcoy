@@ -1,4 +1,5 @@
 ﻿@page "/fire-force/salidas/rescate/{TipoRescate:int}"
+@attribute [Authorize]
 @page "/fire-force/salidas/rescate/{TipoRescate:int}/{AnioSalida:int}/{NumeroSalida:int}"
 @using FireForce.Client.Data.ViewModels.Personal;
 @using FireForce.Client.Data.ViewModels.Rescates;
