@@ -29,9 +29,16 @@ nuevo, los comentarios y los términos de dominio en español para mantener la c
 - **Servicio separado de la pantalla.** Las reglas viven en el servicio; el componente muestra,
   junta lo que se tipea y llama.
 - **Sin patrón repositorio.** El repositorio es el `DbContext`, que se instancia en cada servicio.
-- **Validación doble** en formularios: las validaciones de Ant Design en la pantalla y las mismas
-  reglas en el servicio. Lo más simple es que el formulario y el servicio compartan el modelo con
-  sus anotaciones (ver `DatosPersonales` en `IUsuarioService.cs`).
+- **Validación doble** en formularios, en el frontend y en el backend:
+  - **Frontend:** las validaciones de Ant Design (`<Form Model="..." ValidateOnChange>`), que
+    leen las Data Annotations del modelo y marcan cada campo.
+  - **Backend:** el servicio valida primero el DTO con sus **Data Annotations**
+    (`Validator.TryValidateObject`) y **después** aplica las reglas de negocio, que son las que
+    necesitan mirar la base o el resto del dominio (un documento que no se repite, un bombero en
+    actividad que no puede integrar la comisión). Nunca confía en que la pantalla ya validó.
+  - El formulario y el servicio comparten el mismo DTO, así las reglas de formato se escriben
+    una sola vez. Ejemplo completo: `DatosPersonales` en `IUsuarioService.cs` y
+    `UsuarioService.CrearAsync`.
 
 ### ⚠️ La app está en producción
 
