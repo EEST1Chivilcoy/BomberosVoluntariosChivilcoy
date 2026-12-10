@@ -407,7 +407,8 @@ namespace FireForce.Core.Services.Cuentas
                 await userManager.ResetAuthenticatorKeyAsync(usuario);
                 await userManager.GenerateNewTwoFactorRecoveryCodesAsync(usuario, 0);
 
-                // Cierra las sesiones abiertas y olvida los dispositivos recordados.
+                // Olvida los dispositivos recordados e invalida la cookie de sesión (ver la nota
+                // sobre sesiones abiertas en CambiarHabilitacionAsync).
                 await userManager.UpdateSecurityStampAsync(usuario);
 
                 _logger.LogInformation("El usuario {Actor} quitó el segundo factor del usuario {UsuarioId}.", IdDe(actor), usuarioId);
@@ -438,8 +439,14 @@ namespace FireForce.Core.Services.Cuentas
                 await userManager.SetLockoutEndDateAsync(usuario, habilitado ? null : DateTimeOffset.MaxValue);
                 await userManager.ResetAccessFailedCountAsync(usuario);
 
+                // Cambiar el sello invalida la cookie de sesión, pero no al instante: Identity lo
+                // revisa cada 30 minutos, y una pestaña de Blazor ya abierta sigue funcionando
+                // hasta que se cierra o se recarga, porque el circuito conserva la identidad con la
+                // que se abrió. Lo que es inmediato es que no puede volver a ingresar. Cortar
+                // también las pestañas abiertas (revalidar la identidad del circuito) quedó para
+                // otra etapa.
                 if (!habilitado)
-                    await userManager.UpdateSecurityStampAsync(usuario);   // cierra sus sesiones
+                    await userManager.UpdateSecurityStampAsync(usuario);
 
                 _logger.LogInformation("El usuario {Actor} {Accion} al usuario {UsuarioId}.",
                     IdDe(actor), habilitado ? "habilitó" : "deshabilitó", usuarioId);
@@ -467,7 +474,9 @@ namespace FireForce.Core.Services.Cuentas
                 if (aQuitar.Count > 0)
                     await userManager.RemoveFromRolesAsync(usuario, aQuitar);
 
-                // Los roles viajan en la sesión: se cierra para que el cambio valga desde el próximo ingreso.
+                // Los roles viajan en la sesión: se invalida la cookie para que el cambio valga
+                // desde el próximo ingreso. Una pestaña ya abierta conserva los roles anteriores;
+                // por eso las operaciones delicadas comprueban el rol en la base.
                 await userManager.UpdateSecurityStampAsync(usuario);
 
                 _logger.LogInformation("El usuario {Actor} dejó al usuario {UsuarioId} con los roles [{Roles}].",
@@ -570,8 +579,7 @@ namespace FireForce.Core.Services.Cuentas
         }
 
         /// <summary>Deshabilitado = bloqueado sin vencimiento, a diferencia del bloqueo por intentos fallidos.</summary>
-        private static bool EstaDeshabilitado(Usuario usuario) =>
-            usuario.LockoutEnd is DateTimeOffset fin && fin > DateTimeOffset.UtcNow.AddYears(50);
+        private static bool EstaDeshabilitado(Usuario usuario) => usuario.EstaDeshabilitado;
 
         private static bool EstaEnActividad(EstadoBombero estado) =>
             estado is not (EstadoBombero.Baja or EstadoBombero.BajaPorFallecimiento);
