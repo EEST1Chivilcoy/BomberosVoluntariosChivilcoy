@@ -85,6 +85,13 @@ namespace FireForce.Data.Models.Usuarios
         public List<Ficha> Fichas { get; set; } = new();
 
         /// <summary>Nombre y apellido, como se muestra en pantalla.</summary>
+        /// <summary>
+        /// Deshabilitado por un administrador: bloqueado sin vencimiento. El bloqueo por intentos
+        /// fallidos, en cambio, vence solo a los pocos minutos.
+        /// </summary>
+        [NotMapped]
+        public bool EstaDeshabilitado => LockoutEnd is DateTimeOffset fin && fin > DateTimeOffset.UtcNow.AddYears(50);
+
         [NotMapped]
         public string NombreParaMostrar => $"{Nombre} {Apellido}".Trim();
 

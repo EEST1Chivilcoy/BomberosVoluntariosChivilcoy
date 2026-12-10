@@ -86,7 +86,7 @@ namespace FireForce.Core.Pages.Cuenta
             }
             else
             {
-                var canje = await _userManager.RedeemTwoFactorRecoveryCodeAsync(usuario, Datos.Codigo.Trim());
+                var canje = await _userManager.RedeemTwoFactorRecoveryCodeAsync(usuario, NormalizarCodigoDeRecuperacion(Datos.Codigo));
                 valido = canje.Succeeded;
             }
 
@@ -118,6 +118,16 @@ namespace FireForce.Core.Pages.Cuenta
             public string Codigo { get; set; } = string.Empty;
 
             public bool RecordarDispositivo { get; set; }
+        }
+
+        /// <summary>
+        /// Deja el código de recuperación como lo genera Identity (<c>ABCDE-FGHIJ</c>), para que
+        /// escribirlo en minúsculas, con espacios o sin el guion no cuente como un intento fallido.
+        /// </summary>
+        internal static string NormalizarCodigoDeRecuperacion(string codigo)
+        {
+            var limpio = new string(codigo.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            return limpio.Length == 10 ? $"{limpio[..5]}-{limpio[5..]}" : limpio;
         }
     }
 }

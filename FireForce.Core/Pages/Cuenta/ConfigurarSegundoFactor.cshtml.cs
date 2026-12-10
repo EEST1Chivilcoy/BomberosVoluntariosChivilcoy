@@ -86,6 +86,13 @@ namespace FireForce.Core.Pages.Cuenta
             if (usuario.TwoFactorEnabled)
                 return RedirectToPage("/Cuenta/SegundoFactor", new { returnUrl = ReturnUrl });
 
+            // Lo pudieron deshabilitar mientras tenía esta pantalla abierta.
+            if (usuario.EstaDeshabilitado)
+            {
+                await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+                return RedirectToPage("/Cuenta/Ingresar", new { error = ErroresDeIngreso.UsuarioBloqueado });
+            }
+
             if (!ModelState.IsValid)
             {
                 await CargarClaveAsync(usuario);
