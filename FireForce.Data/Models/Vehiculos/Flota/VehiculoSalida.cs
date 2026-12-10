@@ -2,7 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using FireForce.Shared.Enums;
 using FireForce.Data.Models.Imagenes;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Data.Models.Vehiculos.Flota
 {
@@ -43,7 +43,7 @@ namespace FireForce.Data.Models.Vehiculos.Flota
         /// <summary>
         /// Imagen asociada al vehículo.
         /// </summary>
-        public Imagen_VehiculoSalida? Imagen { get; set; }
+        public ImagenVehiculoSalida? Imagen { get; set; }
 
         /// <summary>
         /// Tipo de combustible (por ejemplo, Diesel). Con un maximo de 255 caracteres.

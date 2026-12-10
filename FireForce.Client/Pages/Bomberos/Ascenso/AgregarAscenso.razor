@@ -1,7 +1,7 @@
 ﻿@implements IDisposable
 @using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Services
 
 @inject IBomberoService BomberoService
@@ -298,8 +298,8 @@
         {
             BomberoViweModel bombero = new()
                 {
-                    Nombre = b.Nombre,
-                    Apellido = b.Apellido,
+                    Nombre = b.Usuario.Nombre,
+                    Apellido = b.Usuario.Apellido,
                     NumeroLegajo = b.NumeroLegajo
                 };
             BomberoTodos.Add(bombero);

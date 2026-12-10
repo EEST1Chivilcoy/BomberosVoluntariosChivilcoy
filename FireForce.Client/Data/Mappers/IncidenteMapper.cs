@@ -1,7 +1,7 @@
 ﻿using FireForce.Client.Data.ViewModels.Incidentes;
 using FireForce.Data.Models.Otros.Firmas;
 using FireForce.Data.Models.Personas;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums.Discriminadores;
 
 namespace FireForce.Client.Data.Mappers
@@ -162,8 +162,8 @@ namespace FireForce.Client.Data.Mappers
         //  Apoyo
         // ------------------------------------------------------------------
 
-        private static string NombreCompleto(this Persona? persona) =>
-            persona is null ? "—" : $"{persona.Apellido}, {persona.Nombre}".Trim(' ', ',');
+        private static string NombreCompleto(this Ficha? ficha) =>
+            ficha?.Usuario is null ? "—" : ficha.Usuario.ApellidoYNombre;
 
         private static string DescribirObjetoAfectado(this IncidenteBase incidente) => incidente switch
         {

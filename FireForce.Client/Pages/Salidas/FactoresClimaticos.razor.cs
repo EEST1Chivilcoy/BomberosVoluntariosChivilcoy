@@ -6,7 +6,7 @@ using FireForce.Client.Data.Mappers;
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums;
 using FireForce.Data.Models.Salidas.Planillas;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 
 namespace FireForce.Client.Pages.Salidas
@@ -101,9 +101,9 @@ namespace FireForce.Client.Pages.Salidas
 
             BomberosVM = BomberosTodos.Select(b => new BomberoViweModel
             {
-                Id = b.PersonaId,
-                Nombre = b.Nombre,
-                Apellido = b.Apellido,
+                Id = b.FichaId,
+                Nombre = b.Usuario.Nombre,
+                Apellido = b.Usuario.Apellido,
                 NumeroLegajo = b.NumeroLegajo,
             }).ToList();
 

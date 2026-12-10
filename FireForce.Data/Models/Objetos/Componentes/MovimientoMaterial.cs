@@ -1,4 +1,4 @@
-﻿using FireForce.Data.Models.Personas.Personal;
+﻿using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Shared.Enums;
 

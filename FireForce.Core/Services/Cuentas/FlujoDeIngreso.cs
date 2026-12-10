@@ -42,6 +42,14 @@ namespace FireForce.Core.Services.Cuentas
         {
             var http = pagina.HttpContext;
 
+            // 0. Un usuario deshabilitado o bloqueado no entra por ninguna puerta. La de contraseña
+            //    ya lo comprueba al validarla; acá queda cubierta también la de Microsoft.
+            if (await _signInManager.UserManager.IsLockedOutAsync(usuario))
+            {
+                await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+                return pagina.RedirectToPage("/Cuenta/Ingresar", new { error = ErroresDeIngreso.UsuarioBloqueado });
+            }
+
             // 1. Contraseña temporal entregada por secretaría: hay que cambiarla antes de seguir.
             //    No aplica a quien entra con Microsoft, que no usó esa contraseña.
             if (proveedor is null && usuario.DebeCambiarContrasena)

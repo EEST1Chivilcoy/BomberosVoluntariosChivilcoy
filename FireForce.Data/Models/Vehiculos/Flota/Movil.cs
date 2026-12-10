@@ -111,7 +111,7 @@ namespace FireForce.Data.Models.Vehiculos.Flota
         /// Lista de salidas o misiones en las que el vehículo móvil ha participado.
         /// Es una lista que contiene las salidas registradas del vehículo.
         /// </summary>
-        public List<Movil_Salida> Salidas { get; set; } = new();
+        public List<MovilSalida> Salidas { get; set; } = new();
 
         /// <summary>
         /// Identificador del equipo de comunicación (Handie) asociado a este vehículo.

@@ -1,7 +1,7 @@
 ﻿@using FireForce.Data.Models.Grupos.Dependencias.Comunicaciones
 @using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 
 @implements IDisposable
 @inject IMessageService message
@@ -185,8 +185,8 @@
         {
             BomberoViweModel bomberoVM = new()
             {
-                Nombre = b.Nombre,
-                Apellido = b.Apellido,
+                Nombre = b.Usuario.Nombre,
+                Apellido = b.Usuario.Apellido,
                 NumeroLegajo = b.NumeroLegajo
             };
             BomberosVM.Add(bomberoVM);

@@ -7,6 +7,10 @@ using Microsoft.AspNetCore.Identity;
 
 namespace FireForce.Core.Services
 {
+    /// <summary>
+    /// Deja la base lista al arrancar: aplica las migraciones pendientes, asegura que existan los
+    /// roles y el primer administrador, y en desarrollo siembra cuentas para poder ingresar.
+    /// </summary>
     public class InitData : IHostedService
     {
         private readonly IServiceProvider _serviceProvider;
@@ -20,69 +24,34 @@ namespace FireForce.Core.Services
 
         public async Task StartAsync(CancellationToken cancellationToken)
         {
-            await ApplyMigrations(cancellationToken);
+            using var scope = _serviceProvider.CreateScope();
+            var servicios = scope.ServiceProvider;
+
+            var context = servicios.GetRequiredService<BomberosDbContext>();
+            await context.Database.MigrateAsync(cancellationToken);
+
+            // Los usuarios no se crean solos: los carga un administrador. Lo único que se asegura
+            // al arrancar es que el sistema tenga roles y alguien que pueda administrarlo.
+            var cuentas = servicios.GetRequiredService<ICuentaService>();
+            await cuentas.AsegurarRolesAsync();
+            await cuentas.AsegurarAdministradorInicialAsync();
+
+            await SembrarCuentasDeDesarrollo(servicios, context.Database.GetDbConnection().DataSource, cancellationToken);
         }
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         /// <summary>
-        /// Solo en desarrollo: crea una cuenta de administrador sin ficha para poder usar todo el
-        /// sistema en una base local recién creada. Su usuario sale de
-        /// <c>Login:AdministradorDeDesarrollo</c> y su contraseña es la de desarrollo.
-        /// </summary>
-        private static async Task AsegurarAdministradorDeDesarrollo(
-            IServiceProvider servicios, UserManager<Usuario> userManager, ILogger logger)
-        {
-            var nombreDeUsuario = servicios.GetRequiredService<IConfiguration>()["Login:AdministradorDeDesarrollo"];
-            if (string.IsNullOrWhiteSpace(nombreDeUsuario))
-                return;
-
-            var administrador = await userManager.FindByNameAsync(nombreDeUsuario);
-            if (administrador is null)
-            {
-                administrador = new Usuario { UserName = nombreDeUsuario, NombreParaMostrar = "Administrador de desarrollo" };
-
-                var creado = await userManager.CreateAsync(administrador);
-                if (!creado.Succeeded)
-                {
-                    logger.LogWarning("No se pudo crear el administrador de desarrollo: {Errores}",
-                        string.Join("; ", creado.Errors.Select(e => e.Description)));
-                    return;
-                }
-            }
-
-            if (!await userManager.IsInRoleAsync(administrador, RolesDeCuenta.Administrador))
-                await userManager.AddToRoleAsync(administrador, RolesDeCuenta.Administrador);
-        }
-
-        private async Task ApplyMigrations(CancellationToken cancellationToken)
-        {
-            using var scope = _serviceProvider.CreateScope();
-
-            var context = scope.ServiceProvider.GetRequiredService<BomberosDbContext>();
-            await context.Database.MigrateAsync(cancellationToken);
-
-            await SincronizarCuentas(scope.ServiceProvider, context.Database.GetDbConnection().DataSource, cancellationToken);
-        }
-
-        /// <summary>
-        /// Crea las cuentas que falten para las fichas de personal. Las cuentas nacen sin
-        /// contraseña; quien hoy entra con Microsoft sigue entrando sin hacer nada, porque en su
-        /// primer ingreso la cuenta se enlaza sola por el EntraId de la ficha.
+        /// Solo en desarrollo: un administrador sin ficha y una contraseña conocida para todos los
+        /// usuarios que no tienen una, así se puede entrar con el documento de cualquier persona.
         /// </summary>
         /// <param name="servidorDeLaBase">Servidor al que apunta la cadena de conexión.</param>
-        private async Task SincronizarCuentas(IServiceProvider servicios, string servidorDeLaBase, CancellationToken cancellationToken)
+        private async Task SembrarCuentasDeDesarrollo(IServiceProvider servicios, string servidorDeLaBase, CancellationToken cancellationToken)
         {
             var logger = servicios.GetRequiredService<ILogger<InitData>>();
-            var cuentas = servicios.GetRequiredService<ICuentaService>();
-
-            var creadas = await cuentas.SincronizarCuentasConFichasAsync(cancellationToken);
-            if (creadas > 0)
-                logger.LogInformation("Se crearon {Cantidad} cuentas de usuario para fichas de personal.", creadas);
-
-            // Solo en desarrollo: una contraseña conocida para poder probar el ingreso con DNI.
-            // Nunca corre en producción: ahí las contraseñas las asigna secretaría.
             var configuracion = servicios.GetRequiredService<IConfiguration>();
+
+            // Nunca corre en producción: ahí las contraseñas las asigna un administrador.
             var contrasenaDeDesarrollo = configuracion["Login:ContrasenaDeDesarrollo"];
             if (!_webHostEnvironment.IsDevelopment() || string.IsNullOrWhiteSpace(contrasenaDeDesarrollo))
                 return;
@@ -102,7 +71,7 @@ namespace FireForce.Core.Services
 
             var userManager = servicios.GetRequiredService<UserManager<Usuario>>();
 
-            await AsegurarAdministradorDeDesarrollo(servicios, userManager, logger);
+            await AsegurarAdministradorDeDesarrollo(configuracion, userManager, logger);
 
             var sinContrasena = await userManager.Users.Where(u => u.PasswordHash == null).ToListAsync(cancellationToken);
 
@@ -110,9 +79,43 @@ namespace FireForce.Core.Services
             {
                 var resultado = await userManager.AddPasswordAsync(usuario, contrasenaDeDesarrollo);
                 if (!resultado.Succeeded)
-                    logger.LogWarning("No se pudo asignar la contraseña de desarrollo a la cuenta {UsuarioId}: {Errores}",
+                    logger.LogWarning("No se pudo asignar la contraseña de desarrollo al usuario {UsuarioId}: {Errores}",
                         usuario.Id, string.Join("; ", resultado.Errors.Select(e => e.Description)));
             }
+        }
+
+        /// <summary>
+        /// Crea el administrador de desarrollo si no existe. Su documento sale de
+        /// <c>Login:AdministradorDeDesarrollo</c> y su contraseña es la de desarrollo.
+        /// </summary>
+        private static async Task AsegurarAdministradorDeDesarrollo(
+            IConfiguration configuracion, UserManager<Usuario> userManager, ILogger logger)
+        {
+            if (!int.TryParse(configuracion["Login:AdministradorDeDesarrollo"], out var documento))
+                return;
+
+            var administrador = await userManager.Users.FirstOrDefaultAsync(u => u.Documento == documento);
+            if (administrador is null)
+            {
+                administrador = new Usuario
+                {
+                    Documento = documento,
+                    UserName = documento.ToString(),
+                    Nombre = "Administrador",
+                    Apellido = "de desarrollo"
+                };
+
+                var creado = await userManager.CreateAsync(administrador);
+                if (!creado.Succeeded)
+                {
+                    logger.LogWarning("No se pudo crear el administrador de desarrollo: {Errores}",
+                        string.Join("; ", creado.Errors.Select(e => e.Description)));
+                    return;
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(administrador, RolesDeCuenta.Administrador))
+                await userManager.AddToRoleAsync(administrador, RolesDeCuenta.Administrador);
         }
     }
 }

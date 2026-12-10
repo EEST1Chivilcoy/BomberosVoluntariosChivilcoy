@@ -1,8 +1,8 @@
 ﻿@page "/fire-force/Dependencias"
 @using FireForce.Data.Models.Grupos.Dependencias
 @using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Data.Mappers
 
 @*Servicios Utilizados*@
@@ -240,7 +240,7 @@
             Id = d.DependenciaId,
             Nombre = d.NombreDependencia,
             EncargadoApellidoYNombre = d.Encargado != null
-                ? $"{d.Encargado.Apellido}, {d.Encargado.Nombre}"
+                ? $"{d.Encargado.Usuario.Apellido}, {d.Encargado.Usuario.Nombre}"
                 : "Sin Encargado"
         }).ToList();
     }

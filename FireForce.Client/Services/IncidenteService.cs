@@ -3,7 +3,7 @@ using FireForce.Data;
 using FireForce.Data.Models.Grupos.Dependencias;
 using FireForce.Data.Models.Otros.Firmas;
 using FireForce.Data.Models.Personas;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Shared.Enums.Firmas;
 using FireForce.Shared.Extensions;
@@ -122,10 +122,10 @@ namespace FireForce.Client.Services
             var ficha = cuenta.FichaDeBombero ?? cuenta.Fichas[0];
 
             return new ActorDeIncidentes(
-                ficha.PersonaId,
+                ficha.FichaId,
                 ficha.NombreCompleto,
                 EsBombero: cuenta.FichaDeBombero is not null,
-                cuenta.Fichas.Select(f => f.PersonaId).ToHashSet());
+                cuenta.Fichas.Select(f => f.FichaId).ToHashSet());
         }
 
         /// <summary>
@@ -245,9 +245,9 @@ namespace FireForce.Client.Services
             await using var context = await _contextFactory.CreateDbContextAsync();
 
             // --- Paso B: validaciones caras (contra la base) ---
-            var solicitante = await context.Set<Persona>()
+            var solicitante = await context.Fichas
                 .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.PersonaId == incidente.SolicitanteId)
+                .FirstOrDefaultAsync(p => p.FichaId == incidente.SolicitanteId)
                 ?? throw new KeyNotFoundException($"No se encontró la persona con el ID {incidente.SolicitanteId}.");
 
             // Regla de negocio: una persona que no es bombero solo puede reportar novedades.
@@ -397,7 +397,7 @@ namespace FireForce.Client.Services
                 Estado = EstadoTarea.Pendiente,
                 IncidenteId = incidenteId,
                 DependenciaId = dependencia.DependenciaId,
-                EncargadoId = dependencia.EncargadoPersonaId,
+                EncargadoId = dependencia.EncargadoId,
                 TareaPadreId = tareaPadreId
             };
 
@@ -511,7 +511,7 @@ namespace FireForce.Client.Services
                 .FirstOrDefaultAsync(d => d.DependenciaId == dependenciaId)
                 ?? throw new KeyNotFoundException($"No se encontró la dependencia con el ID {dependenciaId}.");
 
-            return dependencia.EncargadoPersonaId;
+            return dependencia.EncargadoId;
         }
 
         /// <summary>

@@ -229,7 +229,7 @@ namespace FireForce.Client.Data.ViewModels
 
         // --- Sección de Recursos Moviles y Humanos ---
 
-        public List<Movil_Salida> Moviles { get; set; } = new();
+        public List<MovilSalida> Moviles { get; set; } = new();
         public List<BomberoSalida> CuerpoParticipante { get; set; } = new();
 
         public List<BomberoViweModel> BomberosParticipantes { get; set; } = new();

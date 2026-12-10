@@ -3,8 +3,8 @@
 @inject IDbContextFactory<BomberosDbContext> DbFactory
 @inject IMessageService message
 @page "/fire-force/bomberos/sancionados"
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -148,14 +148,14 @@
         var sanciones = await Context.Sanciones.ToListAsync();
         foreach (Sancion s in sanciones)
         {
-            var bombero = await Context.Bomberos.Where(B => B.PersonaId == s.PersonaId).SingleOrDefaultAsync();
+            var bombero = await Context.Bomberos.Where(B => B.FichaId == s.BomberoId).SingleOrDefaultAsync();
 
             SancionViewModel san = new()
             {
                 FechaDesde = s.FechaDesde,
                 FechaHasta = s.FechaHasta,
                 PersonalSancionado = bombero,
-                Sancionado = bombero.Nombre + " " + bombero.Apellido,
+                Sancionado = bombero.Usuario.Nombre + " " + bombero.Usuario.Apellido,
                 TipoSancion = s.TipoSancion,
                 SancionArea = s.SacionArea,
                 Observaciones = s.DescripcionSancion

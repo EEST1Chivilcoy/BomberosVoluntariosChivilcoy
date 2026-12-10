@@ -1,5 +1,5 @@
 ﻿using FireForce.Data.Models.Grupos.Dependencias;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums.Firmas;
 
 namespace FireForce.Data.Models.Otros.Firmas

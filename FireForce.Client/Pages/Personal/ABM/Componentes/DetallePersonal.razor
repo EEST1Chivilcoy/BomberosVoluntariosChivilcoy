@@ -5,8 +5,8 @@
 @using System.Text.Json
 @using FireForce.Client.Data.Mappers
 @using System.ComponentModel
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Data.Models.Imagenes
 @using FireForce.Client.Data.ViewModels.Personal
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
@@ -30,14 +30,14 @@
 
 <div class="abm-page abm-page--personal-form">
 	<div class="page-title">
-		@if (Tipo == TipoPersonal.Bombero || Tipo == TipoPersonal.ComisionDirectiva)
+		@if (Tipo == TipoFicha.Bombero || Tipo == TipoFicha.ComisionDirectiva)
 		{
 			<div>
 				<Icon Type="info-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
-				<span>@(Tipo == TipoPersonal.ComisionDirectiva ? "Detalles Comisión Directiva" : "Detalles Bombero")</span>
+				<span>@(Tipo == TipoFicha.ComisionDirectiva ? "Detalles Comisión Directiva" : "Detalles Bombero")</span>
 			</div>
 		}
-		else if (Tipo == TipoPersonal.Cobrador)
+		else if (Tipo == TipoFicha.Cobrador)
 		{
 			<div>
 				<Icon Type="info-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
@@ -138,7 +138,7 @@
 			<div class="card">
 				<div class="card-title">Información Profesional</div>
 
-				@if (Tipo == TipoPersonal.Bombero && personalView is BomberoViweModel bomberoView)
+				@if (Tipo == TipoFicha.Bombero && personalView is BomberoViweModel bomberoView)
 				{
 					<!-- Campos específicos para Bombero -->
 					<AntDesign.Row Gutter="16">
@@ -199,7 +199,7 @@
 						</AntDesign.Col>
 					</AntDesign.Row>
 				}
-				else if (Tipo == TipoPersonal.ComisionDirectiva && personalView is ComisionDirectivaViewModel comisionDirectivaView)
+				else if (Tipo == TipoFicha.ComisionDirectiva && personalView is ComisionDirectivaViewModel comisionDirectivaView)
 				{
 					<!-- Campos específicos para Comisión Directiva -->
 					<AntDesign.Row Gutter="16">
@@ -226,7 +226,7 @@
 						</AntDesign.Col>
 					</AntDesign.Row>
 				}
-				else if (Tipo == TipoPersonal.Cobrador && personalView is CobradorViewModel cobradorView)
+				else if (Tipo == TipoFicha.Cobrador && personalView is CobradorViewModel cobradorView)
 				{
 					<!-- Campos específicos para Cobrador -->
 					<AntDesign.Row Gutter="16">
@@ -255,7 +255,7 @@
 			</div>
 
 			<!-- Información Adicional (Solo para Bomberos) -->
-			@if (Tipo == TipoPersonal.Bombero && personalView is BomberoViweModel bomberoViweModel)
+			@if (Tipo == TipoFicha.Bombero && personalView is BomberoViweModel bomberoViweModel)
 			{
 				<div class="card">
 					<div class="card-title">Información Adicional</div>
@@ -321,7 +321,7 @@
 
 @code {
 	[Parameter] public required int PersonalId { get; set; }
-	[Parameter] public required TipoPersonal Tipo { get; set; } // Puede ser "bombero" o "comisiondirectiva" o "cobrador"
+	[Parameter] public required TipoFicha Tipo { get; set; } // Puede ser "bombero" o "comisiondirectiva" o "cobrador"
 	[Parameter] public required EventCallback OnFinishCallback { get; set; }
 
 	private PersonalViewModel? personalView = new(); // ViewModel base para el personal
@@ -362,7 +362,7 @@
 		{
 			switch (Tipo)
 			{
-				case TipoPersonal.Bombero:
+				case TipoFicha.Bombero:
 					{
 						var bombero = await BomberoService.ObtenerBomberoPorIdAsync(PersonalId, true, true);
 						if (bombero == null)
@@ -374,7 +374,7 @@
 						break;
 					}
 
-				case TipoPersonal.ComisionDirectiva:
+				case TipoFicha.ComisionDirectiva:
 					{
 						var comision = await ComisionDirectivaService.ObtenerMiembroComisionDirectivaPorIdAsync(PersonalId, true, true);
 						if (comision == null)
@@ -386,7 +386,7 @@
 						break;
 					}
 
-				case TipoPersonal.Cobrador:
+				case TipoFicha.Cobrador:
 					{
 						var cobrador = await CobradorService.ObtenerCobradorPorIdAsync(PersonalId, true, true);
 						if (cobrador == null)

@@ -94,8 +94,16 @@ namespace FireForce.Core.Pages.Cuenta
 
             if (resultado.IsLockedOut)
             {
-                _logger.LogWarning("Cuenta {UsuarioId} bloqueada por intentos fallidos.", usuario.Id);
-                Error = "La cuenta quedó bloqueada por varios intentos fallidos. Probá de nuevo en 15 minutos.";
+                // Un bloqueo sin vencimiento es un usuario deshabilitado por un administrador; uno
+                // que vence en minutos es por intentos fallidos. Son mensajes distintos.
+                var deshabilitado = usuario.LockoutEnd > DateTimeOffset.UtcNow.AddYears(50);
+
+                _logger.LogWarning("Ingreso rechazado para el usuario {UsuarioId}: {Motivo}.",
+                    usuario.Id, deshabilitado ? "deshabilitado" : "bloqueado por intentos fallidos");
+
+                Error = deshabilitado
+                    ? "Tu usuario está deshabilitado. Consultá con un administrador."
+                    : "El usuario quedó bloqueado por varios intentos fallidos. Probá de nuevo en 15 minutos.";
                 return Page();
             }
 

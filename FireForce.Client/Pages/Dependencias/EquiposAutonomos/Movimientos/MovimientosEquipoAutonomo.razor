@@ -77,10 +77,10 @@
 		}
 	}
 
-	private MovimientoTablaViewModel MapToViewModel(Movimiento_EquipoAutonomo movimiento) => new MovimientoTablaViewModel
+	private MovimientoTablaViewModel MapToViewModel(MovimientoEquipoAutonomo movimiento) => new MovimientoTablaViewModel
 	{
 		EncargadoApellidoYNombre = movimiento.Encargado is not null
-			? $"{movimiento.Encargado.Apellido}, {movimiento.Encargado.Nombre}"
+			? $"{movimiento.Encargado.Usuario.Apellido}, {movimiento.Encargado.Usuario.Nombre}"
 			: "N/A",
 		FechaMovimiento = movimiento.FechaMovimiento,
 		TipoMovimiento = movimiento.EstadoNuevo.GetDisplayName() ?? "N/A",
@@ -96,7 +96,7 @@
 			: "N/A"
 	};
 
-	private List<MovimientoTablaViewModel> MapToViewModelList(List<Movimiento_EquipoAutonomo> movimientos)
+	private List<MovimientoTablaViewModel> MapToViewModelList(List<MovimientoEquipoAutonomo> movimientos)
 	{
 		var listaViewModel = new List<MovimientoTablaViewModel>();
 		foreach (var movimiento in movimientos)

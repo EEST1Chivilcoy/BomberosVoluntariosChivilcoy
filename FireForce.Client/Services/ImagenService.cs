@@ -16,7 +16,7 @@ namespace FireForce.Client.Services
         /// <summary>
         /// Guarda la foto de una ficha de personal: reemplaza la que tenía o crea una nueva.
         /// </summary>
-        Task GuardarFotoDePersonalAsync(int personaId, string nombreImagen, string tipoImagen, string base64);
+        Task GuardarFotoDeUsuarioAsync(int usuarioId, string nombreImagen, string tipoImagen, string base64);
     }
 
     public class ImagenService : IImagenService
@@ -51,15 +51,15 @@ namespace FireForce.Client.Services
             // --- 2. Manejar las relaciones ---
             switch (imagen)
             {
-                case Imagen_VehiculoSalida imagen_VehiculoSalida:
+                case ImagenVehiculoSalida imagen_VehiculoSalida:
                     if (imagen_VehiculoSalida.VehiculoId == 0)
                         throw new ArgumentException("El ID del vehículo no puede ser cero.");
 
                     break;
 
-                case Imagen_Personal imagen_Personal:
-                    if (imagen_Personal.PersonalId == 0)
-                        throw new ArgumentException("El ID del personal no puede ser cero.");
+                case ImagenPersonal imagen_Personal:
+                    if (imagen_Personal.UsuarioId == 0)
+                        throw new ArgumentException("La foto tiene que pertenecer a un usuario.");
 
                     break;
 
@@ -88,17 +88,17 @@ namespace FireForce.Client.Services
             }
         }
 
-        public async Task GuardarFotoDePersonalAsync(int personaId, string nombreImagen, string tipoImagen, string base64)
+        public async Task GuardarFotoDeUsuarioAsync(int usuarioId, string nombreImagen, string tipoImagen, string base64)
         {
             var existente = await _context.Imagen
-                .OfType<Imagen_Personal>()
-                .FirstOrDefaultAsync(i => i.PersonalId == personaId);
+                .OfType<ImagenPersonal>()
+                .FirstOrDefaultAsync(i => i.UsuarioId == usuarioId);
 
             if (existente is null)
             {
-                await GuardarImagenAsync(new Imagen_Personal
+                await GuardarImagenAsync(new ImagenPersonal
                 {
-                    PersonalId = personaId,
+                    UsuarioId = usuarioId,
                     NombreImagen = nombreImagen,
                     TipoImagen = tipoImagen,
                     Base64Imagen = base64

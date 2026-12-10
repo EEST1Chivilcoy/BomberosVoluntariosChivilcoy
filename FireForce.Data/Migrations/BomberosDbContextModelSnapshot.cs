@@ -22,19 +22,193 @@ namespace FireForce.Core.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.Bombero_Brigada", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.AscensoBombero", b =>
                 {
-                    b.Property<int>("PersonaId")
+                    b.Property<int>("AscensoBomberoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("AscensoBomberoId"));
+
+                    b.Property<int>("BomberoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateOnly>("FechaAscenso")
+                        .HasColumnType("date");
+
+                    b.Property<string>("GradoAntiguo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("GradoAscenso")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("NumeroActa")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NumeroLibero")
+                        .HasColumnType("int");
+
+                    b.HasKey("AscensoBomberoId");
+
+                    b.HasIndex("BomberoId");
+
+                    b.ToTable("AscensoBomberos");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Contacto", b =>
+                {
+                    b.Property<int>("ContactoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ContactoId"));
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("TelefonoCel")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("TelefonoLaboral")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ContactoId");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("Contactos");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Licencia", b =>
+                {
+                    b.Property<int>("LicenciaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("LicenciaId"));
+
+                    b.Property<int>("BomberoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("Desde")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EstadoLicencia")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("Hasta")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RazonRechazo")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("TipoLicencia")
+                        .HasColumnType("int");
+
+                    b.HasKey("LicenciaId");
+
+                    b.HasIndex("BomberoId");
+
+                    b.ToTable("Licencias");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Sancion", b =>
+                {
+                    b.Property<int>("SancionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("SancionId"));
+
+                    b.Property<int>("BomberoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DescripcionSancion")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateOnly>("FechaDesde")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("FechaHasta")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SacionArea")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoSancion")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("SancionId");
+
+                    b.HasIndex("BomberoId");
+
+                    b.ToTable("Sanciones");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Ficha", b =>
+                {
+                    b.Property<int>("FichaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("FichaId"));
+
+                    b.Property<DateTime?>("FechaAceptacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("FichaId");
+
+                    b.HasIndex("UsuarioId", "Tipo")
+                        .IsUnique();
+
+                    b.ToTable("Fichas", (string)null);
+
+                    b.HasDiscriminator<int>("Tipo");
+
+                    b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.BomberoBrigada", b =>
+                {
+                    b.Property<int>("BomberoId")
                         .HasColumnType("int");
 
                     b.Property<int>("BrigadaId")
                         .HasColumnType("int");
 
-                    b.HasKey("PersonaId", "BrigadaId");
+                    b.HasKey("BomberoId", "BrigadaId");
 
                     b.HasIndex("BrigadaId");
 
-                    b.ToTable("bombero_brigada");
+                    b.ToTable("BomberosPorBrigada");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.Brigada", b =>
@@ -45,7 +219,7 @@ namespace FireForce.Core.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("BrigadaId"));
 
-                    b.Property<int>("EncargadoPersonaId")
+                    b.Property<int>("EncargadoFichaId")
                         .HasColumnType("int");
 
                     b.Property<string>("NombreBrigada")
@@ -55,7 +229,7 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasKey("BrigadaId");
 
-                    b.HasIndex("EncargadoPersonaId");
+                    b.HasIndex("EncargadoFichaId");
 
                     b.HasIndex("NombreBrigada")
                         .IsUnique();
@@ -63,19 +237,19 @@ namespace FireForce.Core.Data.Migrations
                     b.ToTable("Brigadas");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.Bombero_Dependencia", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.BomberoDependencia", b =>
                 {
-                    b.Property<int>("PersonaId")
+                    b.Property<int>("BomberoId")
                         .HasColumnType("int");
 
                     b.Property<int>("DependenciaId")
                         .HasColumnType("int");
 
-                    b.HasKey("PersonaId", "DependenciaId");
+                    b.HasKey("BomberoId", "DependenciaId");
 
                     b.HasIndex("DependenciaId");
 
-                    b.ToTable("bombero_dependencia");
+                    b.ToTable("BomberosPorDependencia");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.Comunicaciones.Comunicacion", b =>
@@ -120,7 +294,7 @@ namespace FireForce.Core.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("DependenciaId"));
 
-                    b.Property<int>("EncargadoPersonaId")
+                    b.Property<int>("EncargadoId")
                         .HasColumnType("int");
 
                     b.Property<string>("NombreDependencia")
@@ -130,7 +304,7 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasKey("DependenciaId");
 
-                    b.HasIndex("EncargadoPersonaId");
+                    b.HasIndex("EncargadoId");
 
                     b.ToTable("Dependencias");
                 });
@@ -173,13 +347,13 @@ namespace FireForce.Core.Data.Migrations
                     b.ToTable("EquiposAutonomos");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos.Movimiento_EquipoAutonomo", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos.MovimientoEquipoAutonomo", b =>
                 {
-                    b.Property<int>("Movimiento_EquipoAutonomoId")
+                    b.Property<int>("MovimientoEquipoAutonomoId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Movimiento_EquipoAutonomoId"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("MovimientoEquipoAutonomoId"));
 
                     b.Property<string>("AgenteAnterior")
                         .HasColumnType("longtext");
@@ -208,7 +382,7 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<int?>("VehiculoDestinoId")
                         .HasColumnType("int");
 
-                    b.HasKey("Movimiento_EquipoAutonomoId");
+                    b.HasKey("MovimientoEquipoAutonomoId");
 
                     b.HasIndex("DependenciaDestinoId");
 
@@ -282,7 +456,7 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("int");
 
-                    b.Property<int?>("DestinoBomberoPersonaId")
+                    b.Property<int?>("DestinoBomberoFichaId")
                         .HasColumnType("int");
 
                     b.Property<int?>("DestinoMovilVehiculoId")
@@ -307,7 +481,7 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasKey("MovimientoMaterialId");
 
-                    b.HasIndex("DestinoBomberoPersonaId");
+                    b.HasIndex("DestinoBomberoFichaId");
 
                     b.HasIndex("DestinoMovilVehiculoId");
 
@@ -503,13 +677,13 @@ namespace FireForce.Core.Data.Migrations
                     b.ToTable("PartesVehiculo");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Damnificado_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Personas.DamnificadoSalida", b =>
                 {
-                    b.Property<int>("Damnificado_SalidaId")
+                    b.Property<int>("DamnificadoSalidaId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Damnificado_SalidaId"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("DamnificadoSalidaId"));
 
                     b.Property<string>("Apellido")
                         .HasMaxLength(255)
@@ -544,207 +718,13 @@ namespace FireForce.Core.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
-                    b.HasKey("Damnificado_SalidaId");
+                    b.HasKey("DamnificadoSalidaId");
 
                     b.HasIndex("FuerzaIntervinienteId");
 
                     b.HasIndex("SalidaId");
 
                     b.ToTable("Damnificados");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Persona", b =>
-                {
-                    b.Property<int>("PersonaId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("PersonaId"));
-
-                    b.Property<string>("Apellido")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Direccion")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("Documento")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Edad")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Residencia")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Sexo")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("Tipo")
-                        .HasColumnType("int");
-
-                    b.HasKey("PersonaId");
-
-                    b.ToTable("Persona");
-
-                    b.HasDiscriminator<int>("Tipo");
-
-                    b.UseTphMappingStrategy();
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.AscensoBombero", b =>
-                {
-                    b.Property<int>("AscensoBomberoId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("AscensoBomberoId"));
-
-                    b.Property<string>("Descripcion")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<DateOnly>("FechaAscenso")
-                        .HasColumnType("date");
-
-                    b.Property<string>("GradoAntiguo")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("GradoAscenso")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("NumeroActa")
-                        .HasColumnType("int");
-
-                    b.Property<int>("NumeroLibero")
-                        .HasColumnType("int");
-
-                    b.Property<int>("PersonaId")
-                        .HasColumnType("int");
-
-                    b.HasKey("AscensoBomberoId");
-
-                    b.HasIndex("PersonaId");
-
-                    b.ToTable("AscensoBomberos");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Contacto", b =>
-                {
-                    b.Property<int>("ContactoId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ContactoId"));
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("PersonalId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("TelefonoCel")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("TelefonoLaboral")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.HasKey("ContactoId");
-
-                    b.HasIndex("PersonalId")
-                        .IsUnique();
-
-                    b.ToTable("Contactos");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Licencia", b =>
-                {
-                    b.Property<int>("LicenciaId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("LicenciaId"));
-
-                    b.Property<string>("Descripcion")
-                        .HasColumnType("longtext");
-
-                    b.Property<DateTime>("Desde")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("EstadoLicencia")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<DateTime>("Hasta")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("PersonalId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RazonRechazo")
-                        .HasColumnType("longtext");
-
-                    b.Property<int>("TipoLicencia")
-                        .HasColumnType("int");
-
-                    b.HasKey("LicenciaId");
-
-                    b.HasIndex("PersonalId");
-
-                    b.ToTable("Licencias");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Sancion", b =>
-                {
-                    b.Property<int>("SancionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("SancionId"));
-
-                    b.Property<string>("DescripcionSancion")
-                        .HasColumnType("longtext");
-
-                    b.Property<DateOnly>("FechaDesde")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly>("FechaHasta")
-                        .HasColumnType("date");
-
-                    b.Property<int>("PersonaId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("SacionArea")
-                        .HasColumnType("int");
-
-                    b.Property<string>("TipoSancion")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.HasKey("SancionId");
-
-                    b.HasIndex("PersonaId");
-
-                    b.ToTable("Sanciones");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.AnimalSalida", b =>
@@ -806,6 +786,9 @@ namespace FireForce.Core.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("BomberoSalidaId"));
 
+                    b.Property<int>("BomberoId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Grado")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -814,24 +797,21 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<int?>("MovilId")
                         .HasColumnType("int");
 
-                    b.Property<int>("PersonaId")
-                        .HasColumnType("int");
-
                     b.Property<int>("SalidaId")
                         .HasColumnType("int");
 
                     b.HasKey("BomberoSalidaId");
 
-                    b.HasIndex("MovilId");
+                    b.HasIndex("BomberoId");
 
-                    b.HasIndex("PersonaId");
+                    b.HasIndex("MovilId");
 
                     b.HasIndex("SalidaId");
 
                     b.ToTable("BomberosSalida");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaInterviniente_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaIntervinienteSalida", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -859,22 +839,25 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasIndex("SalidaId");
 
-                    b.ToTable("fuerzaInterviniente_Salidas");
+                    b.ToTable("FuerzasIntervinientesPorSalida");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.Movil_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.MovilSalida", b =>
                 {
-                    b.Property<int>("Movil_SalidaId")
+                    b.Property<int>("MovilSalidaId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Movil_SalidaId"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("MovilSalidaId"));
 
                     b.Property<string>("CantidadLitros")
                         .HasColumnType("longtext");
 
                     b.Property<bool>("CargoCombustible")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("ChoferId")
+                        .HasColumnType("int");
 
                     b.Property<string>("DotacionSalida")
                         .IsRequired()
@@ -893,9 +876,6 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("NumeroFactura")
                         .HasColumnType("longtext");
 
-                    b.Property<int>("PersonaId")
-                        .HasColumnType("int");
-
                     b.Property<string>("QuienLleno")
                         .HasColumnType("longtext");
 
@@ -908,11 +888,11 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoConbustible")
                         .HasColumnType("longtext");
 
-                    b.HasKey("Movil_SalidaId");
+                    b.HasKey("MovilSalidaId");
+
+                    b.HasIndex("ChoferId");
 
                     b.HasIndex("MovilId");
-
-                    b.HasIndex("PersonaId");
 
                     b.HasIndex("SalidaId");
 
@@ -1107,7 +1087,7 @@ namespace FireForce.Core.Data.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("ConfirmadoPorPersonaId")
+                    b.Property<int?>("ConfirmadoPorFichaId")
                         .HasColumnType("int");
 
                     b.Property<int>("Estado")
@@ -1133,7 +1113,7 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConfirmadoPorPersonaId");
+                    b.HasIndex("ConfirmadoPorFichaId");
 
                     b.HasIndex("SocioId");
 
@@ -1244,12 +1224,28 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("Apellido")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("CorreoInstitucional")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<bool>("DebeCambiarContrasena")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Documento")
+                        .HasColumnType("int");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -1258,13 +1254,24 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("FechaNacimiento")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GrupoSanguineo")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("NombreParaMostrar")
+                    b.Property<string>("LugarNacimiento")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
@@ -1289,6 +1296,10 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("Sexo")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("tinyint(1)");
 
@@ -1297,6 +1308,12 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("varchar(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CorreoInstitucional")
+                        .IsUnique();
+
+                    b.HasIndex("Documento")
+                        .IsUnique();
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -1520,6 +1537,100 @@ namespace FireForce.Core.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Bombero", b =>
+                {
+                    b.HasBaseType("FireForce.Data.Models.Fichas.Ficha");
+
+                    b.Property<int?>("Altura")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Chofer")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Dotacion")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int?>("EquipoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("BomberoEstado");
+
+                    b.Property<int>("Grado")
+                        .HasColumnType("int")
+                        .HasColumnName("BomberoGrado");
+
+                    b.Property<string>("NivelEstudios")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("NumeroIoma")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("NumeroLegajo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("longtext");
+
+                    b.Property<int?>("Peso")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Profesion")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("VencimientoRegistro")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasIndex("EquipoId")
+                        .IsUnique();
+
+                    b.HasIndex("NumeroLegajo")
+                        .IsUnique();
+
+                    b.HasDiscriminator().HasValue(1);
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Cobrador", b =>
+                {
+                    b.HasBaseType("FireForce.Data.Models.Fichas.Ficha");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int")
+                        .HasColumnName("CobradorEstado");
+
+                    b.Property<int>("ZonasAsignadas")
+                        .HasColumnType("int");
+
+                    b.HasDiscriminator().HasValue(3);
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.ComisionDirectiva", b =>
+                {
+                    b.HasBaseType("FireForce.Data.Models.Fichas.Ficha");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ComisionEstado");
+
+                    b.Property<string>("Grado")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ComisionGrado");
+
+                    b.HasDiscriminator().HasValue(2);
+                });
+
             modelBuilder.Entity("FireForce.Data.Models.Imagenes.CertificadoMedico", b =>
                 {
                     b.HasBaseType("FireForce.Data.Models.Imagenes.Imagen");
@@ -1532,20 +1643,20 @@ namespace FireForce.Core.Data.Migrations
                     b.HasDiscriminator().HasValue(3);
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Imagenes.Imagen_Personal", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Imagenes.ImagenPersonal", b =>
                 {
                     b.HasBaseType("FireForce.Data.Models.Imagenes.Imagen");
 
-                    b.Property<int>("PersonalId")
+                    b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
-                    b.HasIndex("PersonalId")
+                    b.HasIndex("UsuarioId")
                         .IsUnique();
 
                     b.HasDiscriminator().HasValue(1);
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Imagenes.Imagen_VehiculoSalida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Imagenes.ImagenVehiculoSalida", b =>
                 {
                     b.HasBaseType("FireForce.Data.Models.Imagenes.Imagen");
 
@@ -1580,40 +1691,6 @@ namespace FireForce.Core.Data.Migrations
                     b.HasIndex("VehiculoId");
 
                     b.HasDiscriminator().HasValue(1);
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Personal", b =>
-                {
-                    b.HasBaseType("FireForce.Data.Models.Personas.Persona");
-
-                    b.Property<Guid?>("EntraId")
-                        .HasColumnType("char(36)");
-
-                    b.Property<DateTime?>("FechaAceptacion")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("FechaNacimiento")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("GrupoSanguineo")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("LugarNacimiento")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("UPN")
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
-
-                    b.Property<int?>("UsuarioId")
-                        .HasColumnType("int");
-
-                    b.HasIndex("EntraId")
-                        .IsUnique();
-
-                    b.HasIndex("UsuarioId");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.SeguroVehiculo", b =>
@@ -1657,13 +1734,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("Tipo")
-                                .HasColumnName("Accidente_Tipo");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("AccidenteTipo");
 
                     b.HasDiscriminator().HasValue(1);
                 });
@@ -1678,7 +1750,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("Evacuacion")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("FactorClimaticoEvacuacion");
 
                     b.Property<string>("Superficie")
                         .IsRequired()
@@ -1688,16 +1761,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("Evacuacion")
-                                .HasColumnName("FactorClimatico_Evacuacion");
-
-                            t.Property("Tipo")
-                                .HasColumnName("FactorClimatico_Tipo");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("FactorClimaticoTipo");
 
                     b.HasDiscriminator().HasValue(2);
                 });
@@ -1943,7 +2008,8 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("Observaciones")
-                        .HasColumnType("longtext");
+                        .HasColumnType("longtext")
+                        .HasColumnName("VehiculoAfectadoObservaciones");
 
                     b.Property<bool>("SeConoceConductor")
                         .HasColumnType("tinyint(1)");
@@ -1953,12 +2019,6 @@ namespace FireForce.Core.Data.Migrations
 
                     b.HasIndex("SeguroId")
                         .IsUnique();
-
-                    b.ToTable("Vehiculo", t =>
-                        {
-                            t.Property("Observaciones")
-                                .HasColumnName("VehiculoAfectado_Observaciones");
-                        });
 
                     b.HasDiscriminator().HasValue(6);
                 });
@@ -2002,120 +2062,16 @@ namespace FireForce.Core.Data.Migrations
                         .IsUnique();
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Vehiculo_Personal", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Vehiculos.VehiculoPersonal", b =>
                 {
                     b.HasBaseType("FireForce.Data.Models.Vehiculos.Vehiculo");
 
-                    b.Property<int>("PersonalId")
+                    b.Property<int>("UsuarioId")
                         .HasColumnType("int");
 
-                    b.HasIndex("PersonalId");
+                    b.HasIndex("UsuarioId");
 
                     b.HasDiscriminator().HasValue(4);
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Bombero", b =>
-                {
-                    b.HasBaseType("FireForce.Data.Models.Personas.Personal.Personal");
-
-                    b.Property<int?>("Altura")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("Chofer")
-                        .HasColumnType("tinyint(1)");
-
-                    b.Property<string>("Dotacion")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int?>("EquipoId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Estado")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("Grado")
-                        .HasColumnType("int");
-
-                    b.Property<string>("NivelEstudios")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("NumeroIoma")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<int>("NumeroLegajo")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Observaciones")
-                        .HasColumnType("longtext");
-
-                    b.Property<int?>("Peso")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Profesion")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<DateTime?>("VencimientoRegistro")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasIndex("EquipoId")
-                        .IsUnique();
-
-                    b.HasIndex("NumeroLegajo")
-                        .IsUnique();
-
-                    b.HasDiscriminator().HasValue(1);
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Cobrador", b =>
-                {
-                    b.HasBaseType("FireForce.Data.Models.Personas.Personal.Personal");
-
-                    b.Property<int>("Estado")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ZonasAsignadas")
-                        .HasColumnType("int");
-
-                    b.ToTable("Persona", t =>
-                        {
-                            t.Property("Estado")
-                                .HasColumnName("Cobrador_Estado");
-                        });
-
-                    b.HasDiscriminator().HasValue(3);
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.ComisionDirectiva", b =>
-                {
-                    b.HasBaseType("FireForce.Data.Models.Personas.Personal.Personal");
-
-                    b.Property<string>("Estado")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("Grado")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Persona", t =>
-                        {
-                            t.Property("Estado")
-                                .HasColumnName("ComisionDirectiva_Estado");
-
-                            t.Property("Grado")
-                                .HasColumnName("ComisionDirectiva_Grado");
-                        });
-
-                    b.HasDiscriminator().HasValue(2);
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Planillas.Incendios.IncendioAeronaves", b =>
@@ -2147,13 +2103,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioEstablecimientoEducativo_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioEstablecimientoEducativoTipoLugar");
 
                     b.HasDiscriminator().HasValue(8);
                 });
@@ -2165,13 +2116,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioEstablecimientoPublico_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioEstablecimientoPublicoTipoLugar");
 
                     b.HasDiscriminator().HasValue(9);
                 });
@@ -2183,13 +2129,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioForestal_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioForestalTipoLugar");
 
                     b.HasDiscriminator().HasValue(10);
                 });
@@ -2201,13 +2142,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioHospitalesYClinicas_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioHospitalesYClinicasTipoLugar");
 
                     b.HasDiscriminator().HasValue(11);
                 });
@@ -2219,13 +2155,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioIndustria_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioIndustriaTipoLugar");
 
                     b.HasDiscriminator().HasValue(12);
                 });
@@ -2237,13 +2168,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("TipoLugar")
-                                .HasColumnName("IncendioVivienda_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("IncendioViviendaTipoLugar");
 
                     b.HasDiscriminator().HasValue(13);
                 });
@@ -2296,21 +2222,14 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("NombreEstablecimiento")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ServicioEspecialColocaciónDrizaNombreEstablecimiento");
 
                     b.Property<string>("TipoLugar")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("NombreEstablecimiento")
-                                .HasColumnName("ServicioEspecialColocaciónDriza_NombreEstablecimiento");
-
-                            t.Property("TipoLugar")
-                                .HasColumnName("ServicioEspecialColocaciónDriza_TipoLugar");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ServicioEspecialColocaciónDrizaTipoLugar");
 
                     b.HasDiscriminator().HasValue(19);
                 });
@@ -2322,13 +2241,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("Detalles")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.ToTable("Salidas", t =>
-                        {
-                            t.Property("Detalles")
-                                .HasColumnName("ServicioEspecialFalsaAlarma_Detalles");
-                        });
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("ServicioEspecialFalsaAlarmaDetalles");
 
                     b.HasDiscriminator().HasValue(21);
                 });
@@ -2471,17 +2385,72 @@ namespace FireForce.Core.Data.Migrations
                     b.HasDiscriminator().HasValue(5);
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.Bombero_Brigada", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.AscensoBombero", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Grupos.Brigadas.Brigada", "Brigada")
-                        .WithMany("Bomberos")
-                        .HasForeignKey("BrigadaId")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "PersonalAfectado")
+                        .WithMany("Ascensos")
+                        .HasForeignKey("BomberoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Bombero")
+                    b.Navigation("PersonalAfectado");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Contacto", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "Usuario")
+                        .WithOne("Contacto")
+                        .HasForeignKey("FireForce.Data.Models.Fichas.Componentes.Contacto", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Licencia", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "BomberoAfectado")
+                        .WithMany("Licencias")
+                        .HasForeignKey("BomberoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BomberoAfectado");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Componentes.Sancion", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "PersonalSancionado")
+                        .WithMany("SancionesRecibidas")
+                        .HasForeignKey("BomberoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PersonalSancionado");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Ficha", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "Usuario")
+                        .WithMany("Fichas")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.BomberoBrigada", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Bombero")
                         .WithMany("Brigadas")
-                        .HasForeignKey("PersonaId")
+                        .HasForeignKey("BomberoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FireForce.Data.Models.Grupos.Brigadas.Brigada", "Brigada")
+                        .WithMany("Bomberos")
+                        .HasForeignKey("BrigadaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -2492,26 +2461,26 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Grupos.Brigadas.Brigada", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
-                        .HasForeignKey("EncargadoPersonaId")
+                        .HasForeignKey("EncargadoFichaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Encargado");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.Bombero_Dependencia", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.BomberoDependencia", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Grupos.Dependencias.Dependencia", "Dependencia")
-                        .WithMany("Bomberos")
-                        .HasForeignKey("DependenciaId")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Bombero")
+                        .WithMany("Dependencias")
+                        .HasForeignKey("BomberoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Bombero")
-                        .WithMany("Dependencias")
-                        .HasForeignKey("PersonaId")
+                    b.HasOne("FireForce.Data.Models.Grupos.Dependencias.Dependencia", "Dependencia")
+                        .WithMany("Bomberos")
+                        .HasForeignKey("DependenciaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -2522,22 +2491,22 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.Dependencia", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
-                        .HasForeignKey("EncargadoPersonaId")
+                        .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Encargado");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos.Movimiento_EquipoAutonomo", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos.MovimientoEquipoAutonomo", b =>
                 {
                     b.HasOne("FireForce.Data.Models.Grupos.Dependencias.Dependencia", "DependenciaDestino")
                         .WithMany()
                         .HasForeignKey("DependenciaDestinoId");
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
                         .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2564,9 +2533,9 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Objetos.Componentes.MovimientoMaterial", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "DestinoBombero")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "DestinoBombero")
                         .WithMany("DestinoMaterial")
-                        .HasForeignKey("DestinoBomberoPersonaId");
+                        .HasForeignKey("DestinoBomberoFichaId");
 
                     b.HasOne("FireForce.Data.Models.Vehiculos.Flota.Movil", "DestinoMovil")
                         .WithMany()
@@ -2585,13 +2554,13 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Otros.Firmas.IncidenteBase", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
                         .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Persona", "Solicitante")
+                    b.HasOne("FireForce.Data.Models.Fichas.Ficha", "Solicitante")
                         .WithMany()
                         .HasForeignKey("SolicitanteId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2604,7 +2573,7 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Otros.Firmas.MovimientoIncidente", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Persona", "Autor")
+                    b.HasOne("FireForce.Data.Models.Fichas.Ficha", "Autor")
                         .WithMany()
                         .HasForeignKey("AutorId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2629,7 +2598,7 @@ namespace FireForce.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
                         .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2655,9 +2624,9 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("TareaPadre");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Damnificado_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Personas.DamnificadoSalida", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Salidas.Componentes.FuerzaInterviniente_Salida", "FuerzaInterviniente")
+                    b.HasOne("FireForce.Data.Models.Salidas.Componentes.FuerzaIntervinienteSalida", "FuerzaInterviniente")
                         .WithMany("Damnificados")
                         .HasForeignKey("FuerzaIntervinienteId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -2673,50 +2642,6 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Salida");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.AscensoBombero", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "PersonalAfectado")
-                        .WithMany("Ascensos")
-                        .HasForeignKey("PersonaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("PersonalAfectado");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Contacto", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Personal", "Persona")
-                        .WithOne("Contacto")
-                        .HasForeignKey("FireForce.Data.Models.Personas.Personal.Componentes.Contacto", "PersonalId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Persona");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Licencia", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "BomberoAfectado")
-                        .WithMany("Licencias")
-                        .HasForeignKey("PersonalId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("BomberoAfectado");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Componentes.Sancion", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "PersonalSancionado")
-                        .WithMany("SancionesRecibidas")
-                        .HasForeignKey("PersonaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("PersonalSancionado");
-                });
-
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.AnimalSalida", b =>
                 {
                     b.HasOne("FireForce.Data.Models.Salidas.Planillas.Salida", "Salida")
@@ -2730,15 +2655,15 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.BomberoSalida", b =>
                 {
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Bombero")
+                        .WithMany("Salidas")
+                        .HasForeignKey("BomberoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("FireForce.Data.Models.Vehiculos.Flota.Movil", "MovilAsignado")
                         .WithMany()
                         .HasForeignKey("MovilId");
-
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Bombero")
-                        .WithMany("Salidas")
-                        .HasForeignKey("PersonaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
 
                     b.HasOne("FireForce.Data.Models.Salidas.Planillas.Salida", "Salida")
                         .WithMany("CuerpoParticipante")
@@ -2753,7 +2678,7 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Salida");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaInterviniente_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaIntervinienteSalida", b =>
                 {
                     b.HasOne("FireForce.Data.Models.Grupos.FuerzasIntervinientes.FuerzaInterviniente", "Fuerzainterviniente")
                         .WithMany()
@@ -2772,17 +2697,17 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Salida");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.Movil_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.MovilSalida", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Vehiculos.Flota.Movil", "Movil")
-                        .WithMany("Salidas")
-                        .HasForeignKey("MovilId")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Chofer")
+                        .WithMany()
+                        .HasForeignKey("ChoferId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Chofer")
-                        .WithMany()
-                        .HasForeignKey("PersonaId")
+                    b.HasOne("FireForce.Data.Models.Vehiculos.Flota.Movil", "Movil")
+                        .WithMany("Salidas")
+                        .HasForeignKey("MovilId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -2801,7 +2726,7 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.OcupanteVehiculo", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Damnificado_Salida", "Damnificado")
+                    b.HasOne("FireForce.Data.Models.Personas.DamnificadoSalida", "Damnificado")
                         .WithOne("OcupanteInfo")
                         .HasForeignKey("FireForce.Data.Models.Salidas.Componentes.OcupanteVehiculo", "DamnificadoSalidaId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2820,13 +2745,13 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Planillas.Salida", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany()
                         .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "QuienLleno")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "QuienLleno")
                         .WithMany()
                         .HasForeignKey("QuienLlenoId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2856,9 +2781,9 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Socios.Componentes.Pagos.PagoSocio", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.ComisionDirectiva", "ConfirmadoPor")
+                    b.HasOne("FireForce.Data.Models.Fichas.ComisionDirectiva", "ConfirmadoPor")
                         .WithMany()
-                        .HasForeignKey("ConfirmadoPorPersonaId");
+                        .HasForeignKey("ConfirmadoPorFichaId");
 
                     b.HasOne("FireForce.Data.Models.Socios.Socio", "Socio")
                         .WithMany("Pagos")
@@ -2933,9 +2858,19 @@ namespace FireForce.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Bombero", b =>
+                {
+                    b.HasOne("FireForce.Data.Models.Grupos.Dependencias.Comunicaciones.Comunicacion", "Handie")
+                        .WithOne("Bombero")
+                        .HasForeignKey("FireForce.Data.Models.Fichas.Bombero", "EquipoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Handie");
+                });
+
             modelBuilder.Entity("FireForce.Data.Models.Imagenes.CertificadoMedico", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Componentes.Licencia", "Licencia")
+                    b.HasOne("FireForce.Data.Models.Fichas.Componentes.Licencia", "Licencia")
                         .WithMany()
                         .HasForeignKey("LicenciaId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2944,15 +2879,15 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Licencia");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Imagenes.Imagen_Personal", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Imagenes.ImagenPersonal", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Personal", "Personal")
+                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "Usuario")
                         .WithOne("Imagen")
-                        .HasForeignKey("FireForce.Data.Models.Imagenes.Imagen_Personal", "PersonalId")
+                        .HasForeignKey("FireForce.Data.Models.Imagenes.ImagenPersonal", "UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Personal");
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Otros.Firmas.IncidenteDependencia", b =>
@@ -2977,16 +2912,6 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Vehiculo");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Personal", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "Usuario")
-                        .WithMany("Fichas")
-                        .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Usuario");
-                });
-
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.SeguroVehiculo", b =>
                 {
                     b.HasOne("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", "Vehiculo")
@@ -3000,7 +2925,7 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Socios.Componentes.Pagos.PagoEfectivo", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Cobrador", "Cobrador")
+                    b.HasOne("FireForce.Data.Models.Fichas.Cobrador", "Cobrador")
                         .WithMany()
                         .HasForeignKey("CobradorId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -3021,12 +2946,12 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Flota.VehiculoSalida", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Bombero", "Encargado")
+                    b.HasOne("FireForce.Data.Models.Fichas.Bombero", "Encargado")
                         .WithMany("VehiculosEncargado")
                         .HasForeignKey("EncargadoId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("FireForce.Data.Models.Imagenes.Imagen_VehiculoSalida", "Imagen")
+                    b.HasOne("FireForce.Data.Models.Imagenes.ImagenVehiculoSalida", "Imagen")
                         .WithOne("Vehiculo")
                         .HasForeignKey("FireForce.Data.Models.Vehiculos.Flota.VehiculoSalida", "ImagenId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -3036,25 +2961,15 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Imagen");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Vehiculo_Personal", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Vehiculos.VehiculoPersonal", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Personas.Personal.Personal", "Personal")
+                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "Usuario")
                         .WithMany("VehiculosPersonales")
-                        .HasForeignKey("PersonalId")
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Personal");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Bombero", b =>
-                {
-                    b.HasOne("FireForce.Data.Models.Grupos.Dependencias.Comunicaciones.Comunicacion", "Handie")
-                        .WithOne("Bombero")
-                        .HasForeignKey("FireForce.Data.Models.Personas.Personal.Bombero", "EquipoId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Handie");
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Flota.Movil", b =>
@@ -3101,12 +3016,12 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("Tareas");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Damnificado_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Personas.DamnificadoSalida", b =>
                 {
                     b.Navigation("OcupanteInfo");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaInterviniente_Salida", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.FuerzaIntervinienteSalida", b =>
                 {
                     b.Navigation("Damnificados");
                 });
@@ -3133,36 +3048,16 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Usuarios.Usuario", b =>
                 {
-                    b.Navigation("Fichas");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Imagenes.Imagen_VehiculoSalida", b =>
-                {
-                    b.Navigation("Vehiculo")
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Personal", b =>
-                {
                     b.Navigation("Contacto");
+
+                    b.Navigation("Fichas");
 
                     b.Navigation("Imagen");
 
                     b.Navigation("VehiculosPersonales");
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.SeguroVivienda", b =>
-                {
-                    b.Navigation("Salida")
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", b =>
-                {
-                    b.Navigation("Ocupantes");
-                });
-
-            modelBuilder.Entity("FireForce.Data.Models.Personas.Personal.Bombero", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Fichas.Bombero", b =>
                 {
                     b.Navigation("Ascensos");
 
@@ -3179,6 +3074,23 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("SancionesRecibidas");
 
                     b.Navigation("VehiculosEncargado");
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Imagenes.ImagenVehiculoSalida", b =>
+                {
+                    b.Navigation("Vehiculo")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.SeguroVivienda", b =>
+                {
+                    b.Navigation("Salida")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", b =>
+                {
+                    b.Navigation("Ocupantes");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Flota.Movil", b =>
