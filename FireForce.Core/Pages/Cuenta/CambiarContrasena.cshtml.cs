@@ -101,6 +101,14 @@ namespace FireForce.Core.Pages.Cuenta
                 return Page();
             }
 
+            // Si la que tenía era la temporal que le entregaron, ya la cambió: no hay que volver a
+            // pedírselo la próxima vez que ingrese con contraseña.
+            if (usuario.DebeCambiarContrasena)
+            {
+                usuario.DebeCambiarContrasena = false;
+                await _userManager.UpdateAsync(usuario);
+            }
+
             // Cambiar la contraseña invalida las sesiones; esta se renueva para no echar a quien la cambió.
             await _signInManager.RefreshSignInAsync(usuario);
 

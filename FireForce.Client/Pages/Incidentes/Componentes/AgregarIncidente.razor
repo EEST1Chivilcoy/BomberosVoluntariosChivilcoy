@@ -191,12 +191,18 @@ else
             return;
         }
 
+        // Un Enter repetido o un doble clic llegan como dos envíos: el segundo se descarta.
+        // El "Loading" del botón es solo visual y no lo impide.
+        if (estaGuardando)
+        {
+            return;
+        }
+
         estaGuardando = true;
 
         try
         {
-            var incidente = modelo.ToIncidente();
-            await IncidenteService.CrearIncidenteAsync(incidente);
+            await IncidenteService.CrearIncidenteAsync(modelo);
 
             modelo = new IncidenteFormViewModel();
             AplicarActor();

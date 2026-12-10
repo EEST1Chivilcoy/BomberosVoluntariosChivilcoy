@@ -28,6 +28,12 @@ namespace FireForce.Core.Services
             var servicios = scope.ServiceProvider;
 
             var context = servicios.GetRequiredService<BomberosDbContext>();
+
+            // Una migración que rearma claves foráneas reconstruye tablas enteras, y MySQL no
+            // deshace cambios de estructura: si un comando se cortara por los 30 segundos de
+            // espera por defecto, la base quedaría a medio migrar. El plazo ampliado vale solo
+            // para este contexto, que se descarta al terminar el arranque.
+            context.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
             await context.Database.MigrateAsync(cancellationToken);
 
             // Los usuarios no se crean solos: los carga un administrador. Lo único que se asegura

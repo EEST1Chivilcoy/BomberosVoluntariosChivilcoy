@@ -1,4 +1,7 @@
-﻿using FireForce.Client.Helpers;
+﻿using System.ComponentModel.DataAnnotations;
+using FireForce.Client.Data.Mappers;
+using FireForce.Client.Data.ViewModels.Incidentes;
+using FireForce.Client.Helpers;
 using FireForce.Data;
 using FireForce.Data.Models.Grupos.Dependencias;
 using FireForce.Data.Models.Otros.Firmas;
@@ -51,30 +54,29 @@ namespace FireForce.Client.Services
         /// el solicitante es quien tiene la sesión iniciada y el encargado sale del móvil o de la
         /// dependencia afectada.
         /// </summary>
-        Task CrearIncidenteAsync(IncidenteBase incidente);
+        Task CrearIncidenteAsync(IncidenteFormViewModel datos);
 
         /// <summary>
-        /// Aprueba el incidente y otorga <paramref name="cantidadFirmas"/> firmas al solicitante.
-        /// Solo lo puede hacer el encargado del incidente.
+        /// Aprueba el incidente y otorga al solicitante las firmas indicadas en
+        /// <paramref name="datos"/>. Solo lo puede hacer el encargado del incidente.
         /// </summary>
-        Task AprobarIncidenteAsync(int incidenteId, int cantidadFirmas, string? observaciones = null);
+        Task AprobarIncidenteAsync(int incidenteId, ResolucionIncidenteViewModel datos);
 
         /// <summary>Rechaza el incidente. No otorga firmas. Solo lo puede hacer su encargado.</summary>
-        Task RechazarIncidenteAsync(int incidenteId, string? observaciones = null);
+        Task RechazarIncidenteAsync(int incidenteId, ResolucionIncidenteViewModel datos);
 
         /// <summary>
-        /// Deriva el incidente a otro departamento creando una tarea. Si se indica
-        /// <paramref name="tareaPadreId"/>, la nueva tarea queda como subtarea de esa. Deriva el
-        /// encargado del incidente o, si hay tarea padre, el encargado de esa tarea.
+        /// Deriva el incidente a otro departamento creando una tarea. Si se indica una tarea
+        /// padre, la nueva tarea queda como subtarea de esa. Deriva el encargado del incidente o,
+        /// si hay tarea padre, el encargado de esa tarea.
         /// </summary>
-        Task<Tarea> DerivarIncidenteAsync(int incidenteId, int dependenciaDestinoId,
-            string nombre, string descripcion, int? tareaPadreId = null);
+        Task<Tarea> DerivarIncidenteAsync(int incidenteId, DerivacionViewModel datos);
 
         /// <summary>
         /// Cambia el estado de una tarea y lo registra en la bitácora del incidente. Solo lo puede
         /// hacer el encargado de la tarea.
         /// </summary>
-        Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, string? observaciones = null);
+        Task CambiarEstadoTareaAsync(int tareaId, CambioEstadoTareaViewModel datos);
 
         /// <summary>Móviles y embarcaciones de la flota que tienen encargado asignado.</summary>
         Task<List<VehiculoSalida>> ObtenerMovilesDisponiblesAsync();
@@ -224,18 +226,35 @@ namespace FireForce.Client.Services
         //  Alta
         // ---------------------------------------------------------------------
 
-        public async Task CrearIncidenteAsync(IncidenteBase incidente)
+        public async Task CrearIncidenteAsync(IncidenteFormViewModel datos)
         {
-            ArgumentNullException.ThrowIfNull(incidente);
+            ArgumentNullException.ThrowIfNull(datos);
 
             // Quién reporta no viene de la pantalla: es quien tiene la sesión iniciada.
             var actor = await ObtenerActorAsync()
                 ?? throw new InvalidOperationException(
                     "Tu cuenta no tiene una ficha de personal asociada, así que no puede registrar incidentes.");
 
+            // --- Paso A: el formulario, con las mismas Data Annotations que usa la pantalla ---
+            datos.SolicitanteId = actor.SolicitanteId;
+            datos.SolicitanteEsBombero = actor.EsBombero;
+
+            ValidationHelper.Validar(datos);
+
+            if (!Enum.IsDefined(datos.Tipo) || !Enum.IsDefined(datos.Categoria))
+            {
+                throw new ValidationException("El tipo o la categoría del incidente no son válidos.");
+            }
+
+            var incoherencias = datos.ObtenerErroresDeCoherencia().ToList();
+            if (incoherencias.Count > 0)
+            {
+                throw new ValidationException(string.Join(" ", incoherencias));
+            }
+
+            var incidente = datos.ToIncidente();
             incidente.SolicitanteId = actor.SolicitanteId;
 
-            // --- Paso A: validaciones baratas (en memoria) ---
             incidente.Fecha = DateTime.Now;
             incidente.Estado = EstadoIncidente.Pendiente;
             incidente.CantidadFirmas = 0;
@@ -280,12 +299,13 @@ namespace FireForce.Client.Services
         //  Resolución
         // ---------------------------------------------------------------------
 
-        public async Task AprobarIncidenteAsync(int incidenteId, int cantidadFirmas, string? observaciones = null)
+        public async Task AprobarIncidenteAsync(int incidenteId, ResolucionIncidenteViewModel datos)
         {
-            if (cantidadFirmas < 0)
-            {
-                throw new ArgumentException("La cantidad de firmas no puede ser negativa.", nameof(cantidadFirmas));
-            }
+            ArgumentNullException.ThrowIfNull(datos);
+            ValidationHelper.Validar(datos);
+
+            var cantidadFirmas = datos.CantidadFirmas;
+            var observaciones = datos.Observaciones;
 
             await using var context = await _contextFactory.CreateDbContextAsync();
 
@@ -325,8 +345,13 @@ namespace FireForce.Client.Services
             await context.SaveChangesAsync();
         }
 
-        public async Task RechazarIncidenteAsync(int incidenteId, string? observaciones = null)
+        public async Task RechazarIncidenteAsync(int incidenteId, ResolucionIncidenteViewModel datos)
         {
+            ArgumentNullException.ThrowIfNull(datos);
+            ValidationHelper.Validar(datos);
+
+            var observaciones = datos.Observaciones;
+
             await using var context = await _contextFactory.CreateDbContextAsync();
 
             var incidente = await ObtenerParaResolverAsync(context, incidenteId);
@@ -349,18 +374,15 @@ namespace FireForce.Client.Services
         //  Derivación (tareas)
         // ---------------------------------------------------------------------
 
-        public async Task<Tarea> DerivarIncidenteAsync(int incidenteId, int dependenciaDestinoId,
-            string nombre, string descripcion, int? tareaPadreId = null)
+        public async Task<Tarea> DerivarIncidenteAsync(int incidenteId, DerivacionViewModel datos)
         {
-            if (string.IsNullOrWhiteSpace(nombre))
-            {
-                throw new ArgumentException("El nombre de la tarea es obligatorio.", nameof(nombre));
-            }
+            ArgumentNullException.ThrowIfNull(datos);
+            ValidationHelper.Validar(datos);
 
-            if (string.IsNullOrWhiteSpace(descripcion))
-            {
-                throw new ArgumentException("La descripción de la tarea es obligatoria.", nameof(descripcion));
-            }
+            var dependenciaDestinoId = datos.DependenciaDestinoId;
+            var nombre = datos.Nombre;
+            var descripcion = datos.Descripcion;
+            var tareaPadreId = datos.TareaPadreId;
 
             await using var context = await _contextFactory.CreateDbContextAsync();
 
@@ -423,8 +445,19 @@ namespace FireForce.Client.Services
             return tarea;
         }
 
-        public async Task CambiarEstadoTareaAsync(int tareaId, EstadoTarea nuevoEstado, string? observaciones = null)
+        public async Task CambiarEstadoTareaAsync(int tareaId, CambioEstadoTareaViewModel datos)
         {
+            ArgumentNullException.ThrowIfNull(datos);
+            ValidationHelper.Validar(datos);
+
+            if (!Enum.IsDefined(datos.Estado))
+            {
+                throw new ValidationException("El estado de la tarea no es válido.");
+            }
+
+            var nuevoEstado = datos.Estado;
+            var observaciones = datos.Observaciones;
+
             await using var context = await _contextFactory.CreateDbContextAsync();
 
             var tarea = await context.Tareas

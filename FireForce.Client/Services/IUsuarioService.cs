@@ -68,7 +68,10 @@ namespace FireForce.Client.Services
 
         Task<Resultado> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId);
 
-        /// <summary>Un usuario deshabilitado no puede ingresar de ninguna forma y sus sesiones se cierran.</summary>
+        /// <summary>
+        /// Un usuario deshabilitado no puede volver a ingresar de ninguna forma. Las pestañas que
+        /// ya tenía abiertas siguen funcionando hasta que las cierra o las recarga.
+        /// </summary>
         Task<Resultado> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado);
 
         Task<Resultado> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles);

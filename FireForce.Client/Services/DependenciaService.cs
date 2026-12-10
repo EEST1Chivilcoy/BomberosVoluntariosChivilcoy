@@ -70,8 +70,31 @@ namespace FireForce.Client.Services
             var dependencia = await _context.Dependencias.FindAsync(id);
             if (dependencia != null)
             {
+                // Los incidentes y las tareas conservan su dependencia: se avisa con un mensaje
+                // claro en lugar de dejar que la base rechace el borrado.
+                var tieneIncidentes = await _context.IncidentesDependencias.AnyAsync(i => i.DependenciaId == id)
+                    || await _context.Tareas.AnyAsync(t => t.DependenciaId == id);
+
+                if (tieneIncidentes)
+                {
+                    throw new InvalidOperationException(
+                        "La dependencia tiene incidentes o tareas registrados y no se puede eliminar.");
+                }
+
                 _context.Dependencias.Remove(dependencia);
-                await _context.SaveChangesAsync();
+
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    // El contexto se comparte con el resto de la pestaña: si el borrado quedara
+                    // pendiente, cada guardado posterior volvería a intentarlo y a fallar.
+                    _context.Entry(dependencia).State = EntityState.Unchanged;
+                    throw new InvalidOperationException(
+                        "La dependencia está en uso en otros registros y no se puede eliminar.");
+                }
             }
         }
 

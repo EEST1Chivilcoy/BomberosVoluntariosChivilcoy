@@ -390,26 +390,27 @@ else
 
     private async Task OnAprobar(EditContext contexto)
     {
-        var firmas = incidente?.PuedeRecibirFirmas == true ? resolucion.CantidadFirmas : 0;
+        if (incidente?.PuedeRecibirFirmas != true)
+        {
+            resolucion.CantidadFirmas = 0;
+        }
 
         await EjecutarAsync(
-            () => IncidenteService.AprobarIncidenteAsync(IncidenteId, firmas, resolucion.Observaciones),
+            () => IncidenteService.AprobarIncidenteAsync(IncidenteId, resolucion),
             "El incidente se aprobó correctamente.");
     }
 
     private async Task OnRechazar(EditContext contexto)
     {
         await EjecutarAsync(
-            () => IncidenteService.RechazarIncidenteAsync(IncidenteId, resolucion.Observaciones),
+            () => IncidenteService.RechazarIncidenteAsync(IncidenteId, resolucion),
             "El incidente se rechazó.");
     }
 
     private async Task OnDerivar(EditContext contexto)
     {
         await EjecutarAsync(
-            () => IncidenteService.DerivarIncidenteAsync(
-                IncidenteId, derivacion.DependenciaDestinoId,
-                derivacion.Nombre, derivacion.Descripcion, derivacion.TareaPadreId),
+            () => IncidenteService.DerivarIncidenteAsync(IncidenteId, derivacion),
             "El incidente se derivó correctamente.");
     }
 
@@ -432,8 +433,7 @@ else
         var tarea = tareaEnCambio;
 
         await EjecutarAsync(
-            () => IncidenteService.CambiarEstadoTareaAsync(
-                tarea.Id, cambioEstado.Estado, cambioEstado.Observaciones),
+            () => IncidenteService.CambiarEstadoTareaAsync(tarea.Id, cambioEstado),
             "Se actualizó el estado de la tarea.");
     }
 
@@ -447,6 +447,13 @@ else
     /// </remarks>
     private async Task EjecutarAsync(Func<Task> accion, string mensajeExito)
     {
+        // Un Enter repetido o un doble clic llegan como dos envíos, y sin esto el segundo crea
+        // una tarea o un movimiento duplicado. El "Loading" del botón es solo visual.
+        if (estaProcesando)
+        {
+            return;
+        }
+
         estaProcesando = true;
 
         try

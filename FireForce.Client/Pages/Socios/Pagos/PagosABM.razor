@@ -226,8 +226,8 @@
                                 TItemValue="int"
                                 DataSource="@CobradoresList"
                                 @bind-Value="@nuevoPago.CobradorId"
-                                LabelName="@nameof(Cobrador.Usuario.Nombre)"
-                                ValueName="@nameof(Cobrador.FichaId)"
+                                ItemLabel="c => c.Usuario.ApellidoYNombre"
+                                ItemValue="c => c.FichaId"
                                 Placeholder="Seleccione el cobrador"
                                 AllowClear
                                 EnableSearch

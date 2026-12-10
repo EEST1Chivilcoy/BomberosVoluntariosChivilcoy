@@ -201,8 +201,12 @@ Puntos a respetar:
   `amr = mfa` (claim opcional habilitado en el app registration).
 - El orden del ingreso (deshabilitado → contraseña temporal → segundo factor → sesión) está en un
   solo lugar: `FlujoDeIngreso`.
-- **Deshabilitar** un usuario es bloquearlo sin vencimiento (`LockoutEnd`), que todas las formas
-  de ingresar respetan; el bloqueo por intentos fallidos vence solo a los 15 minutos.
+- **Deshabilitar** un usuario es bloquearlo sin vencimiento (`LockoutEnd`,
+  `Usuario.EstaDeshabilitado`), que todas las formas de ingresar respetan. El bloqueo por
+  intentos fallidos vence solo a los 15 minutos y cierra únicamente la puerta de la contraseña:
+  no la de Microsoft, para que nadie pueda dejar afuera a otro tipeando contraseñas al azar.
+  Deshabilitar impide volver a ingresar, pero **no corta las pestañas ya abiertas**: el circuito
+  de Blazor conserva la identidad con la que se abrió (revalidarla quedó para otra etapa).
 - **El primer administrador sale de la configuración** `Login:AdministradorInicial`
   (`Documento`, `Nombre`, `Apellido`, `Correo`, `Contrasena`): al arrancar, si no hay ningún
   administrador, esa persona recibe el rol (se la crea si no existe). Puede entrar con el correo
@@ -224,8 +228,11 @@ Puntos a respetar:
   entrar con el documento de cualquier persona. Eso se hace **solo si el servidor de la cadena de
   conexión figura en `Login:ServidoresDeDesarrollo`** (`localhost` y el `db` de docker-compose):
   apuntar una máquina de desarrollo a la base compartida no siembra nada. `Login:OmitirSegundoFactor` evita pedir la app de
-  autenticación y solo vale en entorno Development; para probar el segundo factor, levantá la
-  app con `--Login:OmitirSegundoFactor=false`. El administrador de desarrollo no tiene ficha: para
+  autenticación y solo vale en entorno Development. Está en `appsettings.Development.json`, que
+  **no se publica** (`CopyToPublishDirectory="Never"` en `FireForce.Core.csproj`): la
+  configuración de desarrollo no llega a producción aunque alguien ponga la Web App en modo
+  Development. Para probar el segundo factor, levantá la app con
+  `--Login:OmitirSegundoFactor=false`. El administrador de desarrollo no tiene ficha: para
   lo que exige una (reportar un incidente, por ejemplo) entrá con el documento de un bombero.
 - `Nullable` e `ImplicitUsings` habilitados en los cuatro proyectos.
 
