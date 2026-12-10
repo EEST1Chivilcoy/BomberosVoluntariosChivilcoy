@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Data.Models.Socios.Componentes.Pagos
 {

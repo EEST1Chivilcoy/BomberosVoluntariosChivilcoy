@@ -74,7 +74,7 @@ builder.Services
 
 builder.Services.AddScoped<ICuentaService, CuentaService>();
 builder.Services.AddScoped<FlujoDeIngreso>();
-builder.Services.AddSingleton<IGestionDeCuentas, GestionDeCuentas>();
+builder.Services.AddSingleton<IUsuarioService, UsuarioService>();
 
 // Entra ID solo autentica: deja la identidad en la cookie externa de Identity y la página
 // Cuenta/RetornoMicrosoft decide a qué cuenta corresponde. Ya no se piden tokens para Graph.

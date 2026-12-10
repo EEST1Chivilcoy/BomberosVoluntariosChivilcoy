@@ -131,7 +131,7 @@ namespace FireForce.Client.Services
                 await _context.SaveChangesAsync(); // Guardamos primero el vehículo para obtener su ID
 
                 // Ahora que tenemos el ID del vehículo, podemos asignar la imagen
-                if (imagen is Imagen_VehiculoSalida imagenVehiculo)
+                if (imagen is ImagenVehiculoSalida imagenVehiculo)
                 {
                     imagenVehiculo.VehiculoId = vehiculo.VehiculoId;
                     await _imagenService.GuardarImagenAsync(imagenVehiculo);
@@ -196,7 +196,7 @@ namespace FireForce.Client.Services
 
         private async Task SetEncargadoAsync(VehiculoSalida destino, VehiculoSalida origen)
         {
-            destino.EncargadoId = origen.Encargado?.PersonaId;
+            destino.EncargadoId = origen.Encargado?.FichaId;
         }
 
         private void ActualizarPropiedadesEscalares(VehiculoSalida destino, VehiculoSalida origen)
@@ -221,7 +221,7 @@ namespace FireForce.Client.Services
                 {
                     if (vehiculo.Imagen != null)
                     {
-                        if (imagen is Imagen_VehiculoSalida imgVehiculo)
+                        if (imagen is ImagenVehiculoSalida imgVehiculo)
                         {
                             imgVehiculo.VehiculoId = vehiculo.VehiculoId;
 
@@ -239,7 +239,7 @@ namespace FireForce.Client.Services
                     }
                     else
                     {
-                        if (imagen is Imagen_VehiculoSalida imagen_VehiculoSalida)
+                        if (imagen is ImagenVehiculoSalida imagen_VehiculoSalida)
                         {
                             imagen_VehiculoSalida.VehiculoId = vehiculo.VehiculoId;
                             await _imagenService.GuardarImagenAsync(imagen_VehiculoSalida);
@@ -256,6 +256,14 @@ namespace FireForce.Client.Services
         private async Task ReemplazarVehiculoPorTipoNuevoAsync(VehiculoSalida existente, VehiculoSalida nuevo, Imagen? imagen)
         {
             int? imagenIdExistente = existente.ImagenId;
+
+            // Cambiar el tipo es borrar el vehículo y crearlo de nuevo, y los incidentes
+            // conservan el suyo: se avisa en lugar de dejar que la base rechace el borrado.
+            if (await _context.IncidentesMoviles.AnyAsync(i => i.VehiculoId == existente.VehiculoId))
+            {
+                throw new InvalidOperationException(
+                    "El vehículo tiene incidentes registrados y no se le puede cambiar el tipo.");
+            }
 
             _context.Set<VehiculoSalida>().Remove(existente);
             await _context.SaveChangesAsync();

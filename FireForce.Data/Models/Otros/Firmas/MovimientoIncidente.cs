@@ -1,4 +1,4 @@
-﻿using FireForce.Data.Models.Personas;
+﻿using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums.Firmas;
 
 namespace FireForce.Data.Models.Otros.Firmas
@@ -26,6 +26,6 @@ namespace FireForce.Data.Models.Otros.Firmas
         /// Quien originó el movimiento. Es <see cref="Persona"/> y no Bombero porque el movimiento
         /// de <see cref="TipoMovimiento.Creacion"/> lo hace el solicitante, que puede no ser bombero.
         /// </summary>
-        public Persona Autor { get; set; } = null!;
+        public Ficha Autor { get; set; } = null!;
     }
 }

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using FireForce.Shared.Enums;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Data.Models.Vehiculos.Flota;
 
@@ -24,9 +24,9 @@ namespace FireForce.Data.Models.Salidas.Componentes
         public EscalafonJerarquico Grado { get; set; }
 
         // Relación con el Bombero
-        public int PersonaId { get; set; }
+        public int BomberoId { get; set; }
 
-        [ForeignKey("PersonaId")]
+        [ForeignKey("BomberoId")]
         public Bombero Bombero { get; set; }
     }
 }

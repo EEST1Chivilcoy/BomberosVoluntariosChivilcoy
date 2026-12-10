@@ -2,7 +2,7 @@
 using System.Linq.Expressions;
 
 using FireForce.Client.Helpers;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Salidas.Componentes;
 using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Data;
@@ -68,9 +68,9 @@ namespace FireForce.Client.Services
                     var ultimo = await ObtenerUltimoNumeroParteDelAnioAsync(salida.AnioNumeroParte);
                     salida.NumeroParte = ultimo + 1;
                 }
-                foreach (var mv in (salida?.Moviles ?? new List<Movil_Salida>()))
+                foreach (var mv in (salida?.Moviles ?? new List<MovilSalida>()))
                 {
-                    Console.WriteLine($"DEBUG Movil_Salida: Movil_SalidaId={mv.Movil_SalidaId}, MovilId={mv.MovilId}, Movil?.VehiculoId={mv.Movil?.VehiculoId}");
+                    Console.WriteLine($"DEBUG MovilSalida: MovilSalidaId={mv.MovilSalidaId}, MovilId={mv.MovilId}, Movil?.VehiculoId={mv.Movil?.VehiculoId}");
                     if (mv.MovilId > 0)
                     {
                         var exists = await _context.Moviles.AsNoTracking().AnyAsync(v => v.VehiculoId == mv.MovilId);
@@ -152,31 +152,31 @@ namespace FireForce.Client.Services
                 // 2) Sincronizar colecciones (añadir/actualizar/borrar)
                 SyncCollection(salidaExistente.CuerpoParticipante, entidad.CuerpoParticipante ?? new List<BomberoSalida>(), bs => bs.BomberoSalidaId, (dbItem, newItem) =>
                 {
-                    dbItem.PersonaId = newItem.PersonaId;
+                    dbItem.BomberoId = newItem.BomberoId;
                     dbItem.Grado = newItem.Grado;
                     dbItem.MovilId = newItem.MovilId;
                 });
 
-                SyncCollection(salidaExistente.Moviles, entidad.Moviles ?? new List<Movil_Salida>(), m => m.Movil_SalidaId, (dbItem, newItem) =>
+                SyncCollection(salidaExistente.Moviles, entidad.Moviles ?? new List<MovilSalida>(), m => m.MovilSalidaId, (dbItem, newItem) =>
                 {
-                    dbItem.PersonaId = newItem.PersonaId;
+                    dbItem.ChoferId = newItem.ChoferId;
                     dbItem.MovilId = newItem.MovilId;
                     dbItem.KmLlegada = newItem.KmLlegada;
                 });
 
-                await SyncFuerzasIntervinientesAsync(salidaExistente.FuerzasIntervinientes, entidad.FuerzasIntervinientes ?? new List<FuerzaInterviniente_Salida>());
+                await SyncFuerzasIntervinientesAsync(salidaExistente.FuerzasIntervinientes, entidad.FuerzasIntervinientes ?? new List<FuerzaIntervinienteSalida>());
 
                 // Damnificados sincronización comentada por ahora:
-                // SyncCollection(salidaExistente.Damnificados, entidad.Damnificados ?? new List<Damnificado_Salida>(), d => d.Damnificado_SalidaId, (dbItem, newItem) =>
+                // SyncCollection(salidaExistente.Damnificados, entidad.Damnificados ?? new List<DamnificadoSalida>(), d => d.DamnificadoSalidaId, (dbItem, newItem) =>
                 // {
                 //     _context.Entry(dbItem).CurrentValues.SetValues(newItem);
                 //     dbItem.FuerzaInterviniente = null;
                 // });
 
                 // Guardar cambios y finalizar
-                foreach (var mv in (entidad?.Moviles ?? salidaExistente?.Moviles ?? new List<Movil_Salida>()))
+                foreach (var mv in (entidad?.Moviles ?? salidaExistente?.Moviles ?? new List<MovilSalida>()))
                 {
-                    Console.WriteLine($"DEBUG Movil_Salida: Movil_SalidaId={mv.Movil_SalidaId}, MovilId={mv.MovilId}, Movil?.VehiculoId={mv.Movil?.VehiculoId}");
+                    Console.WriteLine($"DEBUG MovilSalida: MovilSalidaId={mv.MovilSalidaId}, MovilId={mv.MovilId}, Movil?.VehiculoId={mv.Movil?.VehiculoId}");
                     if (mv.MovilId > 0)
                     {
                         var exists = await _context.Moviles.AsNoTracking().AnyAsync(v => v.VehiculoId == mv.MovilId);
@@ -220,14 +220,14 @@ namespace FireForce.Client.Services
             if (salida.Encargado != null && salida.Encargado.NumeroLegajo > 0)
             {
                 var encargado = await ObtenerBomberoPorLegajoAsync(salida.Encargado.NumeroLegajo);
-                salida.EncargadoId = encargado.PersonaId;
+                salida.EncargadoId = encargado.FichaId;
                 salida.Encargado = null;
             }
 
             if (salida.QuienLleno != null && salida.QuienLleno.NumeroLegajo > 0)
             {
                 var quien = await ObtenerBomberoPorLegajoAsync(salida.QuienLleno.NumeroLegajo);
-                salida.QuienLlenoId = quien.PersonaId;
+                salida.QuienLlenoId = quien.FichaId;
                 salida.QuienLleno = null;
             }
 
@@ -239,7 +239,7 @@ namespace FireForce.Client.Services
                     if (bs.Bombero != null && bs.Bombero.NumeroLegajo > 0)
                     {
                         var bom = await ObtenerBomberoPorLegajoAsync(bs.Bombero.NumeroLegajo);
-                        bs.PersonaId = bom.PersonaId;
+                        bs.BomberoId = bom.FichaId;
                         bs.Bombero = null;
                     }
 
@@ -264,7 +264,7 @@ namespace FireForce.Client.Services
                     if (mv.Chofer != null && mv.Chofer.NumeroLegajo > 0)
                     {
                         var chofer = await ObtenerBomberoPorLegajoAsync(mv.Chofer.NumeroLegajo);
-                        mv.PersonaId = chofer.PersonaId;
+                        mv.ChoferId = chofer.FichaId;
                     }
 
                     if (mv.MovilId <= 0 && vehIdInput > 0)
@@ -279,7 +279,7 @@ namespace FireForce.Client.Services
 
                     if (mv.MovilId <= 0)
                     {
-                        throw new ArgumentException($"Móvil inválido en la lista. Se recibió un MovilId=0 para Movil_SalidaId={mv.Movil_SalidaId}. (Chofer Legajo: {choferLeg})");
+                        throw new ArgumentException($"Móvil inválido en la lista. Se recibió un MovilId=0 para MovilSalidaId={mv.MovilSalidaId}. (Chofer Legajo: {choferLeg})");
                     }
                 }
             }
@@ -308,7 +308,7 @@ namespace FireForce.Client.Services
             }
         }
 
-        private async Task SyncFuerzasIntervinientesAsync(ICollection<FuerzaInterviniente_Salida> dbCollection, ICollection<FuerzaInterviniente_Salida> newCollection)
+        private async Task SyncFuerzasIntervinientesAsync(ICollection<FuerzaIntervinienteSalida> dbCollection, ICollection<FuerzaIntervinienteSalida> newCollection)
         {
             var toDelete = dbCollection.Where(db => !newCollection.Any(n => n.Id == db.Id && n.Id != 0)).ToList();
             foreach (var item in toDelete)
@@ -318,7 +318,7 @@ namespace FireForce.Client.Services
 
             foreach (var newItem in newCollection)
             {
-                FuerzaInterviniente_Salida? dbItem = null;
+                FuerzaIntervinienteSalida? dbItem = null;
                 if (newItem.Id != 0)
                 {
                     dbItem = dbCollection.FirstOrDefault(db => db.Id == newItem.Id);

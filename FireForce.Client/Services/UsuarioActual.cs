@@ -1,6 +1,6 @@
 ﻿using System.Security.Claims;
 using FireForce.Data;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Shared.Enums;
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Seguridad;
@@ -23,7 +23,7 @@ namespace FireForce.Client.Services
 
     /// <summary>Una ficha de personal que pertenece a la cuenta con sesión iniciada.</summary>
     /// <param name="DeBaja">Solo aplica a bomberos: <c>true</c> si está dado de baja.</param>
-    public record FichaDeUsuario(int PersonaId, TipoPersonal Tipo, string NombreCompleto, bool DeBaja);
+    public record FichaDeUsuario(int FichaId, TipoFicha Tipo, string NombreCompleto, bool DeBaja);
 
     /// <summary>Datos de la cuenta con sesión iniciada.</summary>
     /// <param name="MetodoDeIngreso">Cómo inició la sesión: <c>pwd</c> (contraseña) o <c>Microsoft</c>.</param>
@@ -42,7 +42,7 @@ namespace FireForce.Client.Services
         /// bombero que integra la comisión conserva su ficha de bombero dada de baja.
         /// </summary>
         public FichaDeUsuario? FichaDeBombero =>
-            Fichas.Where(f => f.Tipo == TipoPersonal.Bombero).OrderBy(f => f.DeBaja).FirstOrDefault();
+            Fichas.Where(f => f.Tipo == TipoFicha.Bombero).OrderBy(f => f.DeBaja).FirstOrDefault();
     }
 
     /// <inheritdoc cref="IUsuarioActual"/>
@@ -75,16 +75,16 @@ namespace FireForce.Client.Services
             // simultáneas, y este servicio se llama desde cualquier componente.
             await using var db = await _fabricaDeContexto.CreateDbContextAsync();
 
-            var personal = await db.Set<Personal>()
+            var personal = await db.Fichas
                 .AsNoTracking()
                 .Where(p => p.UsuarioId == usuarioId)
                 .ToListAsync();
 
             var fichas = personal
                 .Select(p => new FichaDeUsuario(
-                    p.PersonaId,
+                    p.FichaId,
                     p.Tipo,
-                    $"{p.Apellido}, {p.Nombre}",
+                    p.Usuario.ApellidoYNombre,
                     p is Bombero { Estado: EstadoBombero.Baja or EstadoBombero.BajaPorFallecimiento }))
                 .ToList();
 

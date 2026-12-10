@@ -86,6 +86,9 @@ namespace FireForce.Core.Pages.Cuenta
 
             if (usuario is null)
             {
+                // Se calcula un hash igual, para que la respuesta tarde lo mismo que con un
+                // documento que existe.
+                _userManager.PasswordHasher.HashPassword(new Usuario(), Datos.Contrasena);
                 Error = credencialesInvalidas;
                 return Page();
             }
@@ -94,8 +97,23 @@ namespace FireForce.Core.Pages.Cuenta
 
             if (resultado.IsLockedOut)
             {
-                _logger.LogWarning("Cuenta {UsuarioId} bloqueada por intentos fallidos.", usuario.Id);
-                Error = "La cuenta quedó bloqueada por varios intentos fallidos. Probá de nuevo en 15 minutos.";
+                var deshabilitado = usuario.EstaDeshabilitado;
+
+                _logger.LogWarning("Ingreso rechazado para el usuario {UsuarioId}: {Motivo}.",
+                    usuario.Id, deshabilitado ? "deshabilitado" : "bloqueado por intentos fallidos");
+
+                // El motivo solo se le dice a quien puso bien la contraseña. A cualquier otro se le
+                // responde lo mismo que con un documento que no existe: si no, alcanzaría con probar
+                // documentos para saber cuáles tienen usuario y cuáles están deshabilitados.
+                if (!await _userManager.CheckPasswordAsync(usuario, Datos.Contrasena))
+                {
+                    Error = credencialesInvalidas;
+                    return Page();
+                }
+
+                Error = deshabilitado
+                    ? "Tu usuario está deshabilitado. Consultá con un administrador."
+                    : "El usuario quedó bloqueado por varios intentos fallidos. Probá de nuevo en 15 minutos.";
                 return Page();
             }
 
@@ -163,6 +181,11 @@ namespace FireForce.Core.Pages.Cuenta
 
             // Tiene que ser una ruta local: "/algo", nunca "//otro-sitio" ni "/\otro-sitio".
             if (!returnUrl.StartsWith('/') || returnUrl.StartsWith("//") || returnUrl.StartsWith("/\\"))
+                return PorDefecto;
+
+            // Un carácter de control (un tabulador, un salto de línea) hace que la redirección
+            // final la rechace con una excepción, después de haber ingresado bien.
+            if (returnUrl.Any(char.IsControl))
                 return PorDefecto;
 
             var ruta = returnUrl.Split('?', '#')[0];

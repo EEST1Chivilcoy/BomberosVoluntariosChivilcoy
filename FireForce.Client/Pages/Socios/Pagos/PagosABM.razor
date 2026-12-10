@@ -2,7 +2,7 @@
 @using FireForce.Client.Pages.Socios.Pagos.Componentes
 @using FireForce.Data.Models.Socios.Componentes.Pagos
 @using FireForce.Data.Models.Socios
-@using FireForce.Data.Models.Personas.Personal
+@using FireForce.Data.Models.Fichas
 @using FireForce.Shared.Enums.Socios
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Client.Data.Mappers
@@ -226,14 +226,14 @@
                                 TItemValue="int"
                                 DataSource="@CobradoresList"
                                 @bind-Value="@nuevoPago.CobradorId"
-                                LabelName="@nameof(Cobrador.Nombre)"
-                                ValueName="@nameof(Cobrador.PersonaId)"
+                                ItemLabel="c => c.Usuario.ApellidoYNombre"
+                                ItemValue="c => c.FichaId"
                                 Placeholder="Seleccione el cobrador"
                                 AllowClear
                                 EnableSearch
                                 Size="InputSize.Large">
                             <ItemTemplate Context="cobCtx">
-                                <span>@cobCtx.Nombre @cobCtx.Apellido</span>
+                                <span>@cobCtx.Usuario.Nombre @cobCtx.Usuario.Apellido</span>
                             </ItemTemplate>
                         </Select>
                     </FormItem>
@@ -704,7 +704,7 @@
             Estado = pago.Estado,
             CobradorId = pago is PagoEfectivo pe ? pe.CobradorId : 0,
             NombreCobrador = pago is PagoEfectivo pe2 && pe2.Cobrador is not null
-                ? $"{pe2.Cobrador.Nombre} {pe2.Cobrador.Apellido}".Trim()
+                ? $"{pe2.Cobrador.Usuario.Nombre} {pe2.Cobrador.Usuario.Apellido}".Trim()
                 : null,
             Observaciones = pago is PagoEfectivo pe3 ? pe3.Observaciones : null
         };

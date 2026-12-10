@@ -30,7 +30,9 @@ namespace FireForce.Core.Services.Cuentas
             // Solo para desarrollo: permite entrar como administrativo sin tener un celular con la
             // app configurada para cada base local. Doble llave, entorno Development y la clave
             // Login:OmitirSegundoFactor, para que una variable mal cargada en producción no lo
-            // active. La contraseña se pide siempre: esto no saltea el ingreso.
+            // active. La clave vive en appsettings.Development.json, que el proyecto excluye de
+            // la publicación: en producción ese archivo no existe.
+            // La contraseña se pide siempre: esto no saltea el ingreso.
             _omitirSegundoFactor = entorno.IsDevelopment()
                 && configuration.GetValue<bool>("Login:OmitirSegundoFactor");
         }
@@ -41,6 +43,20 @@ namespace FireForce.Core.Services.Cuentas
             PageModel pagina, Usuario usuario, string? proveedor, string returnUrl, bool segundoFactorExterno = false)
         {
             var http = pagina.HttpContext;
+
+            // 0. Un usuario deshabilitado no entra por ninguna puerta. El bloqueo por intentos
+            //    fallidos, en cambio, solo cierra la puerta de la contraseña: quien entra con
+            //    Microsoft no la usó, y si la cerrara cualquiera que conozca un documento podría
+            //    dejar afuera a esa persona tipeando contraseñas al azar.
+            var bloqueado = proveedor is null
+                ? await _signInManager.UserManager.IsLockedOutAsync(usuario)
+                : usuario.EstaDeshabilitado;
+
+            if (bloqueado)
+            {
+                await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+                return pagina.RedirectToPage("/Cuenta/Ingresar", new { error = ErroresDeIngreso.UsuarioBloqueado });
+            }
 
             // 1. Contraseña temporal entregada por secretaría: hay que cambiarla antes de seguir.
             //    No aplica a quien entra con Microsoft, que no usó esa contraseña.

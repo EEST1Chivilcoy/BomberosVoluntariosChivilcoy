@@ -4,7 +4,7 @@
 @inject IComisionDirectivaService ComisionDirectivaService
 @inject IMessageService MessageService
 @using AntDesign
-@using FireForce.Data.Models.Personas.Personal
+@using FireForce.Data.Models.Fichas
 @using FireForce.Shared.Enums.Personal.ComisionDirectiva
 @using FireForce.Client.Services
 @using Microsoft.AspNetCore.Authorization
@@ -170,10 +170,10 @@
                 .OrderBy(b => b.Grado)
                 .Select(b => new PersonaViewModel
                 {
-                    Nombre = $"{b.Nombre} {b.Apellido}",
+                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
                     Rango = b.Grado.GetDisplayName(),
                     AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Imagen != null ? $"/api/Imagenes/{b.Imagen.ImagenId}" : ""
+                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
                 })
                 .ToList();
 
@@ -183,23 +183,23 @@
                 .OrderBy(b => b.Grado)
                 .Select(b => new PersonaViewModel
                 {
-                    Nombre = $"{b.Nombre} {b.Apellido}",
+                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
                     Rango = b.Grado.GetDisplayName(),
                     AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Imagen != null ? $"/api/Imagenes/{b.Imagen.ImagenId}" : ""
+                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
                 })
                 .ToList();
 
             // Filtrar Aspirantes (bomberos con grado Aspirante)
             aspirantes = todosBomberos
                 .Where(b => b.Grado == EscalafonJerarquico.Aspirante && b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Apellido)
+                .OrderBy(b => b.Usuario.Apellido)
                 .Select(b => new PersonaViewModel
                 {
-                    Nombre = $"{b.Nombre} {b.Apellido}",
+                    Nombre = $"{b.Usuario.Nombre} {b.Usuario.Apellido}",
                     Rango = b.Grado.GetDisplayName(),
                     AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-                    Foto = b.Imagen != null ? $"/api/Imagenes/{b.Imagen.ImagenId}" : ""
+                    Foto = b.Usuario.Imagen != null ? $"/api/Imagenes/{b.Usuario.Imagen.ImagenId}" : ""
                 })
                 .ToList();
 
@@ -210,10 +210,10 @@
                 .OrderBy(c => c.Grado)
                 .Select(c => new PersonaViewModel
                 {
-                    Nombre = $"{c.Nombre} {c.Apellido}",
+                    Nombre = $"{c.Usuario.Nombre} {c.Usuario.Apellido}",
                     Rango = c.Grado.GetDisplayName(),
                     AniosServicio = CalcularAniosServicio(c.FechaAceptacion),
-                    Foto = c.Imagen != null ? $"/api/Imagenes/{c.Imagen.ImagenId}" : ""
+                    Foto = c.Usuario.Imagen != null ? $"/api/Imagenes/{c.Usuario.Imagen.ImagenId}" : ""
                 })
                 .ToList();
 

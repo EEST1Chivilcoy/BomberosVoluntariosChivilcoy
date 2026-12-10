@@ -1,5 +1,5 @@
 ﻿using FireForce.Client.Data.ViewModels.Personal;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 
 namespace FireForce.Client.Data.Mappers
 {
@@ -18,28 +18,27 @@ namespace FireForce.Client.Data.Mappers
             var viewModel = new ComisionDirectivaViewModel
             {
                 // Propiedades de Persona base
-                Id = comisionDirectiva.PersonaId,
-                Nombre = comisionDirectiva.Nombre,
-                Apellido = comisionDirectiva.Apellido,
-                Documento = comisionDirectiva.Documento,
-                Sexo = comisionDirectiva.Sexo,
-                Direccion = comisionDirectiva.Direccion,
+                Id = comisionDirectiva.FichaId,
+                Nombre = comisionDirectiva.Usuario.Nombre,
+                Apellido = comisionDirectiva.Usuario.Apellido,
+                Documento = comisionDirectiva.Usuario.Documento,
+                Sexo = comisionDirectiva.Usuario.Sexo,
+                Direccion = comisionDirectiva.Usuario.Direccion,
 
                 // Propiedades de Personal
-                FechaNacimiento = comisionDirectiva.FechaNacimiento,
+                FechaNacimiento = comisionDirectiva.Usuario.FechaNacimiento,
                 FechaAceptacion = comisionDirectiva.FechaAceptacion,
-                GrupoSanguineo = comisionDirectiva.GrupoSanguineo,
-                LugarNacimiento = comisionDirectiva.LugarNacimiento,
-                EntraID = comisionDirectiva.EntraId,
-                UPN = comisionDirectiva.UPN,
+                GrupoSanguineo = comisionDirectiva.Usuario.GrupoSanguineo,
+                LugarNacimiento = comisionDirectiva.Usuario.LugarNacimiento,
+                UPN = comisionDirectiva.Usuario.CorreoInstitucional,
 
                 // Mapeo de Contacto (si existe)
-                TelefonoCel = comisionDirectiva.Contacto?.TelefonoCel,
-                TelefonoLaboral = comisionDirectiva.Contacto?.TelefonoLaboral,
-                Email = comisionDirectiva.Contacto?.Email,
+                TelefonoCel = comisionDirectiva.Usuario.Contacto?.TelefonoCel,
+                TelefonoLaboral = comisionDirectiva.Usuario.Contacto?.TelefonoLaboral,
+                Email = comisionDirectiva.Usuario.Contacto?.Email,
 
                 // Mapeo de Imagen (si existe)
-                UrlImagen = comisionDirectiva.Imagen != null ? $"/api/imagenes/{comisionDirectiva.Imagen.ImagenId}" : null,
+                UrlImagen = comisionDirectiva.Usuario.Imagen != null ? $"/api/imagenes/{comisionDirectiva.Usuario.Imagen.ImagenId}" : null,
 
                 // Propiedades específicas de ComisionDirectiva
                 Grado = comisionDirectiva.Grado,

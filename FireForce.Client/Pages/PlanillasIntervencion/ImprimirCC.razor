@@ -1,6 +1,7 @@
 ﻿@implements IDisposable
 
 @page "/fire-force/PlanillasIntervencion/Imprimir/{AnioSalida:int?}/{NumeroParte:int?}/{ConCroquis:bool?}"
+@attribute [Authorize]
 
 @*Layout Vacio*@
 @layout EmptyLayout
@@ -10,8 +11,8 @@
 @using System.Text.RegularExpressions
 @using FireForce.Data.Models.Vehiculos.Flota
 @using FireForce.Data.Models.Personas
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 
 @*Servicios Utilizados*@
 @inject IDbContextFactory<BomberosDbContext> DbFactory
@@ -475,13 +476,13 @@
 
         public string? Lugar { get; set; }
 
-        public List<Movil_Salida>? movilesSalida { get; set; }
+        public List<MovilSalida>? movilesSalida { get; set; }
 
         public string? Direccion { get; set; }
 
         public List<BomberoSalida>? CuerpoSalida { get; set; }
 
-        public List<Damnificado_Salida>? Damnificados { get; set; }
+        public List<DamnificadoSalida>? Damnificados { get; set; }
 
         public string? TipoSalida { get; set; }
 
@@ -555,8 +556,8 @@
 
         if (salida != null)
         {
-            var quienlleno = await Context.Bomberos.SingleOrDefaultAsync(b => b.PersonaId == salida.QuienLlenoId);
-            var encargado = await Context.Bomberos.SingleOrDefaultAsync(b => b.PersonaId == salida.EncargadoId);
+            var quienlleno = await Context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == salida.QuienLlenoId);
+            var encargado = await Context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == salida.EncargadoId);
 
             string nombreObjeto = salida.GetType().Name;
             IntervencionVM.TipoSalida = Regex.Replace(nombreObjeto, "(?<!^)([A-Z])", " $1");
@@ -565,11 +566,11 @@
             IntervencionVM.HoraSalida = salida.HoraSalida.ToString(@"HH\:mm\:ss");
             IntervencionVM.HoraLlegada = salida.HoraLlegada.ToString(@"HH\:mm\:ss");
             IntervencionVM.AvisadoPor = salida.NombreSolicitante + "," + salida.ApellidoSolicitante;
-            IntervencionVM.NombreConfecciono = quienlleno.Nombre;
-            IntervencionVM.ApellidoConfecciono = quienlleno.Apellido;
+            IntervencionVM.NombreConfecciono = quienlleno.Usuario.Nombre;
+            IntervencionVM.ApellidoConfecciono = quienlleno.Usuario.Apellido;
             IntervencionVM.ConfeccionoRango = quienlleno.Grado.ToString();
-            IntervencionVM.GraduadoNombre = encargado.Nombre;
-            IntervencionVM.GraduadoApellido = encargado.Apellido;
+            IntervencionVM.GraduadoNombre = encargado.Usuario.Nombre;
+            IntervencionVM.GraduadoApellido = encargado.Usuario.Apellido;
             IntervencionVM.GraduadoRango = quienlleno.Grado.ToString();
             IntervencionVM.NumeroParte = salida.NumeroParte;
             IntervencionVM.AnioSalida = salida.AnioNumeroParte;
@@ -617,7 +618,7 @@
             }
             else
             {
-                IntervencionVM.movilesSalida = new List<Movil_Salida>(); // Asignar una lista vacía si no hay elementos
+                IntervencionVM.movilesSalida = new List<MovilSalida>(); // Asignar una lista vacía si no hay elementos
             }
 
             if (salida.CuerpoParticipante != null && salida.CuerpoParticipante.Any())

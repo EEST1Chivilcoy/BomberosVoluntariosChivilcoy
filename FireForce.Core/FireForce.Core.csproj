@@ -25,4 +25,10 @@
 	  <Folder Include="Helpers\" />
 	  <Folder Include="DTOs\" />
 	</ItemGroup>
+	<!-- La configuración de desarrollo (contraseña habilitada, segundo factor omitido, errores
+	     detallados) no viaja a producción: así, poner la Web App en modo Development no la activa. -->
+	<ItemGroup>
+		<Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+	</ItemGroup>
+
 </Project>

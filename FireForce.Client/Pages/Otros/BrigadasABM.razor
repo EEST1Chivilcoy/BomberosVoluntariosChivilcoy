@@ -1,8 +1,8 @@
 ﻿@page "/fire-force/Brigadas"
 @using FireForce.Data.Models.Grupos.Brigadas
 @using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Data.Mappers
 
 @*Servicios Utilizados*@
@@ -240,7 +240,7 @@
             Id = b.BrigadaId,
             Nombre = b.NombreBrigada,
             EncargadoApellidoYNombre = b.Encargado != null
-                ? $"{b.Encargado.Apellido}, {b.Encargado.Nombre}"
+                ? $"{b.Encargado.Usuario.Apellido}, {b.Encargado.Usuario.Nombre}"
                 : "Sin Encargado"
         }).ToList();
     }

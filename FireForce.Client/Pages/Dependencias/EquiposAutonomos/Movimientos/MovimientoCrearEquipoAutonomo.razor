@@ -280,7 +280,7 @@
                 throw new Exception("No se pudo obtener el ID del encargado para el movimiento.");
             }
 
-            var movimiento = new Movimiento_EquipoAutonomo
+            var movimiento = new MovimientoEquipoAutonomo
             {
                 EquipoAutonomoId = EquipoIDSel,
                 EncargadoId = encargadoId.Value,
@@ -397,7 +397,7 @@
 
             if (bombero != null)
             {
-                return bombero.PersonaId;
+                return bombero.FichaId;
             }
             else
             {

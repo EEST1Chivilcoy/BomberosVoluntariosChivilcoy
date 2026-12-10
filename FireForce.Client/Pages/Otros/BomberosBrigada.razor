@@ -1,7 +1,7 @@
 ﻿@using FireForce.Data.Models.Grupos.Brigadas
 @using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Data.Mappers
 
 @*Servicios Utilizados*@
@@ -125,9 +125,9 @@ Responsive>
 
         BomberosBrigadaViewModel = BrigadaBomberos.Where(b => b != null).Select(b => new BomberoBrigadaViewModel
         {
-            Id = b!.PersonaId,
+            Id = b!.FichaId,
             NroLeg = b.NumeroLegajo,
-            ApellidoYNombre = $"{b.Apellido}, {b.Nombre}"
+            ApellidoYNombre = $"{b.Usuario.Apellido}, {b.Usuario.Nombre}"
         }).ToList();
 
         BomberosSeleccionados = new();

@@ -1,7 +1,7 @@
 ﻿@using FireForce.Client.Data.ViewModels
 @using FireForce.Client.Data.ViewModels.Personal
 @using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas.Personal
+@using FireForce.Data.Models.Fichas
 
 @*Servicios Utilizados*@
 @inject IMessageService MessageService
@@ -201,7 +201,7 @@
             {
                 // Buscar por PersonaId en lugar de NumeroLegajo para evitar null reference
                 BomberoViweModel? bombero = bomberosTodosView
-                    .FirstOrDefault(b => b.Id == participante.PersonaId);
+                    .FirstOrDefault(b => b.Id == participante.BomberoId);
 
                 if (bombero != null)
                 {
@@ -294,7 +294,7 @@
             var bomSalida = new BomberoSalida
             {
                 MovilAsignado = nuevoBomberoSalida.MovilAsignado,
-                PersonaId = bombero.Id
+                BomberoId = bombero.Id
             };
 
             // Añade el bombero a la lista de CuerpoParticipante
@@ -341,7 +341,7 @@
         // Añade el bombero de vuelta a la lista de bomberos disponibles para salir
         bomberosSalirTodos.Add(bomberoADevolver);
 
-        var bomberoAQuitarModel = Model.CuerpoParticipante.FirstOrDefault(b => b.PersonaId == id);
+        var bomberoAQuitarModel = Model.CuerpoParticipante.FirstOrDefault(b => b.BomberoId == id);
         if (bomberoAQuitarModel is null)
         {
             MessageService.Error("No se encontró al bombero");

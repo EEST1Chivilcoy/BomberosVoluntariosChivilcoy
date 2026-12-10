@@ -1,6 +1,6 @@
 ﻿﻿@using System.Reflection
-@using FireForce.Data.Models.Personas.Personal
-@using FireForce.Data.Models.Personas.Personal.Componentes
+@using FireForce.Data.Models.Fichas
+@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Data.Models.Imagenes
 @using FireForce.Data.Models.Vehiculos.Flota
 @using FireForce.Client.Data.Mappers
@@ -402,7 +402,7 @@
     };
 
     // MÉTODO MEJORADO PARA CREAR IMAGEN
-    private Imagen_VehiculoSalida? CrearImagenVehiculo()
+    private ImagenVehiculoSalida? CrearImagenVehiculo()
     {
         // Si no hay imagen, retornar null
         if (imagenView == null || string.IsNullOrWhiteSpace(imagenView.Base64))
@@ -419,7 +419,7 @@
             return null;
         }
 
-        var imagen = new Imagen_VehiculoSalida
+        var imagen = new ImagenVehiculoSalida
         {
             NombreImagen = imagenView.Nombre.Trim(),
             TipoImagen = imagenView.TipoImagen.Trim(),

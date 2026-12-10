@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using FireForce.Data.Models.Grupos.Dependencias;
-using FireForce.Data.Models.Personas.Personal;
+using FireForce.Data.Models.Fichas;
 using FireForce.Data;
 
 namespace FireForce.Client.Services
@@ -59,7 +59,7 @@ namespace FireForce.Client.Services
             {
                 dependenciaExistente.NombreDependencia = dependencia.NombreDependencia;
                 dependenciaExistente.Encargado = dependencia.Encargado;
-                dependenciaExistente.Bomberos.RemoveAll(b => b.PersonaId == dependencia.Encargado.PersonaId);
+                dependenciaExistente.Bomberos.RemoveAll(b => b.BomberoId == dependencia.Encargado.FichaId);
 
                 await _context.SaveChangesAsync();
             }
@@ -70,24 +70,47 @@ namespace FireForce.Client.Services
             var dependencia = await _context.Dependencias.FindAsync(id);
             if (dependencia != null)
             {
+                // Los incidentes y las tareas conservan su dependencia: se avisa con un mensaje
+                // claro en lugar de dejar que la base rechace el borrado.
+                var tieneIncidentes = await _context.IncidentesDependencias.AnyAsync(i => i.DependenciaId == id)
+                    || await _context.Tareas.AnyAsync(t => t.DependenciaId == id);
+
+                if (tieneIncidentes)
+                {
+                    throw new InvalidOperationException(
+                        "La dependencia tiene incidentes o tareas registrados y no se puede eliminar.");
+                }
+
                 _context.Dependencias.Remove(dependencia);
-                await _context.SaveChangesAsync();
+
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    // El contexto se comparte con el resto de la pestaña: si el borrado quedara
+                    // pendiente, cada guardado posterior volvería a intentarlo y a fallar.
+                    _context.Entry(dependencia).State = EntityState.Unchanged;
+                    throw new InvalidOperationException(
+                        "La dependencia está en uso en otros registros y no se puede eliminar.");
+                }
             }
         }
 
         public async Task<List<Bombero?>> ObtenerBomberosDeDependenciaAsync(int dependenciaId)
         {
             var dependencia = await _context.Dependencias
-                .Include(d => d.Bomberos) // Aquí Bomberos es de tipo List<Bombero_Dependencia>
+                .Include(d => d.Bomberos) // Aquí Bomberos es de tipo List<BomberoDependencia>
                 .FirstOrDefaultAsync(d => d.DependenciaId == dependenciaId);
 
             var todosBomberos = await _context.Bomberos.ToListAsync();
 
             List<Bombero?> bomberos = new List<Bombero?>();
 
-            foreach (var bd in dependencia?.Bomberos ?? new List<Bombero_Dependencia>())
+            foreach (var bd in dependencia?.Bomberos ?? new List<BomberoDependencia>())
             {
-                var bombero = todosBomberos.FirstOrDefault(b => b.PersonaId == bd.PersonaId);
+                var bombero = todosBomberos.FirstOrDefault(b => b.FichaId == bd.BomberoId);
                 if (bombero != null)
                 {
                     bomberos.Add(bombero);
@@ -107,48 +130,48 @@ namespace FireForce.Client.Services
 
             // Verificar si el bombero existe
             var bombero = await _context.Bomberos
-                .FirstOrDefaultAsync(b => b.PersonaId == bomberoId);
+                .FirstOrDefaultAsync(b => b.FichaId == bomberoId);
             if (bombero == null)
                 throw new Exception("Bombero no encontrado");
 
             // Verificar si ya existe la relación
-            var existeRelacion = await _context.Set<Bombero_Dependencia>()
-                .AnyAsync(bd => bd.DependenciaId == dependenciaId && bd.PersonaId == bomberoId);
+            var existeRelacion = await _context.Set<BomberoDependencia>()
+                .AnyAsync(bd => bd.DependenciaId == dependenciaId && bd.BomberoId == bomberoId);
 
             if (existeRelacion)
                 throw new Exception("El bombero ya pertenece a la dependencia");
 
             // Crear la relación y guardarla
-            var relacion = new Bombero_Dependencia
+            var relacion = new BomberoDependencia
             {
                 DependenciaId = dependenciaId,
                 Dependencia = dependencia,
-                PersonaId = bomberoId,
+                BomberoId = bomberoId,
                 Bombero = bombero
             };
 
-            _context.Set<Bombero_Dependencia>().Add(relacion);
+            _context.Set<BomberoDependencia>().Add(relacion);
             await _context.SaveChangesAsync();
         }
 
         public async Task QuitarBomberoDeDependenciaAsync(int dependenciaId, int bomberoId)
         {
             // Verificar si la relación existe
-            var relacion = await _context.Set<Bombero_Dependencia>()
-                .FirstOrDefaultAsync(bd => bd.DependenciaId == dependenciaId && bd.PersonaId == bomberoId);
+            var relacion = await _context.Set<BomberoDependencia>()
+                .FirstOrDefaultAsync(bd => bd.DependenciaId == dependenciaId && bd.BomberoId == bomberoId);
 
             if (relacion == null)
                 throw new Exception("La relación entre el bombero y la dependencia no existe");
 
             // Eliminar la relación
-            _context.Set<Bombero_Dependencia>().Remove(relacion);
+            _context.Set<BomberoDependencia>().Remove(relacion);
             await _context.SaveChangesAsync();
         }
 
         public async Task<bool> ComprobarBomberoEnDependenciaAsync(int dependenciaId, int bomberoId)
         {
-            return await _context.Set<Bombero_Dependencia>()
-                .AnyAsync(bd => bd.DependenciaId == dependenciaId && bd.PersonaId == bomberoId);
+            return await _context.Set<BomberoDependencia>()
+                .AnyAsync(bd => bd.DependenciaId == dependenciaId && bd.BomberoId == bomberoId);
         }
 
         public async Task<int?> ObtenerEncargadoDeDependenciaIdAsync(int dependenciaId)
@@ -156,7 +179,7 @@ namespace FireForce.Client.Services
             return await _context.Dependencias
                 .AsNoTracking()
                 .Where(x => x.DependenciaId == dependenciaId)
-                .Select(x => x.EncargadoPersonaId)                
+                .Select(x => x.EncargadoId)                
                 .FirstOrDefaultAsync();
         }
     }
