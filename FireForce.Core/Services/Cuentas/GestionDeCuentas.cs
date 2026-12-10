@@ -169,6 +169,14 @@ namespace FireForce.Core.Services.Cuentas
             return ResultadoDeCuenta.Ok();
         }
 
+        public async Task<string?> NombreDeCuentaConDocumentoAsync(int documento)
+        {
+            await using var scope = _scopes.CreateAsyncScope();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+
+            return (await userManager.FindByNameAsync(documento.ToString()))?.NombreParaMostrar;
+        }
+
         public async Task CrearCuentasFaltantesAsync()
         {
             await using var scope = _scopes.CreateAsyncScope();
@@ -242,8 +250,7 @@ namespace FireForce.Core.Services.Cuentas
 
         /// <summary>
         /// Ejecuta una operación sobre una cuenta después de validar que quien la pide puede
-        /// hacerlo: tiene que ser secretaría o administrador, y solo un administrador puede tocar
-        /// una cuenta que tiene roles.
+        /// hacerlo. Las cuentas las administra solo un administrador.
         /// </summary>
         /// <remarks>
         /// Los permisos de quien pide se leen de la base en cada operación
@@ -256,17 +263,12 @@ namespace FireForce.Core.Services.Cuentas
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
 
             var rolesDelActor = await RolesVigentesAsync(userManager, actor);
-            var esAdministrador = rolesDelActor.Contains(RolesDeCuenta.Administrador, StringComparer.OrdinalIgnoreCase);
-
-            if (!esAdministrador && !rolesDelActor.Contains(RolesDeCuenta.Secretaria, StringComparer.OrdinalIgnoreCase))
-                return ResultadoDeCuenta.Fallo("No tenés permiso para administrar cuentas.");
+            if (!rolesDelActor.Contains(RolesDeCuenta.Administrador, StringComparer.OrdinalIgnoreCase))
+                return ResultadoDeCuenta.Fallo("Solo un administrador puede administrar cuentas.");
 
             var usuario = await userManager.FindByIdAsync(usuarioId.ToString());
             if (usuario is null)
                 return ResultadoDeCuenta.Fallo("La cuenta no existe.");
-
-            if (!esAdministrador && (await userManager.GetRolesAsync(usuario)).Count > 0)
-                return ResultadoDeCuenta.Fallo("Solo un administrador puede modificar una cuenta que tiene roles.");
 
             return await operacion(userManager, usuario);
         }

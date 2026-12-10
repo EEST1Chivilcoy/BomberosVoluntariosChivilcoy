@@ -126,9 +126,11 @@ misma cuenta:
 
 - **DNI y contraseña.** Se habilita con `Login:ContrasenaHabilitada` (apagada en `appsettings.json`).
 - **Ingresar con Microsoft.** Entra ID es un proveedor externo de Identity: solo autentica. El
-  enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`; el correo solo sirve para el primer
-  enlace. **Ya no se consulta Microsoft Graph.** Los app roles de Entra ID se importan **una sola
-  vez**, en ese primer enlace; después los roles se administran solo en la pantalla Cuentas.
+  enlace se guarda por `oid` (inmutable) en `AspNetUserLogins`. El correo solo sirve para el primer
+  enlace: se acepta si la ficha todavía no tiene `EntraId` y la cuenta no está enlazada a otra
+  identidad (un correo se puede reasignar a otra persona). **Ya no se consulta Microsoft Graph.**
+  Los app roles de Entra ID se importan **una sola vez por cuenta**, en su primer enlace con
+  Microsoft; después los roles se administran solo en la pantalla Cuentas.
 
 Puntos a respetar:
 
@@ -147,16 +149,19 @@ Puntos a respetar:
 - Las reglas viven en `FireForce.Core/Services/Cuentas` (`CuentaService`, `ValidadorDeContrasena`,
   `FabricaDeClaimsDeUsuario`). El orden del ingreso (contraseña temporal → segundo factor →
   sesión) está en un solo lugar: `FlujoDeIngreso`.
-- La pantalla **Cuentas** (`/fire-force/cuentas`, secretaría y administrador) usa
-  `IGestionDeCuentas`. Cada operación revalida permisos **leyendo los roles del actor de la base**,
-  no de su sesión (una pestaña de Blazor abierta conserva los roles con los que se abrió):
-  **solo un administrador puede tocar una cuenta que tiene roles**. Desde un componente Blazor nunca uses `UserManager` directo: ese
-  servicio abre un scope propio por operación.
+- La pantalla **Cuentas** (`/fire-force/cuentas`) es **solo del administrador** y usa
+  `IGestionDeCuentas`. Cada operación revalida que quien la pide sea administrador **leyendo sus
+  roles de la base**, no de su sesión (una pestaña de Blazor abierta conserva los roles con los que
+  se abrió). Secretaría es una cuenta administrativa (necesita segundo factor) pero no administra
+  cuentas. Desde un componente Blazor nunca uses `UserManager` directo: ese servicio abre un scope
+  propio por operación.
 - **Las altas de personal son manuales**: nombre y apellido se tipean. El correo institucional
   (`Personal.UPN`) y `Personal.EntraId` son opcionales; las fichas nuevas nacen sin `EntraId`. Al
-  dar de alta se crea la cuenta, y al editar la cuenta sigue a la ficha (nombre y DNI).
-- Las contraseñas las entrega secretaría: son temporales (`Usuario.DebeCambiarContrasena`) y se
-  cambian en el primer ingreso. No hay autorregistro ni recuperación por correo.
+  dar de alta se crea la cuenta, y al editar la cuenta sigue a la ficha (nombre y DNI). Si el DNI
+  del alta ya es el de una cuenta, el formulario pide confirmar que es la misma persona
+  (`IGestionDeCuentas.NombreDeCuentaConDocumentoAsync`): la ficha nueva queda en esa cuenta.
+- Las contraseñas las entrega un administrador: son temporales (`Usuario.DebeCambiarContrasena`) y
+  se cambian en el primer ingreso. No hay autorregistro ni recuperación por correo.
 
 ### Otros detalles
 
@@ -168,7 +173,9 @@ Puntos a respetar:
 - **En desarrollo también se ingresa** (no existe más el modo sin login). `InitData` deja lista
   una cuenta de administrador (`Login:AdministradorDeDesarrollo` en `appsettings.Development.json`)
   y les pone a todas las cuentas sin contraseña la de `Login:ContrasenaDeDesarrollo`, así se
-  puede entrar con el DNI de cualquier ficha. `Login:OmitirSegundoFactor` evita pedir la app de
+  puede entrar con el DNI de cualquier ficha. Eso se hace **solo si el servidor de la cadena de
+  conexión figura en `Login:ServidoresDeDesarrollo`** (`localhost` y el `db` de docker-compose):
+  apuntar una máquina de desarrollo a la base compartida no siembra nada. `Login:OmitirSegundoFactor` evita pedir la app de
   autenticación y solo vale en entorno Development; para probar el segundo factor, levantá la
   app con `--Login:OmitirSegundoFactor=false`. El administrador de desarrollo no tiene ficha: para
   lo que exige una (reportar un incidente, por ejemplo) entrá con el DNI de un bombero.

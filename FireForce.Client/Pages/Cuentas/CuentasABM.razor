@@ -5,7 +5,7 @@
 @using FireForce.Shared.Seguridad
 @using Microsoft.AspNetCore.Authorization
 
-@attribute [Authorize(Policy = "SecretariaOrAdmin")]
+@attribute [Authorize(Policy = "AdminOnly")]
 
 @inject IGestionDeCuentas GestionDeCuentas
 @inject IMessageService MessageService

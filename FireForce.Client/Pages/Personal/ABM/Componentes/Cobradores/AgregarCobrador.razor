@@ -24,6 +24,7 @@
 @inject IMessageService message
 @inject ICobradorService CobradorService
 @inject IGestionDeCuentas GestionDeCuentas
+@inject ModalService Modales
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -272,6 +273,25 @@
                     TipoImagen = imageViewModel.TipoImagen,
                     Base64Imagen = imageViewModel.Base64
                 };
+            }
+
+            // Si el documento ya es el de una cuenta, la ficha nueva queda en esa cuenta. Está
+            // bien cuando es la misma persona (un ex bombero que integra la comisión) y es grave
+            // cuando el documento se tipeó mal: esa persona entraría a la cuenta de otra.
+            var cuentaExistente = await GestionDeCuentas.NombreDeCuentaConDocumentoAsync(personalView.Documento.Value);
+            if (cuentaExistente is not null)
+            {
+                var esLaMismaPersona = await Modales.ConfirmAsync(new ConfirmOptions
+                {
+                    Title = "Ese documento ya tiene una cuenta",
+                    Content = $"El documento {personalView.Documento.Value} ya pertenece a la cuenta de {cuentaExistente}. " +
+                              "Si es la misma persona, la ficha nueva se suma a esa cuenta. Si no, corregí el documento.",
+                    OkText = "Es la misma persona",
+                    CancelText = "Corregir el documento"
+                });
+
+                if (!esLaMismaPersona)
+                    return;
             }
 
             // Creamos el cobrador
