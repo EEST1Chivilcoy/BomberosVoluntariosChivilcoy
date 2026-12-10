@@ -257,6 +257,14 @@ namespace FireForce.Client.Services
         {
             int? imagenIdExistente = existente.ImagenId;
 
+            // Cambiar el tipo es borrar el vehículo y crearlo de nuevo, y los incidentes
+            // conservan el suyo: se avisa en lugar de dejar que la base rechace el borrado.
+            if (await _context.IncidentesMoviles.AnyAsync(i => i.VehiculoId == existente.VehiculoId))
+            {
+                throw new InvalidOperationException(
+                    "El vehículo tiene incidentes registrados y no se le puede cambiar el tipo.");
+            }
+
             _context.Set<VehiculoSalida>().Remove(existente);
             await _context.SaveChangesAsync();
 
