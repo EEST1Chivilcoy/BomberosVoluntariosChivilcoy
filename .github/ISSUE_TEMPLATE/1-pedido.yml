@@ -1,0 +1,199 @@
+# Formulario para pedir algo nuevo o un cambio, con forma de historia de usuario.
+# Si cambiás un `label` o una opción, actualizá también:
+# - docs/skills/cargar-issue-bomberos/SKILL.md: el asistente arma el cuerpo con esos textos exactos.
+# - .github/scripts/etiquetar-issue.js: pone las etiquetas leyendo esos mismos textos.
+name: Pedido nuevo o cambio
+description: Algo que el sistema todavía no hace, o que hace distinto de como lo necesita el cuartel.
+labels: ["Función Nueva"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Contá el pedido como lo vive el cuartel: quién lo usa, qué necesita hacer y para qué. No hace falta tenerlo todo resuelto: las dudas van en **¿Qué dudas quedan?**
+
+        **Título:** el módulo y el tema, por ejemplo `Unidades - Registro de pruebas del hidroelevador`.
+
+        **Cargá todo en un solo pedido**, aunque tenga varias partes. Si ves partes que se podrían hacer por separado, anotalas en **¿Son varios pedidos en uno?**: el equipo de desarrollo decide si lo divide.
+
+        **Este repositorio es público.** No pongas documentos, teléfonos, direcciones ni contraseñas, y tachá esos datos en las fotos y capturas.
+
+        Para armar el pedido con ayuda de un asistente de IA, seguí la [guía para cargar issues](https://github.com/EEST1Chivilcoy/BomberosVoluntariosChivilcoy/blob/master/docs/como-cargar-issues.md).
+
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: ¿Qué tipo de pedido es?
+      options:
+        - Algo nuevo (un módulo o una pantalla que no existe)
+        - Un cambio a algo que ya existe
+        - Una propuesta para charlar (reglas, categorías o un circuito de trabajo)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: modulos
+    attributes:
+      label: ¿En qué parte del sistema?
+      description: Casi todos son los nombres del menú de arriba. Podés elegir varios.
+      multiple: true
+      options:
+        - Home
+        - Legajo
+        - Salidas
+        - Personal › Bomberos
+        - Personal › Cobradores
+        - Personal › Comisión directiva
+        - Socios y cobranza (se entra desde Home)
+        - Licencias
+        - Unidades
+        - Incidentes
+        - Ética › Sanciones
+        - Ética › Ascensos
+        - Reportes › Bomberos
+        - Reportes › Choferes
+        - Reportes › Móviles
+        - Utilidades › Usuarios
+        - Utilidades › Fuerzas intervinientes
+        - Utilidades › Comunicación
+        - Utilidades › Depósito
+        - Utilidades › Dependencias
+        - Utilidades › Brigadas
+        - Utilidades › Equipos autónomos
+        - Utilidades › Partes
+        - Ingreso al sistema
+        - Sitio público (la página web del cuartel)
+        - Un módulo que todavía no existe
+        - No sé
+    validations:
+      required: true
+
+  - type: dropdown
+    id: quienes
+    attributes:
+      label: ¿Quién lo va a usar?
+      description: Podés elegir varios. Si es otra persona, aclaralo en el campo siguiente.
+      multiple: true
+      options:
+        - Cualquier bombero
+        - El encargado de un móvil
+        - El encargado de una dependencia (Detall, Taller, Materiales…)
+        - Jefatura u oficiales
+        - Comisión directiva
+        - Secretaría
+        - Cobradores
+        - Quien administra el sistema
+        - El público (en la página web)
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: quiero
+    attributes:
+      label: ¿Qué necesitan poder hacer?
+      description: Escribilo desde quien lo usa, con sus palabras.
+      placeholder: |
+        Como encargado del hidroelevador, quiero anotar cada prueba que se le hace a la unidad: cuándo fue, quiénes la hicieron y qué novedades hubo.
+    validations:
+      required: true
+
+  - type: textarea
+    id: para
+    attributes:
+      label: ¿Para qué?
+      description: El motivo. Es lo que más ayuda a decidir cómo hacerlo.
+      placeholder: |
+        Para tener el historial de pruebas en un solo lugar y saber, sin preguntar, si la unidad está en condiciones.
+    validations:
+      required: true
+
+  - type: textarea
+    id: hoy
+    attributes:
+      label: ¿Cómo se hace hoy?
+      description: En papel, en el pizarrón, en una planilla, por WhatsApp… Si hoy no se hace, escribí «No se hace».
+      placeholder: |
+        Se anota en un cuaderno que queda en la unidad. El encargado se entera si alguien le avisa.
+    validations:
+      required: true
+
+  - type: textarea
+    id: datos
+    attributes:
+      label: ¿Qué datos se anotan?
+      description: Uno por renglón. Si un dato es obligatorio, o se elige de una lista, aclaralo.
+      placeholder: |
+        - Fecha y hora de la prueba (obligatorio)
+        - Bomberos que hicieron la prueba (uno o varios)
+        - Novedades (texto libre)
+
+  - type: textarea
+    id: permisos
+    attributes:
+      label: ¿Quién puede ver, cargar, cambiar o borrar?
+      placeholder: |
+        - Cargar una prueba: cualquier bombero.
+        - Ver el historial: cualquier bombero.
+        - Corregir o borrar una prueba: solo el encargado del móvil.
+
+  - type: textarea
+    id: avisos
+    attributes:
+      label: ¿Hay que avisarle a alguien?
+      description: A quién, cuándo y cómo se imaginan el aviso (un cartel al entrar al sistema, un correo…).
+      placeholder: |
+        Cuando se carga una prueba, el encargado del móvil tiene que enterarse.
+
+  - type: textarea
+    id: consultas
+    attributes:
+      label: ¿Qué se quiere consultar después?
+      description: Listados, estadísticas, reportes o algo para imprimir.
+      placeholder: |
+        - Todas las pruebas de una unidad, de la más nueva a la más vieja.
+        - Cuántas pruebas se hicieron por mes.
+
+  - type: textarea
+    id: partes
+    attributes:
+      label: ¿Son varios pedidos en uno?
+      description: Si el pedido tiene partes que se podrían hacer y usar por separado, anotalas acá. El equipo de desarrollo decide si lo divide en varios issues.
+      placeholder: |
+        - El registro de pruebas del hidroelevador.
+        - El control de mantenimiento de la unidad.
+
+  - type: textarea
+    id: dudas
+    attributes:
+      label: ¿Qué dudas quedan?
+      description: Lo que todavía no sabés o no se decidió, escrito como pregunta. Así se charla antes de programar, en lugar de que lo resuelva a su criterio quien programa. Si no quedan dudas, escribí «Ninguna».
+      placeholder: |
+        - ¿El encargado se entera con un aviso al entrar al sistema, por correo o de otra forma?
+        - ¿Quién puede corregir una prueba mal cargada?
+    validations:
+      required: true
+
+  - type: textarea
+    id: adjuntos
+    attributes:
+      label: Fotos, ejemplos o planillas
+      description: La foto del pizarrón, una planilla que se usa hoy, un dibujo de cómo se lo imaginan. Arrastrá los archivos a este recuadro.
+
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: ¿Qué tan urgente es?
+      options:
+        - Urgente (sin esto se traba el trabajo del cuartel)
+        - Importante
+        - Cuando se pueda
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: Datos personales
+      options:
+        - label: Revisé que el pedido y sus fotos no tengan documentos, teléfonos, direcciones ni contraseñas.
+          required: true

@@ -1,0 +1,151 @@
+# Formulario para reportar un error.
+# Si cambiás un `label` o una opción, actualizá también:
+# - docs/skills/cargar-issue-bomberos/SKILL.md: el asistente arma el cuerpo con esos textos exactos.
+# - .github/scripts/etiquetar-issue.js: pone las etiquetas leyendo esos mismos textos.
+name: Algo no funciona
+description: Un error, un mensaje raro o algo que el sistema hace mal.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Contá qué estabas haciendo, paso a paso, para que alguien más pueda repetirlo y ver el mismo error.
+
+        **Título:** el módulo y la pantalla, por ejemplo `Licencias - Nueva licencia - Fecha`.
+
+        **Si el error deja ver o hacer algo a quien no debería** (entrar sin usuario, ver datos de otra persona), no lo cargues acá: avisale por privado al equipo de desarrollo.
+
+        **Este repositorio es público.** No pongas documentos, teléfonos, direcciones ni contraseñas, y tachá esos datos en las capturas.
+
+  - type: dropdown
+    id: modulo
+    attributes:
+      label: ¿En qué parte del sistema?
+      description: Casi todos son los nombres del menú de arriba.
+      options:
+        - Home
+        - Legajo
+        - Salidas
+        - Personal › Bomberos
+        - Personal › Cobradores
+        - Personal › Comisión directiva
+        - Socios y cobranza (se entra desde Home)
+        - Licencias
+        - Unidades
+        - Incidentes
+        - Ética › Sanciones
+        - Ética › Ascensos
+        - Reportes › Bomberos
+        - Reportes › Choferes
+        - Reportes › Móviles
+        - Utilidades › Usuarios
+        - Utilidades › Fuerzas intervinientes
+        - Utilidades › Comunicación
+        - Utilidades › Depósito
+        - Utilidades › Dependencias
+        - Utilidades › Brigadas
+        - Utilidades › Equipos autónomos
+        - Utilidades › Partes
+        - Ingreso al sistema
+        - Sitio público (la página web del cuartel)
+        - No sé
+    validations:
+      required: true
+
+  - type: textarea
+    id: pasos
+    attributes:
+      label: ¿Qué estabas haciendo?
+      description: Los pasos, en orden, desde que entraste a la pantalla.
+      placeholder: |
+        1. Entré a Licencias y toqué «Nueva licencia».
+        2. En «Fecha de inicio» elegí una fecha del mes que viene.
+        3. Toqué «Guardar».
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: ¿Qué tendría que haber pasado?
+      placeholder: |
+        Que no me deje elegir una fecha futura.
+    validations:
+      required: true
+
+  - type: textarea
+    id: ocurrido
+    attributes:
+      label: ¿Qué pasó?
+      description: Si apareció un mensaje, copiá el texto tal cual.
+      placeholder: |
+        Guardó la licencia con la fecha del mes que viene.
+    validations:
+      required: true
+
+  - type: textarea
+    id: capturas
+    attributes:
+      label: Capturas de pantalla
+      description: Arrastrá las imágenes a este recuadro. Tachá los datos personales antes de subirlas.
+
+  - type: dropdown
+    id: bloquea
+    attributes:
+      label: ¿Te deja seguir trabajando?
+      options:
+        - No, no puedo hacer lo que necesito
+        - Sí, pero con una vuelta
+        - Sí, es un detalle
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frecuencia
+    attributes:
+      label: ¿Pasa siempre?
+      options:
+        - Sí, cada vez que lo intento
+        - A veces
+        - Pasó una vez
+        - No lo volví a intentar
+
+  - type: dropdown
+    id: donde
+    attributes:
+      label: ¿Dónde pasó?
+      options:
+        - En el sistema que usa el cuartel
+        - En una copia de prueba o de desarrollo
+        - No sé
+    validations:
+      required: true
+
+  - type: dropdown
+    id: usuario
+    attributes:
+      label: ¿Con qué tipo de usuario estabas?
+      description: Solo el tipo, nunca el usuario ni la contraseña.
+      options:
+        - Administrador del sistema
+        - Secretaría
+        - Encargado de un móvil o de una dependencia
+        - Bombero
+        - Comisión directiva o cobrador
+        - No había entrado al sistema
+        - No sé
+
+  - type: input
+    id: cuando
+    attributes:
+      label: ¿Cuándo pasó?
+      description: Fecha y hora aproximada. Ayuda a encontrar el error en los registros del sistema.
+      placeholder: 11/12/2026, 20:30
+
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: Datos personales
+      options:
+        - label: Revisé que el reporte y sus capturas no tengan documentos, teléfonos, direcciones ni contraseñas.
+          required: true
