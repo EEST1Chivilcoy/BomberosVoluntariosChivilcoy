@@ -48,12 +48,12 @@ Lo que no sabe o no está decidido va como pregunta en "¿Qué dudas quedan?".
 6. **Cargarlo**, de una de estas dos formas:
    - **Directo en GitHub.** Si tenés una herramienta que crea issues en GitHub (un conector, un
      servidor MCP o la CLI `gh` con sesión iniciada), ofrecé crearlo vos. Con el sí de la
-     persona, crealo en `EEST1Chivilcoy/BomberosVoluntariosChivilcoy` con el título, el cuerpo y
-     la etiqueta del formulario (`Función Nueva` o `bug`). GitHub descarta la etiqueta sin dar
-     error cuando la cuenta no tiene permisos de escritura: después de crearlo, mirá si el issue
-     quedó con la etiqueta y, si no, avisale para que lo sepa el equipo de desarrollo. Las
-     imágenes no se suben por esta vía: pedile que las arrastre a un comentario del issue.
-     Pasale el enlace del issue creado.
+     persona, crealo en `EEST1Chivilcoy/BomberosVoluntariosChivilcoy` con el título y el cuerpo,
+     sin etiquetas: al abrirse el issue, un workflow del repositorio las pone leyendo el cuerpo
+     (módulo, tipo de pedido, urgencia), aunque la cuenta no tenga permisos. Por eso los nombres
+     de los campos y las opciones del cuerpo tienen que ser exactos. Las imágenes no se suben por
+     esta vía: pedile que las arrastre a un comentario del issue. Pasale el enlace del issue
+     creado.
    - **Copiar y pegar.** Si no tenés esa herramienta, o la persona lo prefiere, pasale el enlace
      del formulario y cada campo de texto en su propio bloque de código, en el orden del
      formulario y con el nombre del campo arriba, fuera del bloque. Para los campos de opciones,

@@ -28,6 +28,19 @@ Para cargar un issue necesitás una cuenta de GitHub.
 4. Completá los campos. Los que tienen asterisco son obligatorios.
 5. Tocá **Create**. El issue queda publicado con su número.
 
+No hace falta poner etiquetas. Al abrirse el issue, el repositorio le pone las que corresponden
+según lo que elegiste en el formulario:
+
+| Etiqueta | Cuándo |
+|---|---|
+| `Módulo: …` | Una por cada parte del sistema elegida, agrupadas como en el menú (todas las de Personal van a `Módulo: Personal`, por ejemplo). |
+| `Función Nueva`, `Mejora` o `Pregunta` | Según el tipo de pedido: algo nuevo, un cambio o una propuesta para charlar. |
+| `bug` | Los errores. |
+| `Prioritario` | Un pedido urgente, o un error que no deja seguir trabajando. |
+
+El equipo de desarrollo agrega después las que necesitan conocer el sistema por dentro, como
+`Frontend`, `Backend` o `Migración de datos`.
+
 ## Escribir un buen pedido
 
 Un pedido sirve cuando alguien que no estuvo en la charla lo puede leer y hacer. Lo que más ayuda:
@@ -166,7 +179,13 @@ Importante
 
 ## Para quien mantiene los formularios
 
-Los formularios están en `.github/ISSUE_TEMPLATE/`. La skill repite el nombre de cada campo y sus
-opciones, porque así el asistente arma un cuerpo idéntico al del formulario. Si cambiás un campo o
-una opción en un formulario, cambiala también en
-[`SKILL.md`](skills/cargar-issue-bomberos/SKILL.md).
+Los formularios están en `.github/ISSUE_TEMPLATE/`. Dos archivos dependen del texto exacto de sus
+campos y opciones:
+
+- [`SKILL.md`](skills/cargar-issue-bomberos/SKILL.md), para que el asistente arme un cuerpo
+  idéntico al del formulario.
+- `.github/scripts/etiquetar-issue.js`, que usa el workflow `.github/workflows/etiquetar-issues.yml`
+  para poner las etiquetas.
+
+Si cambiás un campo o una opción en un formulario, cambiala también en esos dos archivos. Si
+agregás una parte del sistema, creá su etiqueta `Módulo: …` en GitHub y sumala al script.
