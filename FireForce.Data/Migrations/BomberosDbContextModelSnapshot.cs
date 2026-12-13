@@ -404,9 +404,13 @@ namespace FireForce.Core.Data.Migrations
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("NombreFuerza")
-                        .HasColumnType("longtext");
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NombreFuerza")
+                        .IsUnique();
 
                     b.ToTable("Fuerzas");
                 });
@@ -517,6 +521,9 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("MaterialId");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
 
                     b.ToTable("Materiales");
                 });
@@ -1034,6 +1041,9 @@ namespace FireForce.Core.Data.Migrations
                     b.HasIndex("QuienLlenoId");
 
                     b.HasIndex("SeguroId")
+                        .IsUnique();
+
+                    b.HasIndex("AnioNumeroParte", "NumeroParte")
                         .IsUnique();
 
                     b.ToTable("Salidas");
@@ -1852,12 +1862,10 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("tinyint(1)");
 
                     b.Property<string>("DetallesAccionesMateriales")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("DetallesAccionesPersonas")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -2185,7 +2193,6 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("NivelDeCapacitacionOtro")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -2193,14 +2200,13 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("TipoCapacitacionOtra")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
                     b.HasDiscriminator().HasValue(18);
                 });
 
-            modelBuilder.Entity("FireForce.Data.Models.Salidas.Planillas.Servicios.ServicioEspecialColaboraciónFuerzasSeguridad", b =>
+            modelBuilder.Entity("FireForce.Data.Models.Salidas.Planillas.Servicios.ServicioEspecialColaboracionFuerzasSeguridad", b =>
                 {
                     b.HasBaseType("FireForce.Data.Models.Salidas.Planillas.Servicios.ServicioEspecial");
 
@@ -2220,13 +2226,11 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("NombreEstablecimiento")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)")
                         .HasColumnName("ServicioEspecialColocacionDrizaNombreEstablecimiento");
 
                     b.Property<string>("TipoLugar")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)")
                         .HasColumnName("ServicioEspecialColocacionDrizaTipoLugar");
@@ -2239,7 +2243,6 @@ namespace FireForce.Core.Data.Migrations
                     b.HasBaseType("FireForce.Data.Models.Salidas.Planillas.Servicios.ServicioEspecial");
 
                     b.Property<string>("Detalles")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)")
                         .HasColumnName("ServicioEspecialFalsaAlarmaDetalles");
@@ -2276,7 +2279,6 @@ namespace FireForce.Core.Data.Migrations
                     b.HasBaseType("FireForce.Data.Models.Salidas.Planillas.Servicios.ServicioEspecial");
 
                     b.Property<string>("DetallesObito")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -2292,7 +2294,6 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("NombreEstablecimientoSuministroAgua")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 

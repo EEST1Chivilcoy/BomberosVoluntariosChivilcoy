@@ -186,8 +186,8 @@ namespace FireForce.Core.Services.Salidas
             await using var context = await _fabrica.CreateDbContextAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            // Hasta el índice único de la tanda de esquema, las altas de un mismo año se hacen de a
-            // una: bloquear las salidas del año hace esperar a la otra, que después ve el número tomado.
+            // Las altas de un mismo año se hacen de a una: bloquear las salidas del año hace esperar a
+            // la otra, que después ve el número tomado. El índice único cubre lo que se escape.
             await context.Database
                 .SqlQuery<int>($"SELECT SalidaId AS Value FROM Salidas WHERE AnioNumeroParte = {salida.AnioNumeroParte} FOR UPDATE")
                 .ToListAsync();
@@ -213,6 +213,11 @@ namespace FireForce.Core.Services.Salidas
                 if (await ReferenciaInexistenteAsync(otro, salida) is { } problema)
                     return problema;
                 throw;
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                return Problema.Conflicto(CodigosDeSalidas.NumeroRepetido,
+                    $"El número de parte {salida.NumeroParte}/{salida.AnioNumeroParte} ya existe.", nameof(DatosDeSalida.NumeroParte));
             }
             await transaccion.CommitAsync();
 

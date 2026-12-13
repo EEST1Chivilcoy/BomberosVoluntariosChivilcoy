@@ -10,6 +10,11 @@ namespace FireForce.Shared.DTOs.Deposito
         public const string MaterialNoEncontrado = "deposito.material-no-encontrado";
         public const string CodigoObligatorio = "deposito.codigo-obligatorio";
         public const string CodigoRepetido = "deposito.codigo-repetido";
+
+        /// <summary>
+        /// El código que el sistema le genera a un material nuevo ya lo tiene otro, cargado a mano.
+        /// </summary>
+        public const string CodigoGeneradoRepetido = "deposito.codigo-generado-repetido";
         public const string BomberoInexistente = "deposito.bombero-inexistente";
         public const string MovilInexistente = "deposito.movil-inexistente";
 

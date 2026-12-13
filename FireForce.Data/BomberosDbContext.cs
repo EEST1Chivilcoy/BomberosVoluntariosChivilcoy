@@ -269,6 +269,13 @@ namespace FireForce.Data
                 .HasForeignKey(l => l.BomberoId)      // Clave foránea en Licencia
                 .OnDelete(DeleteBehavior.Restrict);   // Esto evita borrado en cascada
 
+            // Índices únicos. Los servicios comprueban antes cada valor y devuelven un conflicto;
+            // el índice cubre lo que pasa entre la comprobación y el guardado.
+            modelBuilder.Entity<Salida>().HasIndex(s => new { s.AnioNumeroParte, s.NumeroParte }).IsUnique();
+            modelBuilder.Entity<Material>().HasIndex(m => m.Codigo).IsUnique();
+            modelBuilder.Entity<FuerzaInterviniente>().Property(f => f.NombreFuerza).HasMaxLength(255);
+            modelBuilder.Entity<FuerzaInterviniente>().HasIndex(f => f.NombreFuerza).IsUnique();
+
             // El historial de un socio es una jerarquía de una sola tabla. El discriminador se
             // llama Tipo, como en las demás; sus valores son los nombres de las clases.
             modelBuilder.Entity<MovimientoSocio>().HasDiscriminator<string>("Tipo");

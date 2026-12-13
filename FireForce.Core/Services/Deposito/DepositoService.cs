@@ -1,3 +1,4 @@
+using FireForce.Core.Services.Comun;
 using FireForce.Data;
 using FireForce.Data.Models.Objetos;
 using FireForce.Data.Models.Objetos.Componentes;
@@ -78,10 +79,23 @@ namespace FireForce.Core.Services.Deposito
             context.Materiales.Add(material);
             await context.SaveChangesAsync();
 
-            // El código sale del número del material, que se conoce recién al guardarlo.
+            // El código sale del número del material, que se conoce recién al guardarlo. Un código
+            // editado a mano puede coincidir con el que toca ahora: el alta no sigue, y la próxima
+            // genera otro, porque el número no se reutiliza.
             var numero = material.MaterialId.ToString("D12");
-            material.Codigo = $"{numero[..3]}-{numero[3..6]}-{numero[6..9]}-{numero[9..12]}";
-            await context.SaveChangesAsync();
+            var codigo = $"{numero[..3]}-{numero[3..6]}-{numero[6..9]}-{numero[9..12]}";
+            if (await context.Materiales.AnyAsync(m => m.MaterialId != material.MaterialId && m.Codigo == codigo))
+                return CodigoGeneradoRepetido(codigo);
+
+            material.Codigo = codigo;
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                return CodigoGeneradoRepetido(codigo);
+            }
             await transaccion.CommitAsync();
 
             await RegistrarAutoriaAsync("dio de alta el material", material.MaterialId);
@@ -133,7 +147,16 @@ namespace FireForce.Core.Services.Deposito
 
             // El stock no se guarda desde la entidad: o no cambió, o ya lo guardó el ExecuteUpdate.
             context.Entry(material).Property(m => m.Stock).IsModified = false;
-            await context.SaveChangesAsync();
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                // Otra persona guardó el mismo código entre la comprobación y el guardado.
+                return Problema.Conflicto(CodigosDeDeposito.CodigoRepetido,
+                    $"Ya hay otro material con el código \"{codigo}\".", nameof(DatosDeMaterial.Codigo));
+            }
             await transaccion.CommitAsync();
 
             await RegistrarAutoriaAsync("editó el material", materialId);
@@ -294,6 +317,11 @@ namespace FireForce.Core.Services.Deposito
             var actor = await _usuarioActual.ObtenerAsync();
             _logger.LogInformation("El usuario {Actor} {Accion} {Id} del depósito.", actor?.UsuarioId, accion, id);
         }
+
+        private static Problema CodigoGeneradoRepetido(string codigo) =>
+            Problema.Conflicto(CodigosDeDeposito.CodigoGeneradoRepetido,
+                $"El código {codigo}, que le toca a este material, ya lo tiene otro material cargado a mano. " +
+                "No se guardó: volvé a guardar y el sistema le genera otro.");
 
         private static Problema MaterialNoEncontrado() =>
             Problema.NoEncontrado(CodigosDeDeposito.MaterialNoEncontrado, "No se encontró el material.");

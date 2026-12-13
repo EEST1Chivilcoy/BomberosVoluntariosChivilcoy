@@ -69,7 +69,15 @@ namespace FireForce.Core.Services.FuerzasIntervinientes
 
             var fuerza = new FuerzaInterviniente { NombreFuerza = nombre };
             context.Fuerzas.Add(fuerza);
-            await context.SaveChangesAsync();
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                // Otra persona guardó el mismo nombre entre la comprobación y el guardado.
+                return NombreRepetido(nombre);
+            }
 
             await RegistrarAutoriaAsync("dio de alta", fuerza.Id);
 
@@ -103,6 +111,10 @@ namespace FireForce.Core.Services.FuerzasIntervinientes
             {
                 // Otra persona la borró entre la lectura y el guardado.
                 return NoEncontrada();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                return NombreRepetido(nombre);
             }
 
             await RegistrarAutoriaAsync("editó", id);
