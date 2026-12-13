@@ -14,9 +14,11 @@ namespace FireForce.Shared.DTOs.Sanciones
         public int? BomberoId { get; set; }
 
         [Required(ErrorMessage = "Elegí el tipo de sanción.")]
+        [EnumDataType(typeof(TipoSancion), ErrorMessage = "El tipo de sanción no existe.")]
         public TipoSancion? Tipo { get; set; } = TipoSancion.Sancion;
 
         [Required(ErrorMessage = "Elegí el área que sanciona.")]
+        [EnumDataType(typeof(AreaSancion), ErrorMessage = "El área no existe.")]
         public AreaSancion? Area { get; set; }
 
         [Required(ErrorMessage = "Ingresá la fecha.")]

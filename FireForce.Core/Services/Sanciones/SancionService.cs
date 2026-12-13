@@ -51,6 +51,8 @@ namespace FireForce.Core.Services.Sanciones
                 {
                     // Solo el tipo Sanción dura un período; los demás son de un día.
                     var conPeriodo = s.TipoSancion == TipoSancion.Sancion;
+                    // El formulario anterior no controlaba el orden de las fechas: sin duración negativa.
+                    var diasValidos = conPeriodo && s.FechaHasta >= s.FechaDesde;
                     return new SancionResumen(
                         s.SancionId,
                         s.BomberoId,
@@ -60,7 +62,7 @@ namespace FireForce.Core.Services.Sanciones
                         s.SacionArea,
                         s.FechaDesde,
                         conPeriodo ? s.FechaHasta : null,
-                        conPeriodo ? s.FechaHasta.DayNumber - s.FechaDesde.DayNumber + 1 : null,
+                        diasValidos ? s.FechaHasta.DayNumber - s.FechaDesde.DayNumber + 1 : null,
                         s.DescripcionSancion);
                 })
                 .ToList();
@@ -94,7 +96,8 @@ namespace FireForce.Core.Services.Sanciones
             context.Sanciones.Add(sancion);
 
             var advertencias = new List<Advertencia>();
-            if (tipo == TipoSancion.Baja && bombero.Estado != EstadoBombero.Baja)
+            // Una baja por fallecimiento ya es definitiva: no se reemplaza por una baja común.
+            if (tipo == TipoSancion.Baja && bombero.Estado is not (EstadoBombero.Baja or EstadoBombero.BajaPorFallecimiento))
             {
                 bombero.Estado = EstadoBombero.Baja;
                 advertencias.Add(new Advertencia(
