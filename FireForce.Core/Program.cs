@@ -18,6 +18,7 @@ using FireForce.Core.Services.Selectores;
 using FireForce.Core.Services.Sanciones;
 using FireForce.Core.Services.Ascensos;
 using FireForce.Core.Services.Deposito;
+using FireForce.Core.Services.Reportes;
 using FireForce.Core.Services.Incidentes;
 using FireForce.Core.Services.Dependencias;
 using FireForce.Core.Services.Comunicaciones;
@@ -203,6 +204,7 @@ builder.Services.AddScoped<ISancionService, SancionService>();
 builder.Services.AddScoped<IAscensoService, AscensoService>();
 builder.Services.AddScoped<IDependenciaAbmService, DependenciaAbmService>();
 builder.Services.AddScoped<IComunicacionService, ComunicacionService>();
+builder.Services.AddScoped<IReporteService, ReporteService>();
 builder.Services.AddSingleton<IVersionadorEstaticos, VersionadorEstaticos>();
 
 // Configuración de Nominatim (externalizada para poder cambiar de proveedor)
