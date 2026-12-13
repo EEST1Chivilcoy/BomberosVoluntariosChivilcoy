@@ -356,7 +356,7 @@
     private void OnStreetSelected(Direccion selectedStreet)
     {
         // La dirección guardada no trae coordenadas: elegirla conserva las que ya tenía el socio.
-        if (ReferenceEquals(selectedStreet, _direccionGuardada))
+        if (selectedStreet is not null && ReferenceEquals(selectedStreet, _direccionGuardada))
             return;
 
         if (selectedStreet != null)
@@ -364,17 +364,11 @@
             Datos.Latitud = selectedStreet.Lat;
             Datos.Longitud = selectedStreet.Lon;
         }
-        else
-        {
-            Datos.Direccion = null;
-            Datos.Latitud = null;
-            Datos.Longitud = null;
-        }
     }
 
     private void OnStreetSecundariaSelected(Direccion selectedStreet)
     {
-        if (ReferenceEquals(selectedStreet, _direccionSecundariaGuardada))
+        if (selectedStreet is not null && ReferenceEquals(selectedStreet, _direccionSecundariaGuardada))
             return;
 
         if (selectedStreet != null)
