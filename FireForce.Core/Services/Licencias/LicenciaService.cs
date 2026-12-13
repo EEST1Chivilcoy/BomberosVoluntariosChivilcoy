@@ -27,7 +27,7 @@ namespace FireForce.Core.Services.Licencias
         public async Task<IReadOnlyList<LicenciaParaLista>> ObtenerTodasAsync()
         {
             await using var context = await _fabrica.CreateDbContextAsync();
-            await RechazarPendientesVencidasAsync(context);
+            await RechazarPendientesVencidasAsync(context, DateTime.Today);
 
             var filas = await context.Licencias
                 .AsNoTracking()
@@ -133,11 +133,16 @@ namespace FireForce.Core.Services.Licencias
         {
             await using var context = await _fabrica.CreateDbContextAsync();
 
-            // Una pendiente que ya empezó se rechaza sola: no se puede aprobar.
-            await RechazarPendientesVencidasAsync(context);
+            // Una pendiente que ya empezó se rechaza sola: no se puede aprobar. La misma fecha va
+            // en la condición de abajo, así un cambio de día entre las dos sentencias no aprueba
+            // una licencia vencida.
+            var hoy = DateTime.Today;
+            await RechazarPendientesVencidasAsync(context, hoy);
 
             var actualizadas = await context.Licencias
-                .Where(l => l.LicenciaId == licenciaId && l.EstadoLicencia == TipoEstadoLicencia.Pendiente)
+                .Where(l => l.LicenciaId == licenciaId
+                    && l.EstadoLicencia == TipoEstadoLicencia.Pendiente
+                    && l.Desde >= hoy)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(l => l.EstadoLicencia, estadoNuevo)
                     .SetProperty(l => l.RazonRechazo, motivo));
@@ -162,9 +167,8 @@ namespace FireForce.Core.Services.Licencias
         /// Rechaza las licencias pendientes cuyo primer día ya pasó, como hacía el servicio
         /// anterior al listarlas. No les carga un motivo.
         /// </summary>
-        private async Task RechazarPendientesVencidasAsync(BomberosDbContext context)
+        private async Task RechazarPendientesVencidasAsync(BomberosDbContext context, DateTime hoy)
         {
-            var hoy = DateTime.Today;
             var rechazadas = await context.Licencias
                 .Where(l => l.EstadoLicencia == TipoEstadoLicencia.Pendiente && l.Desde < hoy)
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.EstadoLicencia, TipoEstadoLicencia.Rechazada));

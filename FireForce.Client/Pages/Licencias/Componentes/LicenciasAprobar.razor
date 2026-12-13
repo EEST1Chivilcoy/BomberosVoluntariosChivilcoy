@@ -147,7 +147,9 @@
 
     private bool procesando;
 
-    private Task AbrirRechazo(LicenciaParaLista licencia) => OnRechazar.InvokeAsync(licencia);
+    // Mientras se aprueba una licencia no se abre el rechazo: la lista todavía no se recargó.
+    private Task AbrirRechazo(LicenciaParaLista licencia) =>
+        procesando ? Task.CompletedTask : OnRechazar.InvokeAsync(licencia);
 
     private async Task AprobarAsync(LicenciaParaLista licencia)
     {

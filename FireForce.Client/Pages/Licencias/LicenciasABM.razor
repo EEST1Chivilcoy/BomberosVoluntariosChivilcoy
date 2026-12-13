@@ -162,7 +162,11 @@
 </div>
 
 @* Alta de una licencia *@
-<Modal @bind-Visible="modalAltaVisible"
+<Modal Visible="modalAltaVisible"
+       VisibleChanged="@(visible => modalAltaVisible = visible || guardando)"
+       Closable="!guardando"
+       MaskClosable="!guardando"
+       Keyboard="!guardando"
        Title="Nueva Licencia"
        Width="@("100%")"
        Style="max-width: 800px;"
@@ -390,10 +394,11 @@
         }
     }
 
-    protected override async Task OnInitializedAsync()
-    {
-        await CargarAsync();
+    protected override Task OnInitializedAsync() => CargarAsync();
 
+    // Los bomberos se piden cada vez que se abre el alta, así el selector no queda viejo.
+    private async Task CargarBomberosAsync()
+    {
         try
         {
             bomberos = await Selectores.ObtenerBomberosAsync();
@@ -429,11 +434,12 @@
         }
     }
 
-    private void AbrirAlta()
+    private async Task AbrirAlta()
     {
         nuevaLicencia = new();
         problema = null;
         modalAltaVisible = true;
+        await CargarBomberosAsync();
     }
 
     private void AbrirRechazo(LicenciaParaLista licencia)
@@ -459,6 +465,8 @@
                 modalAltaVisible = false;
                 await CargarAsync();
             }
+            else if (resultado.Problema?.Codigo == CodigosDeLicencias.BomberoInexistente)
+                await CargarBomberosAsync();
             Mensajes.Mostrar(resultado, "Licencia registrada y enviada para aprobación.");
         }
         catch (Exception ex)

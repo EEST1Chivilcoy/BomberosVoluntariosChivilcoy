@@ -12,7 +12,10 @@
 @* Rechazo de una licencia pendiente, con su motivo. Va fuera del desplegable de pendientes: dentro
    de él, el desplegable quedaba por encima del modal y tapaba sus botones. *@
 <Modal Visible="Visible"
-       VisibleChanged="VisibleChanged"
+       VisibleChanged="CambiarVisibilidadAsync"
+       Closable="!procesando"
+       MaskClosable="!procesando"
+       Keyboard="!procesando"
        Title="❌ Rechazar Licencia"
        Width="@("90%")"
        Style="max-width: 900px;"
@@ -100,6 +103,7 @@
                         </Button>
 
                         <Button Class="btn-cancel-reject"
+                                Disabled="procesando"
                                 OnClick="CerrarAsync">
                             ↩️ Cancelar
                         </Button>
@@ -137,7 +141,11 @@
         estabaVisible = Visible;
     }
 
-    private Task CerrarAsync() => VisibleChanged.InvokeAsync(false);
+    private Task CerrarAsync() => CambiarVisibilidadAsync(false);
+
+    // Mientras se guarda, el modal no se cierra: la respuesta podría caer sobre otra licencia.
+    private Task CambiarVisibilidadAsync(bool visible) =>
+        procesando && !visible ? Task.CompletedTask : VisibleChanged.InvokeAsync(visible);
 
     private async Task RechazarAsync(EditContext _)
     {
@@ -153,6 +161,7 @@
             // Se recarga también si otra persona la resolvió mientras tanto o si ya no existe.
             if (resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeLicencias.YaResuelta or CodigosDeLicencias.NoEncontrada)
             {
+                procesando = false;
                 await CerrarAsync();
                 await OnCambio.InvokeAsync();
             }
