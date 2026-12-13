@@ -154,7 +154,7 @@ namespace FireForce.Core.Services.Deposito
             if (filtro?.MovilId is int movilId)
                 consulta = consulta.Where(m => m.DestinoMovil != null && m.DestinoMovil.VehiculoId == movilId);
             if (filtro?.MaterialId is int materialId)
-                consulta = consulta.Where(m => m.Materiales != null && m.Materiales.MaterialId == materialId);
+                consulta = consulta.Where(m => m.MaterialId == materialId);
 
             var filas = await consulta
                 .OrderByDescending(m => m.FechaIngreso)
@@ -164,13 +164,13 @@ namespace FireForce.Core.Services.Deposito
                     m.MovimientoMaterialId,
                     m.FechaIngreso,
                     m.TipoMovimiento,
-                    Material = m.Materiales != null ? m.Materiales.Descripcion : null,
+                    Material = m.Material != null ? m.Material.Descripcion : null,
                     m.Cantidad,
                     BomberoNombre = m.DestinoBombero != null ? m.DestinoBombero.Usuario.Nombre : null,
                     BomberoApellido = m.DestinoBombero != null ? m.DestinoBombero.Usuario.Apellido : null,
                     NumeroMovil = m.DestinoMovil != null ? m.DestinoMovil.NumeroMovil : null,
                     TieneMovil = m.DestinoMovil != null,
-                    m.esComisionDirectiva
+                    m.EsComisionDirectiva
                 })
                 .ToListAsync();
 
@@ -181,7 +181,7 @@ namespace FireForce.Core.Services.Deposito
                     f.TipoMovimiento,
                     f.Material ?? "—",
                     f.Cantidad,
-                    Destino(f.BomberoApellido, f.BomberoNombre, f.TieneMovil, f.NumeroMovil, f.esComisionDirectiva)))
+                    Destino(f.BomberoApellido, f.BomberoNombre, f.TieneMovil, f.NumeroMovil, f.EsComisionDirectiva)))
                 .ToList();
         }
 
@@ -265,8 +265,8 @@ namespace FireForce.Core.Services.Deposito
                 Cantidad = cantidad,
                 FechaIngreso = DateTime.Now,
                 Observaciones = string.IsNullOrWhiteSpace(datos.Observaciones) ? null : datos.Observaciones.Trim(),
-                esComisionDirectiva = datos.ParaComisionDirectiva,
-                Materiales = material,
+                EsComisionDirectiva = datos.ParaComisionDirectiva,
+                Material = material,
                 DestinoBombero = bombero,
                 DestinoMovil = movil
             };

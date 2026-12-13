@@ -2,7 +2,7 @@
 
 namespace FireForce.Data.Models.Salidas.Planillas.Servicios
 {
-    public class ServicioEspecialColocaciónDriza : ServicioEspecial
+    public class ServicioEspecialColocacionDriza : ServicioEspecial
     {
         [Required, StringLength(255)]
         public string TipoLugar { get; set; }

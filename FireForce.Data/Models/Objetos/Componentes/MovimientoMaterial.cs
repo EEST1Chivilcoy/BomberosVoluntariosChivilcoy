@@ -13,7 +13,8 @@ namespace FireForce.Data.Models.Objetos.Componentes
         public Bombero? DestinoBombero { get; set; }
         public Movil? DestinoMovil { get; set; }
         public int Cantidad { get; set; }
-        public Material? Materiales { get; set; }
-        public bool esComisionDirectiva { get; set; } = false;
+        public int? MaterialId { get; set; }
+        public Material? Material { get; set; }
+        public bool EsComisionDirectiva { get; set; } = false;
     }
 }

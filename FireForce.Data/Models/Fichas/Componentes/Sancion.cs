@@ -42,7 +42,7 @@ namespace FireForce.Data.Models.Fichas.Componentes
         /// <summary>
         /// Área de la sanción.
         /// </summary>
-        public AreaSancion SacionArea { get; set; }
+        public AreaSancion SancionArea { get; set; }
 
         /// <summary>
         /// Descripción de la sanción.

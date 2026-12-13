@@ -14,7 +14,7 @@ namespace FireForce.Data.Models.Fichas.Componentes
         [StringLength(255)]
         public string? Descripcion { get; set; }
 
-        public int NumeroLibero { get; set; }
+        public int NumeroLibro { get; set; }
 
         public int NumeroActa { get; set; }
 

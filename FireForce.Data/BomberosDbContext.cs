@@ -101,7 +101,7 @@ namespace FireForce.Data
         public DbSet<ServicioEspecialRepresentacion> ServicioEspecialesRespresentaciones { get; set; }
         public DbSet<ServicioEspecialPrevencion> ServicioEspecialPrevenciones { get; set; }
         public DbSet<ServicioEspecialCapacitacion> ServicioEspecialCapacitacion { get; set; }
-        public DbSet<ServicioEspecialColocaciónDriza> ServicioEspecialColocaciónDriza { get; set; }
+        public DbSet<ServicioEspecialColocacionDriza> ServicioEspecialColocacionDriza { get; set; }
         public DbSet<ServicioEspecialSuministroAgua> ServicioEspecialSuministroAgua { get; set; }
         public DbSet<ServicioEspecialFalsaAlarma> ServicioEspecialFalsaAlarma { get; set; }
         public DbSet<ServicioEspecialColaboraciónFuerzasSeguridad> ServicioEspecialColaboraciónFuerzasSeguridad { get; set; }
@@ -235,8 +235,8 @@ namespace FireForce.Data
             modelBuilder.Entity<IncendioHospitalesYClinicas>().Property(x => x.TipoLugar).HasColumnName("IncendioHospitalesYClinicasTipoLugar");
             modelBuilder.Entity<IncendioIndustria>().Property(x => x.TipoLugar).HasColumnName("IncendioIndustriaTipoLugar");
             modelBuilder.Entity<IncendioVivienda>().Property(x => x.TipoLugar).HasColumnName("IncendioViviendaTipoLugar");
-            modelBuilder.Entity<ServicioEspecialColocaciónDriza>().Property(x => x.NombreEstablecimiento).HasColumnName("ServicioEspecialColocaciónDrizaNombreEstablecimiento");
-            modelBuilder.Entity<ServicioEspecialColocaciónDriza>().Property(x => x.TipoLugar).HasColumnName("ServicioEspecialColocaciónDrizaTipoLugar");
+            modelBuilder.Entity<ServicioEspecialColocacionDriza>().Property(x => x.NombreEstablecimiento).HasColumnName("ServicioEspecialColocacionDrizaNombreEstablecimiento");
+            modelBuilder.Entity<ServicioEspecialColocacionDriza>().Property(x => x.TipoLugar).HasColumnName("ServicioEspecialColocacionDrizaTipoLugar");
             modelBuilder.Entity<ServicioEspecialFalsaAlarma>().Property(x => x.Detalles).HasColumnName("ServicioEspecialFalsaAlarmaDetalles");
 
             // Relaciónes 1:1
@@ -268,6 +268,16 @@ namespace FireForce.Data
                 .WithMany(b => b.Licencias)           // Un bombero tiene muchas licencias
                 .HasForeignKey(l => l.BomberoId)      // Clave foránea en Licencia
                 .OnDelete(DeleteBehavior.Restrict);   // Esto evita borrado en cascada
+
+            // El historial de un socio es una jerarquía de una sola tabla. El discriminador se
+            // llama Tipo, como en las demás; sus valores son los nombres de las clases.
+            modelBuilder.Entity<MovimientoSocio>().HasDiscriminator<string>("Tipo");
+
+            // El material de un movimiento del depósito, con su clave a la vista.
+            modelBuilder.Entity<MovimientoMaterial>()
+                .HasOne(m => m.Material)
+                .WithMany()
+                .HasForeignKey(m => m.MaterialId);
 
             // Relación uno a muchos entre Socio y HistorialSocio
             modelBuilder.Entity<MovimientoSocio>()
@@ -533,7 +543,7 @@ namespace FireForce.Data
                 .HasValue<Incendio>(TipoDeEmergencia.Incendio)
                 .HasValue<IncendioAeronaves>(TipoDeEmergencia.IncendioAeronaves)
                 .HasValue<ServicioEspecialCapacitacion>(TipoDeEmergencia.ServicioEspecialCapacitacion)
-                .HasValue<ServicioEspecialColocaciónDriza>(TipoDeEmergencia.ServicioEspecialColocacionDriza)
+                .HasValue<ServicioEspecialColocacionDriza>(TipoDeEmergencia.ServicioEspecialColocacionDriza)
                 .HasValue<ServicioEspecialSuministroAgua>(TipoDeEmergencia.ServicioEspecialSuministroAgua)
                 .HasValue<ServicioEspecialFalsaAlarma>(TipoDeEmergencia.ServicioEspecialFalsaAlarma)
                 .HasValue<ServicioEspecialRetiradoDeObito>(TipoDeEmergencia.ServicioEspecialRetiradoDeObito)
@@ -630,7 +640,7 @@ namespace FireForce.Data
 
             modelBuilder
                 .Entity<Sancion>()
-                .Property(S => S.SacionArea)
+                .Property(S => S.SancionArea)
                 .HasConversion<int>();
 
             // Cobrador - Enum ZonasAsignadas

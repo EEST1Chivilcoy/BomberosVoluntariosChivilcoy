@@ -10,7 +10,7 @@
         /// <summary>
         /// Fecha de vencimiento de la póliza del seguro.
         /// </summary
-        public DateTime? FechaDeVencimineto { get; set; }
+        public DateTime? FechaDeVencimiento { get; set; }
 
         /// <summary>
         /// Relación con el vehículo asegurado.

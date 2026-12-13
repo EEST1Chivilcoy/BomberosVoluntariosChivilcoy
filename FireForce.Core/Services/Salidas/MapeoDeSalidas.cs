@@ -57,7 +57,7 @@ namespace FireForce.Core.Services.Salidas
                     TipoCapacitacionOtra = d.TipoCapacitacionOtra!,
                     NivelDeCapacitacionOtro = d.NivelDeCapacitacionOtro!
                 },
-                DatosDeServicioEspecialColocacionDriza d => new ServicioEspecialColocaciónDriza
+                DatosDeServicioEspecialColocacionDriza d => new ServicioEspecialColocacionDriza
                 {
                     NombreEstablecimiento = d.NombreEstablecimiento!,
                     Detalles = d.Detalles!
@@ -172,7 +172,7 @@ namespace FireForce.Core.Services.Salidas
                 CargoCombustible = m.CargoCombustible,
                 NumeroFactura = m.NumeroFactura,
                 FechaFactura = m.FechaFactura,
-                TipoConbustible = m.TipoConbustible,
+                TipoCombustible = m.TipoCombustible,
                 CantidadLitros = m.CantidadLitros,
                 QuienLleno = m.QuienLleno,
                 TelefonoQuienLleno = m.TelefonoQuienLleno,
@@ -191,7 +191,7 @@ namespace FireForce.Core.Services.Salidas
             {
                 Id = f.Id,
                 FuerzaIntervinienteId = f.FuerzaIntervinienteId,
-                EncargadoApellidoyNombre = f.EncargadoApellidoyNombre!,
+                EncargadoApellidoYNombre = f.EncargadoApellidoYNombre!,
                 NumeroUnidad = f.NumeroUnidad!
             }).ToList();
 
@@ -288,7 +288,7 @@ namespace FireForce.Core.Services.Salidas
                     TipoCapacitacionOtra = s.TipoCapacitacionOtra,
                     NivelDeCapacitacionOtro = s.NivelDeCapacitacionOtro
                 },
-                ServicioEspecialColocaciónDriza s => new DatosDeServicioEspecialColocacionDriza
+                ServicioEspecialColocacionDriza s => new DatosDeServicioEspecialColocacionDriza
                 {
                     Tipo = ServicioEspecialTipo.ColocacionDriza,
                     NombreEstablecimiento = s.NombreEstablecimiento,
@@ -364,7 +364,7 @@ namespace FireForce.Core.Services.Salidas
                 FuerzaIntervinienteId = f.FuerzaIntervinienteId,
                 NombreFuerza = f.Fuerzainterviniente?.NombreFuerza,
                 NumeroUnidad = f.NumeroUnidad,
-                EncargadoApellidoyNombre = f.EncargadoApellidoyNombre
+                EncargadoApellidoYNombre = f.EncargadoApellidoYNombre
             }).ToList();
 
             datos.Damnificados = salida.Damnificados.Select((d, i) =>
@@ -425,7 +425,7 @@ namespace FireForce.Core.Services.Salidas
                 CargoCombustible = m.CargoCombustible,
                 NumeroFactura = m.NumeroFactura,
                 FechaFactura = m.FechaFactura,
-                TipoConbustible = m.TipoConbustible,
+                TipoCombustible = m.TipoCombustible,
                 CantidadLitros = m.CantidadLitros,
                 QuienLleno = m.QuienLleno,
                 TelefonoQuienLleno = m.TelefonoQuienLleno,

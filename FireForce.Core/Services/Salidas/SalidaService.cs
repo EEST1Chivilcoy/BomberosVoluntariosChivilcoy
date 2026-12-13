@@ -285,14 +285,14 @@ namespace FireForce.Core.Services.Salidas
                 fila.CargoCombustible = dato.CargoCombustible;
                 fila.NumeroFactura = dato.NumeroFactura;
                 fila.FechaFactura = dato.FechaFactura;
-                fila.TipoConbustible = dato.TipoConbustible;
+                fila.TipoCombustible = dato.TipoCombustible;
                 fila.CantidadLitros = dato.CantidadLitros;
                 fila.QuienLleno = dato.QuienLleno;
                 fila.TelefonoQuienLleno = dato.TelefonoQuienLleno;
             });
             Sincronizar(context, existente.FuerzasIntervinientes, nueva.FuerzasIntervinientes, f => f.Id, (fila, dato) =>
             {
-                fila.EncargadoApellidoyNombre = dato.EncargadoApellidoyNombre;
+                fila.EncargadoApellidoYNombre = dato.EncargadoApellidoYNombre;
                 fila.NumeroUnidad = dato.NumeroUnidad;
                 fila.FuerzaIntervinienteId = dato.FuerzaIntervinienteId;
             });
@@ -451,8 +451,8 @@ namespace FireForce.Core.Services.Salidas
                 yield return nameof(ServicioEspecial.TipoOrganizacion);
             switch (salida)
             {
-                case ServicioEspecialColocaciónDriza:
-                    yield return nameof(ServicioEspecialColocaciónDriza.TipoLugar);
+                case ServicioEspecialColocacionDriza:
+                    yield return nameof(ServicioEspecialColocacionDriza.TipoLugar);
                     break;
                 case ServicioEspecialFalsaAlarma:
                     yield return nameof(ServicioEspecialFalsaAlarma.Detalles);
