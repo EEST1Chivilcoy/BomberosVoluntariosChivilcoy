@@ -88,6 +88,10 @@ function Invoke-ConEntorno([hashtable]$Variables, [scriptblock]$Accion) {
         $anteriores[$nombre] = [Environment]::GetEnvironmentVariable($nombre, 'Process')
         [Environment]::SetEnvironmentVariable($nombre, $Variables[$nombre], 'Process')
     }
+    # En PowerShell 5.1, si quien llama redirige la salida de errores, cada advertencia que un
+    # programa escribe ahí (dotnet, mysqldump) cortaría el script. Los fallos se miden por el
+    # código de salida.
+    $ErrorActionPreference = 'Continue'
     try { & $Accion }
     finally {
         foreach ($nombre in $anteriores.Keys) { [Environment]::SetEnvironmentVariable($nombre, $anteriores[$nombre], 'Process') }
