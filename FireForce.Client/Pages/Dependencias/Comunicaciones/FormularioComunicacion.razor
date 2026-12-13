@@ -1,0 +1,208 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Comunicaciones
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IComunicacionService ComunicacionService
+@inject IMessageService Mensajes
+@inject ILogger<FormularioComunicacion> Logger
+
+@* Alta y edición de un equipo de comunicación. Los estilos viven en wwwroot/css/abm.css. *@
+
+<div class="modal-content-abm">
+    @if (_datos is null)
+    {
+        <Spin />
+    }
+    else
+    {
+        <Form Model="@_datos"
+              Layout="FormLayout.Vertical"
+              ValidateOnChange
+              OnFinish="GuardarAsync"
+              Loading="_guardando">
+            <ErroresDelServicio Problema="@_problema" />
+            <Row Class="modal-crear-comunicacion-row" Gutter="16">
+                <AntDesign.Col Span="8">
+                    <FormItem Label="⚙️ Num. Equipo" Class="modal-form-item-abm">
+                        <Input @bind-Value="@context.NroEquipo" />
+                    </FormItem>
+                </AntDesign.Col>
+                <AntDesign.Col Span="8">
+                    <FormItem Label="#️⃣ Num. Serie" Class="modal-form-item-abm">
+                        <Input @bind-Value="@context.NroSerie" />
+                    </FormItem>
+                </AntDesign.Col>
+                <AntDesign.Col Span="8">
+                    <FormItem Label="🏷️ Modelo" Class="modal-form-item-abm">
+                        <Input @bind-Value="@context.Modelo" />
+                    </FormItem>
+                </AntDesign.Col>
+            </Row>
+
+            <Row Class="modal-crear-comunicacion-row" Gutter="16">
+                <AntDesign.Col Span="12">
+                    <FormItem Label="🅜 Marca" Class="modal-form-item-abm">
+                        <Input @bind-Value="@context.Marca" />
+                    </FormItem>
+                </AntDesign.Col>
+                <AntDesign.Col Span="12">
+                    <FormItem Label="📌 Estado" Class="modal-form-item-abm">
+                        <EnumSelect TEnum="TipoEstadoHandie?" @bind-Value="@context.Estado" />
+                    </FormItem>
+                </AntDesign.Col>
+            </Row>
+
+            @* Se ofrece asignar un equipo activo; uno que ya está asignado muestra su asignación en
+               cualquier estado, para que se vea y se pueda cambiar. *@
+            @if (context.Estado == TipoEstadoHandie.Activo || context.Asignacion != AsignacionDeEquipo.Ninguna)
+            {
+                <Row Class="modal-crear-comunicacion-row" Gutter="16">
+                    <AntDesign.Col Span="24">
+                        <FormItem Label="Asignación" Class="modal-form-item-abm">
+                            <RadioGroup @bind-Value="@context.Asignacion">
+                                <Radio Value="AsignacionDeEquipo.Ninguna">Sin asignar</Radio>
+                                <Radio Value="AsignacionDeEquipo.Bombero"><Icon Type="user" /> Bombero</Radio>
+                                <Radio Value="AsignacionDeEquipo.Movil"><Icon Type="car" /> Móvil</Radio>
+                            </RadioGroup>
+                        </FormItem>
+                    </AntDesign.Col>
+                </Row>
+
+                @if (context.Asignacion == AsignacionDeEquipo.Bombero)
+                {
+                    <Row Class="modal-crear-comunicacion-row" Gutter="16">
+                        <AntDesign.Col Span="24">
+                            <FormItem Label="Bombero asignado" Class="modal-form-item-abm">
+                                <Select TItem="BomberoParaSelector"
+                                        TItemValue="int?"
+                                        DataSource="@_opciones.Bomberos"
+                                        @bind-Value="@context.BomberoId"
+                                        LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                                        ValueName="@nameof(BomberoParaSelector.Id)"
+                                        Placeholder="Seleccioná un bombero"
+                                        EnableSearch
+                                        AllowClear />
+                            </FormItem>
+                        </AntDesign.Col>
+                    </Row>
+                }
+                else if (context.Asignacion == AsignacionDeEquipo.Movil)
+                {
+                    <Row Class="modal-crear-comunicacion-row" Gutter="16">
+                        <AntDesign.Col Span="24">
+                            <FormItem Label="Móvil asignado" Class="modal-form-item-abm">
+                                <Select TItem="MovilParaSelector"
+                                        TItemValue="int?"
+                                        DataSource="@_opciones.Moviles"
+                                        @bind-Value="@context.MovilId"
+                                        LabelName="@nameof(MovilParaSelector.NumeroMovil)"
+                                        ValueName="@nameof(MovilParaSelector.Id)"
+                                        Placeholder="Seleccioná un móvil"
+                                        EnableSearch
+                                        AllowClear />
+                            </FormItem>
+                        </AntDesign.Col>
+                    </Row>
+                }
+            }
+
+            <div class="modal-footer-abm">
+                <Button Class="boton-agregar" HtmlType="submit" Loading="_guardando">
+                    @(ComunicacionId is null ? "Agregar Handie" : "Guardar")
+                </Button>
+            </div>
+        </Form>
+    }
+</div>
+
+@code {
+    /// <summary>El equipo que se edita, o <c>null</c> para dar de alta uno nuevo.</summary>
+    [Parameter] public int? ComunicacionId { get; set; }
+
+    /// <summary>Se llama cuando el equipo quedó guardado, o si el que se editaba ya no existe.</summary>
+    [Parameter] public EventCallback OnTerminado { get; set; }
+
+    private DatosDeComunicacion? _datos;
+    private OpcionesDeAsignacion _opciones = new(Array.Empty<BomberoParaSelector>(), Array.Empty<MovilParaSelector>());
+    private Problema? _problema;
+    private bool _guardando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _opciones = await ComunicacionService.ObtenerOpcionesDeAsignacionAsync(ComunicacionId);
+
+            if (ComunicacionId is not int id)
+            {
+                _datos = new DatosDeComunicacion();
+                return;
+            }
+
+            var resultado = await ComunicacionService.ObtenerParaEditarAsync(id);
+            if (resultado.Exitoso)
+            {
+                _datos = resultado.Valor;
+                return;
+            }
+
+            Mensajes.Mostrar(resultado);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el equipo de comunicación");
+        }
+
+        await TerminarAsync();
+    }
+
+    private async Task GuardarAsync(EditContext _)
+    {
+        if (_guardando || _datos is null)
+            return;
+        _guardando = true;
+
+        try
+        {
+            IResultado resultado = ComunicacionId is int id
+                ? await ComunicacionService.EditarAsync(id, _datos)
+                : await ComunicacionService.AgregarAsync(_datos);
+            _problema = resultado.Problema;
+
+            if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeComunicaciones.NoEncontrada)
+                await TerminarAsync();
+            else if (resultado.Problema?.Codigo is CodigosDeComunicaciones.BomberoConOtroEquipo or CodigosDeComunicaciones.MovilConOtroEquipo
+                or CodigosDeComunicaciones.BomberoInexistente or CodigosDeComunicaciones.MovilInexistente)
+                await ActualizarOpcionesAsync();
+
+            Mensajes.Mostrar(resultado, ComunicacionId is null ? "Handie agregado." : "Handie editado.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar el equipo de comunicación");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    // La lista de bomberos y móviles libres se cargó al abrir: otro cambio la dejó vieja. Lo que
+    // estaba elegido y ya no está libre se quita, para no volver a enviarlo.
+    private async Task ActualizarOpcionesAsync()
+    {
+        _opciones = await ComunicacionService.ObtenerOpcionesDeAsignacionAsync(ComunicacionId);
+        if (_datos!.BomberoId is int bomberoId && _opciones.Bomberos.All(b => b.Id != bomberoId))
+            _datos.BomberoId = null;
+        if (_datos.MovilId is int movilId && _opciones.Moviles.All(m => m.Id != movilId))
+            _datos.MovilId = null;
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (OnTerminado.HasDelegate)
+            await OnTerminado.InvokeAsync();
+    }
+}
