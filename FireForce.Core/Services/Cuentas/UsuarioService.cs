@@ -10,6 +10,7 @@ using FireForce.Data.Models.Usuarios;
 using FireForce.Shared.Enums;
 using FireForce.Shared.Enums.Personal.ComisionDirectiva;
 using FireForce.Shared.Seguridad;
+using FireForce.Shared.Validacion;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -177,8 +178,8 @@ namespace FireForce.Core.Services.Cuentas
             if (!await EsAdministradorAsync(userManager, actor))
                 return SinPermiso;
 
-            if (Validar(datos) is string error)
-                return Problema.ReglaDeNegocio(CodigosDeUsuarios.DatosInvalidos, error);
+            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+                return invalido;
 
             if (await db.Users.AnyAsync(u => u.Documento == datos.Documento))
                 return Problema.Conflicto(CodigosDeUsuarios.DocumentoRepetido, "Ya hay un usuario con ese documento.", nameof(DatosPersonales.Documento));
@@ -204,8 +205,8 @@ namespace FireForce.Core.Services.Cuentas
             if (!await EsAdministradorAsync(userManager, actor))
                 return SinPermiso;
 
-            if (Validar(datos) is string error)
-                return Problema.ReglaDeNegocio(CodigosDeUsuarios.DatosInvalidos, error);
+            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+                return invalido;
 
             // Se carga con el contexto del UserManager para que Identity vea los mismos cambios.
             var usuario = await userManager.Users.Include(u => u.Contacto).FirstOrDefaultAsync(u => u.Id == usuarioId);
@@ -237,6 +238,10 @@ namespace FireForce.Core.Services.Cuentas
             if (tipoImagen is not ("image/jpeg" or "image/png"))
                 return Problema.ReglaDeNegocio(CodigosDeUsuarios.FotoInvalida, "La foto tiene que ser JPG o PNG.");
 
+            if (string.IsNullOrWhiteSpace(nombreImagen) || nombreImagen.Length > 255
+                || string.IsNullOrEmpty(base64) || !Convert.TryFromBase64String(base64, new byte[base64.Length], out var bytes) || bytes == 0)
+                return Problema.ReglaDeNegocio(CodigosDeUsuarios.FotoInvalida, "La foto no se pudo leer. Elegila de nuevo.");
+
             if (await userManager.FindByIdAsync(usuarioId.ToString()) is null)
                 return NoExiste;
 
@@ -254,10 +259,10 @@ namespace FireForce.Core.Services.Cuentas
             GuardarFichaAsync<Bombero>(actor, usuarioId, datos, async (db, ficha, fichas) =>
             {
                 if (await db.Bomberos.AnyAsync(b => b.NumeroLegajo == datos.NumeroLegajo && b.FichaId != ficha.FichaId))
-                    return "Ya hay otro bombero con ese número de legajo.";
+                    return Problema.Conflicto(CodigosDeUsuarios.LegajoRepetido, "Ya hay otro bombero con ese número de legajo.", nameof(DatosDeBombero.NumeroLegajo));
 
                 if (EstaEnActividad(datos.Estado!.Value) && fichas.OfType<ComisionDirectiva>().Any(c => c.Estado == EstadoComisionDirectiva.Activo))
-                    return BomberoActivoEnComision;
+                    return Problema.ReglaDeNegocio(CodigosDeUsuarios.FichaInvalida, BomberoActivoEnComision);
 
                 // El grado no se edita acá: la ficha nace con el más bajo y después cambia solo
                 // con un ascenso, que queda registrado.
@@ -285,19 +290,19 @@ namespace FireForce.Core.Services.Cuentas
                 ficha.Estado = datos.Estado!.Value;
                 ficha.ZonasAsignadas = datos.ZonasAsignadas;
                 ficha.FechaAceptacion = datos.FechaAceptacion;
-                return Task.FromResult<string?>(null);
+                return Task.FromResult<Problema?>(null);
             });
 
         public Task<Resultado<int>> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos) =>
             GuardarFichaAsync<ComisionDirectiva>(actor, usuarioId, datos, (_, ficha, fichas) =>
             {
                 if (datos.Estado == EstadoComisionDirectiva.Activo && fichas.OfType<Bombero>().Any(b => EstaEnActividad(b.Estado)))
-                    return Task.FromResult<string?>(BomberoActivoEnComision);
+                    return Task.FromResult<Problema?>(Problema.ReglaDeNegocio(CodigosDeUsuarios.FichaInvalida, BomberoActivoEnComision));
 
                 ficha.Grado = datos.Grado!.Value;
                 ficha.Estado = datos.Estado!.Value;
                 ficha.FechaAceptacion = datos.FechaAceptacion;
-                return Task.FromResult<string?>(null);
+                return Task.FromResult<Problema?>(null);
             });
 
         /// <summary>
@@ -305,12 +310,12 @@ namespace FireForce.Core.Services.Cuentas
         /// así que no hace falta el identificador: es "la ficha de bombero de este usuario".
         /// </summary>
         /// <param name="aplicar">
-        /// Valida las reglas propias de la ficha y vuelca los datos. Devuelve el mensaje de error,
-        /// o <c>null</c> si está todo bien. Recibe las demás fichas del usuario.
+        /// Valida las reglas propias de la ficha y vuelca los datos. Devuelve el problema, o
+        /// <c>null</c> si está todo bien. Recibe las demás fichas del usuario.
         /// </param>
         private async Task<Resultado<int>> GuardarFichaAsync<TFicha>(
             ClaimsPrincipal actor, int usuarioId, object datos,
-            Func<BomberosDbContext, TFicha, IReadOnlyList<Ficha>, Task<string?>> aplicar)
+            Func<BomberosDbContext, TFicha, IReadOnlyList<Ficha>, Task<Problema?>> aplicar)
             where TFicha : Ficha, new()
         {
             await using var scope = _scopes.CreateAsyncScope();
@@ -320,8 +325,8 @@ namespace FireForce.Core.Services.Cuentas
             if (!await EsAdministradorAsync(userManager, actor))
                 return SinPermiso;
 
-            if (Validar(datos) is string invalido)
-                return Problema.ReglaDeNegocio(CodigosDeUsuarios.DatosInvalidos, invalido);
+            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+                return invalido;
 
             if (!await db.Users.AnyAsync(u => u.Id == usuarioId))
                 return NoExiste;
@@ -332,8 +337,8 @@ namespace FireForce.Core.Services.Cuentas
 
             ficha ??= new TFicha { UsuarioId = usuarioId };
 
-            if (await aplicar(db, ficha, fichas) is string error)
-                return Problema.ReglaDeNegocio(CodigosDeUsuarios.FichaInvalida, error);
+            if (await aplicar(db, ficha, fichas) is { } problema)
+                return problema;
 
             if (esNueva)
                 db.Fichas.Add(ficha);
@@ -533,15 +538,6 @@ namespace FireForce.Core.Services.Cuentas
             return usuario is not null
                 && !await userManager.IsLockedOutAsync(usuario)
                 && await userManager.IsInRoleAsync(usuario, RolesDeCuenta.Administrador);
-        }
-
-        /// <summary>Valida un modelo con sus anotaciones. Devuelve los mensajes, o <c>null</c> si es válido.</summary>
-        private static string? Validar(object modelo)
-        {
-            var errores = new List<ValidationResult>();
-            return Validator.TryValidateObject(modelo, new ValidationContext(modelo), errores, validateAllProperties: true)
-                ? null
-                : string.Join(" ", errores.Select(e => e.ErrorMessage));
         }
 
         private static void Aplicar(DatosPersonales datos, Usuario usuario)

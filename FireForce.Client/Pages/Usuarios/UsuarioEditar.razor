@@ -14,12 +14,14 @@
 @using FireForce.Shared.Enums.Socios
 @using FireForce.Shared.Seguridad
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 
 @attribute [Authorize(Policy = "AdminOnly")]
 
 @inject IUsuarioService UsuarioService
 @inject IMessageService Mensajes
 @inject NavigationManager Navegacion
+@inject ILogger<UsuarioEditar> Logger
 
 @* Una persona: sus datos, que se cargan una sola vez, su acceso y sus fichas de personal.
    Esta pantalla no tiene reglas: muestra, junta lo que se tipea y se lo pasa a IUsuarioService,
@@ -56,6 +58,7 @@
             @* ---------------- Datos personales ---------------- *@
             <TabPane Key="datos" Tab="Datos personales">
                 <Form Model="@datos" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarDatos" Loading="guardando">
+                    <ErroresDelServicio Problema="@problemaDeDatos" />
                     <div class="card">
                         <div class="card-title">Información personal</div>
                         <AntDesign.Row Gutter="24">
@@ -221,6 +224,7 @@
                     <div class="card">
                         <div class="card-title">Ingreso con Microsoft</div>
                         <Form Model="@correo" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarCorreo">
+                            <ErroresDelServicio Problema="@problemaDelCorreo" />
                             <AntDesign.Row Gutter="16">
                                 <AntDesign.Col Span="12">
                                     <FormItem Label="Correo institucional"
@@ -254,6 +258,7 @@
                 @* ---------------- Ficha de bombero ---------------- *@
                 <TabPane Key="bombero" Tab="@TituloDeFicha(TipoFicha.Bombero, usuario.Bombero is not null)">
                     <Form Model="@bombero" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarBombero" Loading="guardando">
+                        <ErroresDelServicio Problema="@problemaDeBombero" />
                         <div class="card">
                             <div class="card-title">@(usuario.Bombero is null ? "Agregar ficha de bombero" : "Ficha de bombero")</div>
                             <AntDesign.Row Gutter="16">
@@ -342,6 +347,7 @@
                 @* ---------------- Ficha de cobrador ---------------- *@
                 <TabPane Key="cobrador" Tab="@TituloDeFicha(TipoFicha.Cobrador, usuario.Cobrador is not null)">
                     <Form Model="@cobrador" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarCobrador" Loading="guardando">
+                        <ErroresDelServicio Problema="@problemaDeCobrador" />
                         <div class="card">
                             <div class="card-title">@(usuario.Cobrador is null ? "Agregar ficha de cobrador" : "Ficha de cobrador")</div>
                             <AntDesign.Row Gutter="16">
@@ -374,6 +380,7 @@
                 @* ---------------- Ficha de comisión directiva ---------------- *@
                 <TabPane Key="comision" Tab="@TituloDeFicha(TipoFicha.ComisionDirectiva, usuario.Comision is not null)">
                     <Form Model="@comision" Layout="FormLayout.Vertical" ValidateOnChange="@true" OnFinish="GuardarComision" Loading="guardando">
+                        <ErroresDelServicio Problema="@problemaDeComision" />
                         <div class="card">
                             <div class="card-title">@(usuario.Comision is null ? "Agregar ficha de comisión directiva" : "Ficha de comisión directiva")</div>
                             <AntDesign.Row Gutter="16">
@@ -448,6 +455,13 @@
 
     private string? contrasenaTemporal;
 
+    // Lo que devolvió el servicio la última vez, para marcar los campos de cada formulario.
+    private Problema? problemaDeDatos;
+    private Problema? problemaDeBombero;
+    private Problema? problemaDeCobrador;
+    private Problema? problemaDeComision;
+    private Problema? problemaDelCorreo;
+
     private bool EsNuevo => UsuarioId is null && FichaId is null;
 
     private string AyudaDelCorreo => usuario?.Acceso switch
@@ -473,7 +487,16 @@
             }
         }
 
-        await Cargar();
+        try
+        {
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            cargando = false;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el usuario");
+            return;
+        }
 
         if (usuario is not null && Navegacion.ToAbsoluteUri(Navegacion.Uri).Query.Contains("ficha="))
             pestana = PestanaDeLaFicha(Navegacion.ToAbsoluteUri(Navegacion.Uri).Query);
@@ -520,105 +543,164 @@
 
     private async Task GuardarDatos()
     {
+        if (guardando)
+            return;
+
         guardando = true;
-
-        var resultado = EsNuevo
-            ? await UsuarioService.CrearAsync(actor, datos)
-            : await UsuarioService.ActualizarDatosPersonalesAsync(actor, usuario!.Id, datos);
-
-        if (resultado.Exitoso && fotoNueva is not null && resultado.Valor is int id)
+        try
         {
-            var foto = await UsuarioService.GuardarFotoAsync(actor, id, fotoNueva.NombreImagen, fotoNueva.TipoImagen, fotoNueva.Base64);
+            var resultado = EsNuevo
+                ? await UsuarioService.CrearAsync(actor, datos)
+                : await UsuarioService.ActualizarDatosPersonalesAsync(actor, usuario!.Id, datos);
+
+            problemaDeDatos = resultado.Problema;
+            if (!resultado.Exitoso)
+            {
+                Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
+                return;
+            }
+
+            // La persona ya quedó guardada: si la foto falla, se avisa y se sigue.
+            if (fotoNueva is not null)
+                await GuardarFoto(resultado.Valor);
+
+            if (EsNuevo)
+            {
+                Mensajes.Success("Usuario creado. Ahora podés darle acceso y agregarle sus fichas.");
+                Navegacion.NavigateTo($"/fire-force/usuarios/{resultado.Valor}");
+                return;
+            }
+
+            Mensajes.Success("Datos guardados.");
+            await Cargar();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron guardar los datos");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task GuardarFoto(int usuarioId)
+    {
+        try
+        {
+            var foto = await UsuarioService.GuardarFotoAsync(actor, usuarioId, fotoNueva!.NombreImagen, fotoNueva.TipoImagen, fotoNueva.Base64);
             if (!foto.Exitoso)
                 Mensajes.Warning("Los datos se guardaron, pero la foto no: " + MensajesDeResultado.TextoDelProblema(foto.Problema!));
         }
-
-        guardando = false;
-
-        if (!resultado.Exitoso)
+        catch (Exception ex)
         {
-            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "Los datos se guardaron, pero la foto no");
         }
-
-        if (EsNuevo)
-        {
-            Mensajes.Success("Usuario creado. Ahora podés darle acceso y agregarle sus fichas.");
-            Navegacion.NavigateTo($"/fire-force/usuarios/{resultado.Valor}");
-            return;
-        }
-
-        Mensajes.Success("Datos guardados.");
-        await Cargar();
     }
 
     // ---------------- Fichas ----------------
 
-    private Task GuardarBombero() => GuardarFicha(() => UsuarioService.GuardarFichaDeBomberoAsync(actor, usuario!.Id, bombero), "bombero");
+    private Task GuardarBombero() => GuardarFicha(() => UsuarioService.GuardarFichaDeBomberoAsync(actor, usuario!.Id, bombero), "bombero", p => problemaDeBombero = p);
 
-    private Task GuardarCobrador() => GuardarFicha(() => UsuarioService.GuardarFichaDeCobradorAsync(actor, usuario!.Id, cobrador), "cobrador");
+    private Task GuardarCobrador() => GuardarFicha(() => UsuarioService.GuardarFichaDeCobradorAsync(actor, usuario!.Id, cobrador), "cobrador", p => problemaDeCobrador = p);
 
-    private Task GuardarComision() => GuardarFicha(() => UsuarioService.GuardarFichaDeComisionAsync(actor, usuario!.Id, comision), "comision");
+    private Task GuardarComision() => GuardarFicha(() => UsuarioService.GuardarFichaDeComisionAsync(actor, usuario!.Id, comision), "comision", p => problemaDeComision = p);
 
-    private async Task GuardarFicha(Func<Task<Resultado<int>>> guardar, string pestanaDeLaFicha)
+    private async Task GuardarFicha(Func<Task<Resultado<int>>> guardar, string pestanaDeLaFicha, Action<Problema?> marcar)
     {
-        guardando = true;
-        var resultado = await guardar();
-        guardando = false;
-
-        if (!resultado.Exitoso)
-        {
-            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
+        if (guardando)
             return;
-        }
 
-        Mensajes.Success("Ficha guardada.");
-        await Cargar();
-        pestana = pestanaDeLaFicha;
+        guardando = true;
+        try
+        {
+            var resultado = await guardar();
+            marcar(resultado.Problema);
+            if (!resultado.Exitoso)
+            {
+                Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
+                return;
+            }
+
+            Mensajes.Success("Ficha guardada.");
+            await Cargar();
+            pestana = pestanaDeLaFicha;
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la ficha");
+        }
+        finally
+        {
+            guardando = false;
+        }
     }
 
     // ---------------- Acceso ----------------
 
     private async Task GuardarCorreo()
     {
-        guardando = true;
-        var resultado = await UsuarioService.CambiarCorreoInstitucionalAsync(actor, usuario!.Id, correo.Correo);
-        guardando = false;
-
-        await Informar(resultado, "Correo institucional guardado.");
-    }
-
-    private async Task GuardarRoles()
-    {
-        guardando = true;
-        var resultado = await UsuarioService.CambiarRolesAsync(actor, usuario!.Id, rolesElegidos);
-        guardando = false;
-
-        await Informar(resultado, "Roles guardados. Valen desde el próximo ingreso del usuario.");
-    }
-
-    private async Task RestablecerContrasena()
-    {
-        var resultado = await UsuarioService.RestablecerContrasenaAsync(actor, usuario!.Id);
-        if (!resultado.Exitoso)
+        await Operar(async () =>
         {
-            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
-            return;
-        }
-
-        await Cargar();
-        pestana = "acceso";
-        contrasenaTemporal = resultado.Valor;
+            var resultado = await UsuarioService.CambiarCorreoInstitucionalAsync(actor, usuario!.Id, correo.Correo);
+            problemaDelCorreo = resultado.Problema;
+            await Informar(resultado, "Correo institucional guardado.");
+        }, "No se pudo guardar el correo institucional");
     }
 
-    private async Task CambiarHabilitacion(bool habilitado) =>
-        await Informar(
+    private Task GuardarRoles() =>
+        Operar(async () => await Informar(
+            await UsuarioService.CambiarRolesAsync(actor, usuario!.Id, rolesElegidos),
+            "Roles guardados. Valen desde el próximo ingreso del usuario."), "No se pudieron guardar los roles");
+
+    private Task RestablecerContrasena() =>
+        Operar(async () =>
+        {
+            var resultado = await UsuarioService.RestablecerContrasenaAsync(actor, usuario!.Id);
+            if (!resultado.Exitoso)
+            {
+                Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
+                return;
+            }
+
+            await Cargar();
+            pestana = "acceso";
+            contrasenaTemporal = resultado.Valor;
+        }, "No se pudo restablecer la contraseña");
+
+    private Task CambiarHabilitacion(bool habilitado) =>
+        Operar(async () => await Informar(
             await UsuarioService.CambiarHabilitacionAsync(actor, usuario!.Id, habilitado),
-            habilitado ? "Usuario habilitado." : "Usuario deshabilitado.");
+            habilitado ? "Usuario habilitado." : "Usuario deshabilitado."),
+            habilitado ? "No se pudo habilitar el usuario" : "No se pudo deshabilitar el usuario");
 
     /// <summary>Ejecuta una operación de acceso que solo necesita al usuario, e informa el resultado.</summary>
-    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<Resultado<int>>> operacion, string exito) =>
-        await Informar(await operacion(actor, usuario!.Id), exito);
+    private Task Ejecutar(Func<ClaimsPrincipal, int, Task<Resultado<int>>> operacion, string exito) =>
+        Operar(async () => await Informar(await operacion(actor, usuario!.Id), exito), "No se pudo completar la operación");
+
+    /// <summary>
+    /// Corre una operación de la pestaña Acceso: una sola a la vez, y un error inesperado se avisa
+    /// en lugar de cortar el circuito.
+    /// </summary>
+    private async Task Operar(Func<Task> operacion, string queFallo)
+    {
+        if (guardando)
+            return;
+
+        guardando = true;
+        try
+        {
+            await operacion();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, queFallo);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
 
     private async Task Informar(IResultado resultado, string exito)
     {

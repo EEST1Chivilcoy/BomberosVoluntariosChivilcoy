@@ -9,6 +9,23 @@ using FireForce.Shared.Resultados;
 
 namespace FireForce.Shared.Services
 {
+    /// <summary>Códigos de los problemas de Usuarios.</summary>
+    public static class CodigosDeUsuarios
+    {
+        public const string SinPermiso = "usuarios.sin-permiso";
+        public const string NoEncontrado = "usuarios.no-encontrado";
+        public const string DocumentoRepetido = "usuarios.documento-repetido";
+        public const string LegajoRepetido = "usuarios.legajo-repetido";
+        public const string FotoInvalida = "usuarios.foto-invalida";
+        public const string FichaInvalida = "usuarios.ficha-invalida";
+        public const string CorreoInvalido = "usuarios.correo-invalido";
+        public const string CorreoRepetido = "usuarios.correo-repetido";
+        public const string Deshabilitado = "usuarios.deshabilitado";
+        public const string PropioUsuario = "usuarios.propio-usuario";
+        public const string RolInexistente = "usuarios.rol-inexistente";
+        public const string Cuenta = "usuarios.cuenta";
+    }
+
     /// <summary>
     /// Gestión de usuarios: las personas del sistema, su acceso y sus fichas de personal.
     /// </summary>
@@ -23,23 +40,6 @@ namespace FireForce.Shared.Services
     /// abrirse. También valida los datos, aunque la pantalla ya lo haya hecho.
     /// </para>
     /// </remarks>
-    /// <summary>Códigos de los problemas de Usuarios.</summary>
-    public static class CodigosDeUsuarios
-    {
-        public const string SinPermiso = "usuarios.sin-permiso";
-        public const string NoEncontrado = "usuarios.no-encontrado";
-        public const string DatosInvalidos = "usuarios.datos-invalidos";
-        public const string DocumentoRepetido = "usuarios.documento-repetido";
-        public const string FotoInvalida = "usuarios.foto-invalida";
-        public const string FichaInvalida = "usuarios.ficha-invalida";
-        public const string CorreoInvalido = "usuarios.correo-invalido";
-        public const string CorreoRepetido = "usuarios.correo-repetido";
-        public const string Deshabilitado = "usuarios.deshabilitado";
-        public const string PropioUsuario = "usuarios.propio-usuario";
-        public const string RolInexistente = "usuarios.rol-inexistente";
-        public const string Cuenta = "usuarios.cuenta";
-    }
-
     public interface IUsuarioService
     {
         Task<IReadOnlyList<UsuarioResumen>> ListarAsync(ClaimsPrincipal actor);
@@ -152,6 +152,7 @@ namespace FireForce.Shared.Services
         [Range(1000000, 99999999, ErrorMessage = "El documento tiene que tener 7 u 8 dígitos.")]
         public int? Documento { get; set; }
 
+        [EnumDataType(typeof(TipoSexo), ErrorMessage = "El sexo elegido no existe.")]
         public TipoSexo? Sexo { get; set; }
 
         public DateTime? FechaNacimiento { get; set; }
@@ -162,6 +163,7 @@ namespace FireForce.Shared.Services
         [StringLength(255, ErrorMessage = "La dirección no puede superar los 255 caracteres.")]
         public string? Direccion { get; set; }
 
+        [EnumDataType(typeof(TipoGrupoSanguineo), ErrorMessage = "El grupo sanguíneo elegido no existe.")]
         public TipoGrupoSanguineo? GrupoSanguineo { get; set; }
 
         [StringLength(255, ErrorMessage = "El teléfono no puede superar los 255 caracteres.")]
@@ -194,9 +196,11 @@ namespace FireForce.Shared.Services
         public EscalafonJerarquico? Grado { get; set; }
 
         [Required(ErrorMessage = "Elegí la dotación.")]
+        [EnumDataType(typeof(TipoDotaciones), ErrorMessage = "La dotación elegida no existe.")]
         public TipoDotaciones? Dotacion { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoBombero), ErrorMessage = "El estado elegido no existe.")]
         public EstadoBombero? Estado { get; set; } = EstadoBombero.CuerpoActivo;
 
         public DateTime? FechaAceptacion { get; set; }
@@ -230,6 +234,7 @@ namespace FireForce.Shared.Services
         public int? FichaId { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoCobrador), ErrorMessage = "El estado elegido no existe.")]
         public EstadoCobrador? Estado { get; set; } = EstadoCobrador.Activo;
 
         public Zona ZonasAsignadas { get; set; } = Zona.Ninguna;
@@ -244,9 +249,11 @@ namespace FireForce.Shared.Services
         public int? FichaId { get; set; }
 
         [Required(ErrorMessage = "Elegí el cargo.")]
+        [EnumDataType(typeof(GradoComisionDirectiva), ErrorMessage = "El cargo elegido no existe.")]
         public GradoComisionDirectiva? Grado { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoComisionDirectiva), ErrorMessage = "El estado elegido no existe.")]
         public EstadoComisionDirectiva? Estado { get; set; } = EstadoComisionDirectiva.Activo;
 
         public DateTime? FechaAceptacion { get; set; }
