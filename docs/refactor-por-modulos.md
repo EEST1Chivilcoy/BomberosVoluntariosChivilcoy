@@ -1,0 +1,209 @@
+# Refactor por módulos
+
+Plan para llevar todos los módulos del sistema al patrón descrito en [`CLAUDE.md`](../CLAUDE.md), con una sesión de trabajo por módulo, cada una en su propio worktree. Resume el análisis del código hecho sobre `master` en `46e16510` y las decisiones tomadas el 13 de diciembre de 2026.
+
+Una sesión de módulo lee primero las secciones 2, 4 y 7. En este documento, "PO" es el responsable de producto por parte de los bomberos.
+
+## 1. Orden y piloto
+
+El piloto son dos módulos chicos en paralelo: **Partes de vehículo** y **Sanciones y Ascensos**. Representan las dos brechas que se repiten en todo el sistema: un servicio que existe pero no cumple el patrón, y pantallas que consultan la base sin servicio. Antes del piloto hace falta una tanda 0 corta, en una sola sesión, que fija decisiones de arquitectura y deja listos unos pocos cambios compartidos. Después vienen siete módulos chicos en paralelo, luego cuatro bloques medianos o grandes en paralelo, y Salidas queda para el final, en serie, porque es el módulo más grande y consume los servicios de casi todos los demás. El refactor no necesita ningún cambio de esquema: las tandas 0 a 5 van sin migraciones, y los renombres e índices se hacen en una tanda 6, al final.
+
+| Piloto | Por qué | Qué ejercita |
+|---|---|---|
+| **Partes de vehículo** (3 pantallas, 387 líneas, servicio de 107) | Ningún otro módulo lo usa, no toca esquema y ya tiene `Form` con DataAnnotations | Pasar un servicio de contexto scoped a factory, compartir el DTO entre formulario y servicio, y validar una regla contra la base (nombre y tipo duplicados). Corrige además que editar una parte no guarda nada |
+| **Sanciones y Ascensos** (4 pantallas, 875 líneas, sin servicio propio) | Caso opuesto: EF directo en el `.razor`. Entidades propias (`Sancion`, `AscensoBombero`) | Crear el servicio desde cero, sacar `IDbContextFactory` de la pantalla y mover reglas al servicio (grado superior, fechas). Toca `BomberoService` para quitar dos métodos que ningún otro módulo usa, y Usuarios para quitar la edición del grado |
+
+Los dos pilotos comparten únicamente las líneas de registro de `Program.cs`, así que también sirven para probar el flujo de worktrees en paralelo.
+
+| Tanda | Qué | Cómo |
+|---|---|---|
+| **0. Base compartida** | Decisiones de arquitectura (sección 2) y cambios comunes (sección 4.1) | Una sesión; se mergea antes de abrir worktrees |
+| **1. Piloto** | Partes de vehículo · Sanciones y Ascensos | Dos sesiones en paralelo. Al cerrar: actualizar `CLAUDE.md` con lo aprendido y alinear Incidentes |
+| **2. Chicos y aislados** | Fuerzas intervinientes · Brigadas · Dependencias ABM · Comunicaciones · Depósito · Reportes · Licencias | Hasta siete sesiones en paralelo |
+| **3. Medianos y grandes** | Socios (bloque completo) · Vehículos · Equipos autónomos · Personal y sitio público | Cuatro sesiones en paralelo |
+| **4. Salidas** | Base → componentes → tipos de salida → impresión | Una sesión por vez |
+| **5. Cierre** | Quitar los métodos viejos de los servicios compartidos, limpiar `_Imports.razor`, Usuarios, tablero y menú | Una sesión |
+| **6. Esquema** | Renombres e índices (sección 2.1) | Una sesión, en serie, cada cambio con su migración |
+
+El piloto y el orden de las tandas están aprobados. La migración a PostgreSQL queda fuera de este plan.
+
+## 2. Decisiones de la tanda 0
+
+La tanda 0 deja el código base que estas decisiones necesitan.
+
+| Tema | Decisión |
+|---|---|
+| Interfaces y DTO | En `FireForce.Shared` |
+| Implementación de los servicios | En `FireForce.Core` |
+| Qué devuelve el servicio | DTO, nunca entidades de EF |
+| Contexto | `IDbContextFactory`, un contexto por operación, en todos los servicios. |
+| Meta de la migración | .NET 10, Blazor Web App en modo Auto, probablemente solo WebAssembly, con cada servicio expuesto como Minimal API |
+| Errores de los servicios | Un `Resultado` basado en RFC 9457 (Problem Details), con extensiones propias. Un error corta la operación y se devuelve como Problem Details. Una advertencia no corta: va en una lista dentro del resultado exitoso, con código y mensaje |
+| Autorización | `[Authorize]` en las páginas. Al pasar a Minimal API, la autorización va por endpoint |
+| Alcance de la UI | El refactor es sobre la UI actual y puede modificar todo: `Form`, validaciones, estilos. Hay un rediseño visual propuesto, sin aprobar; el refactor no lo espera |
+| Errores de funcionamiento (sección 6) | No se corrigen antes. Cada módulo se refactoriza y después se corrigen los errores que salen en sus pruebas de punta a punta |
+| Esquema | Sin migraciones en las tandas 0 a 5 |
+| Entorno por sesión | Cada worktree levanta la app en su propio puerto, por variable de entorno y sin tocar `launchSettings.json`, y usa su propia copia de `bomberos2` (por ejemplo, `bomberos2_partes`), con la cadena de conexión por user-secrets o variable de entorno |
+
+Regla que se desprende del contexto por operación: los métodos nuevos reciben ids o DTO, nunca entidades de otro servicio, y ninguna transacción cruza servicios. Hay tres lugares que dependen del contexto compartido: `PagoService` llama a `SocioService` y `CobradorService` dentro de una transacción, `MovimientoEquipoAutonomoService` llama a cuatro servicios, y `DependenciasABM` y `BrigadasABM` piden un `Bombero` y lo asignan como encargado. Si un lado pasa a factory y el otro no, falla al ejecutar, sin conflicto de merge que avise.
+
+### 2.1 Tanda 6: esquema
+
+Una sola sesión, después del cierre, en serie, cada cambio con su migración y su SQL de transformación de datos:
+
+- **Renombres:** `NumeroLibero`, `SacionArea` y los demás que aparezcan al revisar que tablas y columnas estén bien escritas, en español y en PascalCase.
+- **Índices:** los nuevos y el ajuste de los existentes. Candidatos de esta lectura: único en `(AnioNumeroParte, NumeroParte)` de Salidas, `Material.Codigo` y `FuerzaInterviniente.NombreFuerza`; cada uno exige revisar antes los duplicados en producción.
+  Los tres candidatos están aprobados. Revisados contra el backup de producción del 10 de diciembre de 2026: **sin duplicados y sin valores vacíos** en los tres. Producción tenía 1 salida, 22 materiales (todos con código) y 10 fuerzas (todas con nombre). Los datos cambian hasta la tanda 6, así que esa sesión repite estas consultas, todas de solo lectura, antes de crear cada índice:
+
+  ```sql
+  SELECT AnioNumeroParte, NumeroParte, COUNT(*) AS Veces FROM Salidas GROUP BY AnioNumeroParte, NumeroParte HAVING COUNT(*) > 1;
+  SELECT Codigo, COUNT(*) AS Veces FROM Materiales GROUP BY Codigo HAVING COUNT(*) > 1;
+  SELECT LOWER(TRIM(NombreFuerza)) AS Nombre, COUNT(*) AS Veces FROM Fuerzas GROUP BY LOWER(TRIM(NombreFuerza)) HAVING COUNT(*) > 1;
+  SELECT (SELECT COUNT(*) FROM Materiales WHERE Codigo IS NULL OR Codigo = '') AS MaterialesSinCodigo, (SELECT COUNT(*) FROM Fuerzas WHERE NombreFuerza IS NULL OR TRIM(NombreFuerza) = '') AS FuerzasSinNombre;
+  ```
+
+- **Autoría de los pagos:** agregar a `PagoSocio` una columna que apunte al usuario que aprueba o rechaza, y llenarla desde `IUsuarioActual`. El registro arranca completo desde ese momento. Es el único cambio de este plan sobre autoría: la auditoría general del sistema queda para un plan aparte.
+- **Enums: no se tocan.** `TipoDotaciones`, `Apercebimiento` y las conversiones de enum quedan fuera de este plan. Si algún día se migra a PostgreSQL, se guardan como entero con un número fijo en cada valor.
+
+## 3. Módulos: distancia al patrón y tamaño
+
+**Lógica:** reglas o EF en el `.razor`. **Servicio:** si existe y cómo recibe el contexto. **Valid.:** el servicio valida el DTO. **UI:** Ant Design con `Form`.
+
+| Módulo | Líneas `.razor` | Lógica en `.razor` | Servicio | Valid. | UI | Tamaño |
+|---|---|---|---|---|---|---|
+| Incidentes (referencia) | 1.040 | Limpia | Factory | Sí | Sí | Ajuste: DTO de salida |
+| Usuarios | 771 | Limpia | Scope propio | Sí | Sí | Chico |
+| Partes de vehículo | 387 | Poca | Scoped; falta `Editar` | Solo alta, sobre la entidad | Sí | **Chico** |
+| Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Chico** |
+| Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Chico** |
+| Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Chico** |
+| Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Chico** |
+| Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | Mediano |
+| Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
+| Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | Mediano |
+| Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | Mediano |
+| Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
+| Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | Mediano |
+| Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
+| Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
+| Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
+| Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | Mediano |
+| Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Grande** |
+| Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Grande** |
+| Salidas e impresión | ~5.600 | En todo: seis code-behind casi iguales, mapper con dos `switch` gigantes, `ImprimirCC` con EF directo | Scoped | Solo alta, sobre la entidad | Parcial; `Form` anidados | **Grande** |
+| Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | Chico |
+| Legajo | 126 | Maqueta con datos fijos | — | — | — | Tanda 0: quitar los datos fijos. El resto espera la definición del PO |
+
+Ningún servicio depende de Ant Design, `IJSRuntime` ni `NavigationManager`. La única dependencia de UI es `UsuarioActual`, que usa `AuthenticationStateProvider`; al migrar se reemplaza por otra implementación de `IUsuarioActual`.
+
+## 4. Partes compartidas que se pisan
+
+### 4.1 Cambios de la tanda 0
+
+- **Selectores compartidos.** Casi todos los módulos leen bomberos, móviles y dependencias solo para llenar un `Select`, con `BomberoViweModel` (nombre con error de tipeo) o con EF directo. Crear tres DTO de selector y un método que devuelva cada uno. Sin esto, Comunicaciones y Depósito, que corren en paralelo, agregan cada una su método a `VehiculoSalidaService.cs`.
+- **`ValidationHelper`.** Está en `FireForce.Client/Helpers` y lo usan ocho servicios: se muda junto con los servicios.
+- **`Resultado`.** Crear en `FireForce.Shared` el tipo de resultado basado en RFC 9457, con la lista de advertencias, y la forma en que una pantalla lo muestra. Ya existe un `record Resultado(bool Exitoso, string? Error, ...)` en `FireForce.Client/Services/IUsuarioService.cs`, que usa Usuarios: el tipo nuevo lo reemplaza o lleva otro nombre.
+- **Legajo.** Quitarle los datos fijos de la maqueta. Qué muestra la pantalla lo define el PO; es probable que buena parte salga de los datos que ya existen.
+- **Entorno por sesión.** Definir, probar y documentar en `CLAUDE.md` cómo una sesión elige su puerto y su copia de `bomberos2`, y cómo crea y borra esa copia. A resolver: `.claude/launch.json` está versionado y fija el puerto 5183 en cada configuración, y los user-secrets son los mismos para todos los worktrees, así que ninguno de los dos sirve tal cual para separar sesiones.
+- **PR abierto 312, "Imprimir Salida"** (`GG/fix/Imprimir_Salida`, del 26 de junio). Está 97 commits atrás, usa nombres que ya no existen y toca 24 archivos de Salidas, ocho de ellos modificados después en `master`. Al empezar la tanda 4, la sesión de Salidas revisa el PR y rescata a mano lo que sirva, reconociendo en el commit el trabajo del alumno que lo hizo. Si no hay nada útil, se cierra. No se mergea tal cual.
+
+### 4.2 Contratos congelados hasta la tanda 5
+
+Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni borrarlos. Los métodos congelados conservan el contexto scoped y el seguimiento de entidades, porque sus consumidores dependen de eso.
+
+| Servicio | Método que usan otros módulos | Quién lo usa |
+|---|---|---|
+| `IBomberoService` | `ObtenerTodosLosBomberosAsync()` | Seis formularios de Salidas, Vehículos, Dependencias, Brigadas, Licencias |
+| | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService`, `MovimientoEquipoAutonomoService` |
+| | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
+| `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
+| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
+| `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas |
+| `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
+| `IDependenciaService` | `ObtenerDependenciaPorIdAsync` | `MovimientoEquipoAutonomoService` |
+| `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
+
+### 4.3 Archivos que toca más de una sesión
+
+| Archivo | Riesgo | Regla |
+|---|---|---|
+| `FireForce.Core/Program.cs`, registros (líneas 169 a 189) | Conflicto de líneas vecinas, de resolución directa | Conservar las dos líneas, o crear un método de registro por módulo |
+| `wwwroot/css/abm.css` (5.046 líneas, secciones por módulo) | Bajo en la sección propia; medio en `modal-abm` y en el encabezado | Cada sesión toca solo su sección |
+| `Shared/MainLayout.razor` | Alto si se renombran rutas: el menú está duplicado (escritorio y móvil) y el título sale de un `if` por URL | No cambiar rutas en el refactor |
+| `_Imports.razor` | Le da a todos los `.razor` los `using` de EF, de `FireForce.Data` y de ViewModels de Salidas | No tocarlo hasta la tanda 5: quitar un `using` rompe las pantallas sin migrar |
+| `BomberosDbContext.cs` y migraciones | Choque seguro en el snapshot | Sin cambios de esquema hasta la tanda 6 |
+| `SalidasMapper.cs`, `TipoDeServicio.razor`, `SalidasViewModels.cs` | Los seis tipos de salida pasan por ahí | Salidas va en serie |
+| `BomberoService.cs` | Lo tocan Sanciones y Ascensos (quitan dos métodos) y Personal | Van en tandas distintas: 1 y 3 |
+
+### 4.4 Dependencias de orden
+
+- **Socios, Pagos, Cobranza e Imprimibles forman un bloque.** Comparten `ISocioService`, `IPagoService` e `ISaldoSocioService`, y ningún otro módulo los usa. Van en un worktree, por pasos: servicios y DTO, ABM, Pagos, Cobranza, Imprimibles.
+- **Dependencias ABM va antes que Equipos autónomos** (tandas 2 y 3).
+- **Salidas va al final:** consume los servicios de Bomberos, Vehículos y Fuerzas, que para entonces ya ofrecen DTO.
+- **Fuerzas intervinientes** no puede hacer obligatorio ni único el nombre sin una migración con SQL de datos. Queda como validación en el servicio hasta la tanda 6.
+
+## 5. Código sin uso, a borrar en la sesión de su módulo
+
+- `SancionService` y `AnimalService`: sin registrar y sin referencias.
+- `Salidas/Components/Seguro.razor` y `Deposito/MaterialesVista.razor` (ruta que nadie enlaza).
+- `Data/ViewModels/Personal/ComunicacionViewModel.cs`.
+- `IImagenService` inyectado sin uso en `BomberoService`, `CobradorService` y `ComisionDirectivaService`.
+- Métodos sin llamadores en `PagoService`, `SaldoSocioService`, `EquipoAutonomoService` y `BomberoService` (`CambiarEstado`, `BorrarBombero`).
+
+## 6. Errores de funcionamiento encontrados
+
+Todos están leídos en el código y verificados contra el archivo, salvo el de Vehículos. **Ninguno está reproducido en el navegador.** No se corrigen antes del refactor: sirven de lista de control para las pruebas de punta a punta de cada módulo, y se corrigen ahí.
+
+| Dónde | Qué pasa |
+|---|---|
+| Cobranza | `RegistrarPago.razor:116` crea el pago sin cobrador, y `PagoService.cs:150` busca el cobrador con id 0, que lanza una excepción: registrar un pago falla siempre. Las observaciones tampoco se envían |
+| Salidas, al editar | `SalidasMapper.cs:621` no carga las fuerzas intervinientes (línea comentada) y `SalidaService.cs:313` borra las que no llegan: editar una salida las elimina |
+| Salidas | Damnificados y vehículos afectados no se guardan (mapeo y sincronización comentados). Al editar móviles se guardan solo chofer, móvil y kilómetros de llegada (`SalidaService.cs:160`) |
+| Partes de vehículo | `EditarParteVehiculo.razor:339` avisa "editada exitosamente" sin llamar al servicio |
+| Equipos autónomos | Editar descarta las fechas de prueba hidráulica (`EquipoAutonomoService.cs:47`) |
+| Reportes | Los filtros de fecha son `static` (`InfoChoferes.razor:103`): se comparten entre todos los usuarios |
+| Socios | Dos métodos de `SaldoSocioService` calculan el saldo con el signo opuesto (`:88` y `:187`). **Decisión:** no se toca en este plan. El cálculo del saldo se hizo de apuro y sin revisión, y se revisa completo en otra etapa. La sesión de Socios lo lleva al patrón sin cambiar lo que calcula |
+| Pagos | Aprobar o rechazar un pago no registra quién lo hizo (`PagoService.cs:285`). **Decisión:** se registra, pero recién en la tanda 6. `ConfirmadoPor` apunta a una ficha de comisión directiva, y la pantalla la usan secretaría y administrador, que pueden no tener esa ficha |
+| Personal | Buscar por número de legajo o de documento no devuelve nada: filtra primero por nombre y después por número sobre ese resultado (`Personal.razor:480`) |
+| Ascensos | `UsuarioService.cs:262` cambia el grado sin generar un ascenso. **Regla decidida:** el grado no se edita desde Usuarios; un ascenso se hace solo por el módulo de Ascensos. Toda ficha de bombero nace con el grado más bajo (`Aspirante`) y cada cambio se carga como un ascenso, que funciona como bitácora. La sesión del piloto quita el grado del alta y de la edición de la ficha en Usuarios (`UsuarioEditar.razor` y `UsuarioService.GuardarFichaDeBomberoAsync`). Un ascenso sube un grado por vez, como en la realidad. Los bomberos ya cargados también arrancan en el grado más bajo y cargan sus ascensos a mano. En el backup de producción del 10 de diciembre de 2026 los 77 bomberos ya están en `Aspirante` y no hay ningún ascenso cargado, así que no hace falta migración de datos. Si antes del piloto alguien cambia un grado desde Usuarios, hay que decidir si se vuelve atrás con una migración de datos |
+| Incidentes | Si cambia el encargado de un móvil o de una dependencia, el anterior conserva la autoridad sobre los incidentes sin resolver y el nuevo no la tiene. **Regla decidida:** los pendientes pasan al encargado nuevo. Se resuelve al alinear Incidentes, al cierre de la tanda 1: la autoridad se comprueba contra el encargado actual del móvil o de la dependencia, sin cambio de esquema. Lo mismo vale para las tareas derivadas a una dependencia: las pendientes pasan a su encargado nuevo |
+| Incidentes | Se puede aprobar o rechazar un incidente con tareas derivadas sin terminar, y esas tareas quedan congeladas. **Regla decidida:** el servicio no deja resolver un incidente mientras tenga tareas abiertas; cada encargado cierra las suyas. Se resuelve al alinear Incidentes, al cierre de la tanda 1 |
+| Sanciones | Una sanción de tipo baja no cambia el estado del bombero. **Regla decidida:** al registrarla, el servicio pasa al bombero a estado `Baja` en la misma operación. La sanción no toca el acceso: deshabilitar al usuario queda a decisión del administrador en Usuarios, hasta que el PO defina otra cosa |
+| Vehículos (reportado, sin verificar) | Editar una embarcación intenta convertirla en móvil (`VehiculoEditar.razor:277`) |
+
+Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de persona no se puede guardar, la grilla de Pagos muestra el nombre crudo del enum, Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona.
+
+`ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
+
+### 6.1 Preguntas para el PO
+
+Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo indicado y deja la pregunta abierta.
+
+- **Sanciones:** ¿una baja por sanción le quita el acceso al usuario? Mientras tanto, lo decide el administrador en Usuarios.
+- **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
+- **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
+- **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
+- **Legajo:** ¿qué tiene que mostrar la pantalla?
+
+### 6.2 Fuera de este plan
+
+Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven.
+
+- **Migración a PostgreSQL**, y con ella la forma de guardar los enums.
+- **Auditoría general del sistema:** registrar quién hace cada acción. De este plan solo entra la autoría de los pagos, en la tanda 6.
+- **Cálculo del saldo de los socios:** revisión completa.
+- **Configuración del sistema:** no existe una tabla de configuraciones. El tope de firmas de un incidente varía y va ahí; hasta entonces queda fijo en 100 y solo en la pantalla.
+
+## 7. Verificación de cada sesión
+
+El proyecto no tiene tests. Cada sesión cierra con estos pasos:
+
+1. Compilar con `dotnet build`, sin advertencias nuevas.
+2. Buscar en el módulo: ningún `@inject IDbContextFactory` ni `using Microsoft.EntityFrameworkCore` en los `.razor`, y ningún `using` de UI en el servicio.
+3. Probar el módulo de punta a punta en el navegador integrado, con la app en el puerto de la sesión y contra su copia de `bomberos2`: un alta, una edición, un envío inválido que frene el formulario y otro que frene el servicio. Corregir los errores que salgan, incluidos los de la sección 6 que correspondan al módulo.
+4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core`.
+5. Pedir una revisión adversarial del diff antes del PR a Gemini 4 Neon (High), con el conector Gemini Sidekick (`gemini-4-neon-high`), en modo de solo lectura. El encargo lleva el diff y los requisitos con su texto original, porque Gemini no ve la conversación. Reproducir cada hallazgo antes de corregirlo.
+
+## Origen de los datos
+
+El análisis leyó completos `CLAUDE.md`, `Program.cs` e Incidentes, y los demás módulos (24.500 líneas de `.razor` y 6.200 de servicios) con una rúbrica fija y evidencia por archivo y línea. Los tamaños son estimaciones por lectura. Los números de línea corresponden a `master` en `46e16510`.

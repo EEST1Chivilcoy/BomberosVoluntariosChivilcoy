@@ -11,10 +11,11 @@ salidas/emergencias, personal (bomberos, comisión directiva, cobradores), socio
 
 Es un proyecto de aprendizaje que evolucionó de forma dispar a lo largo de los años con distintos
 estudiantes. Vas a encontrar inconsistencias: CSS repetido, lógica de negocio metida directo en
-archivos `.razor` en unos lugares y en servicios en otros. El objetivo a largo plazo es ir
-**homogeneizando y estandarizando** de a poco. Al tocar código, preferí mover lógica de negocio a
-servicios y reutilizar componentes/estilos existentes en lugar de duplicar. Ante una decisión de
-arquitectura no obvia, conviene consultar antes de propagar un patrón.
+archivos `.razor` en unos lugares y en servicios en otros. El objetivo es **homogeneizar y
+estandarizar** todos los módulos con el patrón de la sección "Patrón de un módulo", siguiendo el
+plan de [`docs/refactor-por-modulos.md`](docs/refactor-por-modulos.md). Al tocar código, mové la
+lógica de negocio a servicios y reutilizá componentes y estilos existentes en lugar de duplicar.
+Ante una decisión de arquitectura no obvia, consultá antes de propagar un patrón.
 
 **El código y la UI están en español** (identificadores, comentarios, dominio). Escribí el código
 nuevo, los comentarios y los términos de dominio en español para mantener la coherencia.
@@ -26,19 +27,70 @@ nuevo, los comentarios y los términos de dominio en español para mantener la c
   (CSS, por ejemplo) usa la suya.
 - **El código viejo no es un estándar.** Si un nombre o un patrón existente está mal, se corrige
   al tocarlo en lugar de copiarlo.
-- **Servicio separado de la pantalla.** Las reglas viven en el servicio; el componente muestra,
-  junta lo que se tipea y llama.
-- **Sin patrón repositorio.** El repositorio es el `DbContext`, que se instancia en cada servicio.
+- **Sin patrón repositorio.** El repositorio es el `DbContext`.
+
+### Patrón de un módulo
+
+Es el destino de todos los módulos. La meta es migrar a .NET 10 con Blazor Web App (probablemente
+solo WebAssembly) y exponer cada servicio como Minimal API, así que un servicio no puede depender
+de nada de la interfaz ni entregarle entidades de EF.
+
+- **Servicio separado de la pantalla.** Las reglas viven en el servicio. El `.razor` muestra,
+  junta lo que se tipea y llama: sin `IDbContextFactory`, sin consultas de EF y sin reglas de
+  negocio en `@code`.
+- **Dónde va cada cosa.** La interfaz del servicio y sus DTO, en `FireForce.Shared`. La
+  implementación, en `FireForce.Core/Services/<Módulo>`. `FireForce.Client/Services` es la
+  ubicación anterior: los servicios salen de ahí módulo por módulo.
+- **DTO de entrada y de salida.** El servicio recibe y devuelve DTO, nunca entidades. Tampoco
+  recibe entidades de otro servicio: entre servicios se pasan ids o DTO.
+- **Un contexto por operación.** El servicio inyecta `IDbContextFactory<BomberosDbContext>` y
+  crea el contexto en cada método (`await using var context = await
+  _fabrica.CreateDbContextAsync()`). En Blazor Server el contexto scoped se comparte entre todos
+  los componentes del circuito y dos cargas simultáneas terminan en "A second operation was
+  started on this context instance". Consecuencia: ninguna transacción cruza servicios.
 - **Validación doble** en formularios, en el frontend y en el backend:
   - **Frontend:** las validaciones de Ant Design (`<Form Model="..." ValidateOnChange>`), que
-    leen las Data Annotations del modelo y marcan cada campo.
+    leen las Data Annotations del DTO y marcan cada campo. El formulario envía por `OnFinish`.
   - **Backend:** el servicio valida primero el DTO con sus **Data Annotations**
     (`Validator.TryValidateObject`) y **después** aplica las reglas de negocio, que son las que
     necesitan mirar la base o el resto del dominio (un documento que no se repite, un bombero en
     actividad que no puede integrar la comisión). Nunca confía en que la pantalla ya validó.
   - El formulario y el servicio comparten el mismo DTO, así las reglas de formato se escriben
-    una sola vez. Ejemplo completo: `DatosPersonales` en `IUsuarioService.cs` y
-    `UsuarioService.CrearAsync`.
+    una sola vez.
+- **Errores como resultado, no como excepción.** Una operación devuelve un `Resultado` basado en
+  RFC 9457 (Problem Details), con extensiones propias. Un error corta la operación y viaja como
+  Problem Details. Una advertencia no corta: va en una lista dentro del resultado exitoso, con
+  código y mensaje.
+- **Autoría.** Quién hace una acción sale de `IUsuarioActual` dentro del servicio; nunca llega
+  como dato desde la pantalla.
+
+Ningún módulo cumple todavía el patrón completo. Los dos más cercanos sirven de referencia
+parcial: **Incidentes** (`IncidenteService`: contexto por operación, autoría y reglas en el
+servicio, pero devuelve entidades, lanza excepciones y vive en `FireForce.Client`) y **Usuarios**
+(`DatosPersonales` en `IUsuarioService.cs` y `UsuarioService.CrearAsync`: DTO compartido,
+validación doble y resultado sin excepciones). Lo que le falta a cada módulo está en el plan.
+
+### Reglas mientras dura el refactor
+
+Varias sesiones trabajan en paralelo, cada una en su worktree. Estas reglas evitan que se rompan
+entre sí; el detalle y el orden de las tandas están en
+[`docs/refactor-por-modulos.md`](docs/refactor-por-modulos.md).
+
+- **Sin cambios de esquema.** Ninguna migración hasta la tanda de esquema: dos sesiones que
+  generan una migración chocan en el snapshot. Antes de cerrar, confirmalo con
+  `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core`.
+- **Sin cambios de ruta** ni de entradas del menú.
+- **Firmas congeladas.** Los métodos de un servicio que usan otros módulos no se cambian ni se
+  borran hasta la tanda de cierre: el método nuevo, con DTO, se agrega al lado. La lista está en
+  el plan.
+- **Cada sesión toca su módulo.** En los archivos compartidos (`Program.cs`, `abm.css`,
+  `_Imports.razor`, `MainLayout.razor`) el cambio se limita a lo que el plan indica.
+- **No inventes reglas de negocio.** Las que están sin definir figuran en el plan como preguntas
+  para el responsable de producto, con lo que hay que hacer mientras tanto.
+- **Los errores de funcionamiento se corrigen al final del módulo**, en sus pruebas de punta a
+  punta, no antes de refactorizarlo.
+- **Revisión antes del PR.** El diff pasa por una revisión adversarial de otro modelo, en solo
+  lectura, y cada hallazgo se reproduce antes de corregirlo.
 
 ### ⚠️ La app está en producción
 
@@ -107,14 +159,17 @@ Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Co
   `_Layout.cshtml`) y servicios propios del host: `InitData` (aplica migraciones), Nominatim (geocoding),
   `CircuitHandlerService`, y las cuentas e inicio de sesión (`Services/Cuentas`, `Pages/Cuenta`).
 - **`FireForce.Client`** (`Sdk.Razor`, Razor Class Library) — la UI Blazor (`Pages`, `Components`,
-  `Shared` layouts) **y la mayoría de los servicios de dominio** (`Services/BomberoService.cs`,
-  `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá, se **registran** en
-  `FireForce.Core/Program.cs` e inyectan `BomberosDbContext` directamente. También: `Helpers`
+  `Shared` layouts) **y los servicios de dominio que todavía no pasaron al patrón**
+  (`Services/BomberoService.cs`, `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá,
+  se **registran** en `FireForce.Core/Program.cs`, y casi todos inyectan `BomberosDbContext`
+  scoped. Su destino es `FireForce.Core` (ver "Patrón de un módulo"). También: `Helpers`
   (Base64, export a Excel con ClosedXML), `Data/ViewModels` y `Data/Mappers`.
 - **`FireForce.Data`** — capa de datos EF Core: `BomberosDbContext`, `Models/` (dominio rico, agrupado
-  por área: Usuarios, Fichas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes) y `Migrations/`.
+  por área: Usuarios, Fichas, Personas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes, Otros) y
+  `Migrations/`.
 - **`FireForce.Shared`** — transversal: `Enums/` (muchísimos, con `[Display(Name=...)]`), `DTOs/`,
-  `ViewModels/`, `Extensions/` (`EnumExtensions.GetDisplayName()`) e interfaces de servicio compartidas.
+  `ViewModels/`, `Extensions/` (`EnumExtensions.GetDisplayName()`) y las interfaces de servicio. No
+  referencia a EF ni a `FireForce.Data`: por eso un DTO definido acá no puede exponer una entidad.
 
 ### Herencia TPH con discriminadores enum (lo más importante)
 
@@ -124,7 +179,8 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 - `Ficha` → `Bombero` / `ComisionDirectiva` / `Cobrador` (discriminador `TipoFicha`, tabla `Fichas`)
 - `Salida` → decenas de tipos de emergencia: `Incendio*`, `Rescate*`, `Accidente`, `MaterialPeligroso`,
   `FactorClimatico`, `ServicioEspecial*`… (discriminador `TipoDeEmergencia`)
-- `Vehiculo` → `Movil` / `Embarcacion` / `VehiculoAfectado` / `Vehiculo_Personal` (discriminador `TipoVehiculo`)
+- `Vehiculo` → `Movil` / `Embarcacion` / `VehiculoAfectado` / `VehiculoPersonal` (discriminador `TipoVehiculo`)
+- `IncidenteBase` → `IncidenteMovil` / `IncidenteDependencia` (discriminador `TipoDeIncidente`)
 - También `Seguro`, `Imagen`, `PagoSocio`.
 
 **Al agregar un subtipo nuevo:** agregá el valor al enum discriminador y registralo con
@@ -217,11 +273,13 @@ Puntos a respetar:
 
 ### Otros detalles
 
-- DbContext registrado con `AddDbContextFactory<BomberosDbContext>`; los servicios reciben el
-  `BomberosDbContext` por inyección (scoped).
+- DbContext registrado con `AddDbContextFactory<BomberosDbContext>`. Un servicio nuevo crea un
+  contexto por operación con la fábrica (ver "Patrón de un módulo"); los servicios sin migrar
+  todavía reciben el `BomberosDbContext` scoped.
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
 - Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
-  `SecretariaOrAdmin` (`secretaria` o `administrador`).
+  `SecretariaOrAdmin` (`secretaria` o `administrador`). No hay `FallbackPolicy`: **cada página
+  interna lleva su `@attribute [Authorize]`**, y una página nueva sin el atributo queda abierta.
 - **En desarrollo también se ingresa** (no existe más el modo sin login). `InitData` deja listo
   un administrador (`Login:AdministradorDeDesarrollo` en `appsettings.Development.json`) y les
   pone a todos los usuarios sin contraseña la de `Login:ContrasenaDeDesarrollo`, así se puede
