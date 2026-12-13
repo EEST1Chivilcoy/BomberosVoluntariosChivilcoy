@@ -1,70 +1,70 @@
-﻿@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@implements IDisposable
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService message
-@using FireForce.Client.Services
-@inject IBomberoService BomberoService
-
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Sanciones
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@inject ISancionService SancionService
+@inject ISelectorService Selectores
+@inject IMessageService Mensajes
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-<Form Model="SancionVM"
+<Form Model="sancion"
       Layout="FormLayout.Vertical"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
+      ValidateOnChange
+      OnFinish="GuardarAsync"
+      Loading="guardando">
+    <ErroresDelServicio Problema="@problema" />
     <Row Gutter="24">
         <AntDesign.Col Span="12">
-            <FormItem Label="📅 Fecha Desde" Required Class="modal-form-item-abm">
-                <DatePicker Mask="dd/MM/yyyy" AllowClear="false" @bind-Value="SancionVM.FechaDesde" Size="InputSize.Large" />
+            <FormItem Label="📅 Fecha desde" Class="modal-form-item-abm">
+                <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" AllowClear="false"
+                            @bind-Value="context.FechaDesde" Size="InputSize.Large" Style="width: 100%;" />
             </FormItem>
         </AntDesign.Col>
         <AntDesign.Col Span="12">
-            @if (SancionVM.TipoSancion == TipoSancion.Sancion)
+            @if (context.Tipo == TipoSancion.Sancion)
             {
-                <FormItem Label="📅 Fecha Hasta" Required Class="modal-form-item-abm">
-                    <DatePicker Mask="dd/MM/yyyy" AllowClear="false" @bind-Value="SancionVM.FechaHasta" Size="InputSize.Large" />
+                <FormItem Label="📅 Fecha hasta" Class="modal-form-item-abm">
+                    <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" AllowClear="false"
+                                @bind-Value="context.FechaHasta" Size="InputSize.Large" Style="width: 100%;" />
                 </FormItem>
             }
         </AntDesign.Col>
     </Row>
 
-
     <Row Gutter="24">
         <AntDesign.Col Span="12">
-            <FormItem Label="👤 Personal Sancionado" Required Class="modal-form-item-abm">
-                <Select TItem="BomberoViweModel"
-                        TItemValue="int"
-                        DataSource="@ListabomberosVM"
-                        @bind-Value="@SancionVM.NumeroLegajoSancionado"
-                        LabelName="@nameof(BomberoViweModel.NombreYApellido)"
-                        ValueName="@nameof(BomberoViweModel.NumeroLegajo)"
-                        Placeholder="Selecione el bombero"
+            <FormItem Label="👤 Personal sancionado" Class="modal-form-item-abm">
+                <Select TItem="BomberoParaSelector"
+                        TItemValue="int?"
+                        DataSource="@bomberos"
+                        @bind-Value="context.BomberoId"
+                        LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                        ValueName="@nameof(BomberoParaSelector.Id)"
+                        Placeholder="Seleccioná el bombero"
                         DefaultActiveFirstOption="false"
-                        AllowClear="true"
+                        AllowClear
                         EnableSearch
-                        Size="InputSize.Large">
-                </Select>
+                        Size="InputSize.Large" />
             </FormItem>
         </AntDesign.Col>
         <AntDesign.Col Span="12">
-            <FormItem Label="📋 Numero Legajo" Class="modal-form-item-abm">
-                <AntDesign.InputNumber @bind-Value="SancionVM.NumeroLegajoSancionado" Disabled Size="InputSize.Large" />
+            <FormItem Label="📋 Número de legajo" Class="modal-form-item-abm">
+                <Input TValue="string" Value="@Legajo" ReadOnly Size="InputSize.Large" />
             </FormItem>
         </AntDesign.Col>
     </Row>
 
     <Row Gutter="24">
         <AntDesign.Col Span="12">
-            <FormItem Label="🏷️ Tipo Sancion" Required Class="modal-form-item-abm">
-                <EnumSelect TEnum="TipoSancion" @bind-Value="@SancionVM.TipoSancion" Size="InputSize.Large" />
+            <FormItem Label="🏷️ Tipo de sanción" Class="modal-form-item-abm">
+                <EnumSelect TEnum="TipoSancion?" @bind-Value="context.Tipo" Size="InputSize.Large" />
             </FormItem>
         </AntDesign.Col>
         <AntDesign.Col Span="12">
-            <FormItem Label="🗂️ Área Sancion" Required Class="modal-form-item-abm">
-                <EnumSelect TEnum="AreaSancion" @bind-Value="@SancionVM.SancionArea" Size="InputSize.Large" />
+            <FormItem Label="🗂️ Área que sanciona" Class="modal-form-item-abm">
+                <EnumSelect TEnum="AreaSancion?" @bind-Value="context.Area" Size="InputSize.Large" />
             </FormItem>
         </AntDesign.Col>
     </Row>
@@ -72,109 +72,50 @@
     <Row Gutter="38">
         <AntDesign.Col Span="24">
             <FormItem Label="📝 Observación" Class="modal-form-item-abm">
-                <TextArea @bind-Value="SancionVM.Observaciones" Size="InputSize.Large" Rows="4" />
+                <TextArea @bind-Value="context.Descripcion" Size="InputSize.Large" Rows="4" />
             </FormItem>
         </AntDesign.Col>
     </Row>
     <div class="modal-footer-abm">
-        <Button Type="ButtonType.Primary" HtmlType="submit">
-            Cargar Sancion
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="guardando">
+            Cargar sanción
         </Button>
     </div>
 </Form>
 
 @code {
-	[Parameter] public EventCallback OnClose { get; set; }
-	BomberosDbContext Context;
-	public SancionViewModel SancionVM = new();
-	List<BomberoViweModel> ListabomberosVM = new();
+    /// <summary>Se invoca cuando la sanción quedó guardada.</summary>
+    [Parameter] public EventCallback OnGuardada { get; set; }
 
-	//View Model
-	public class SancionViewModel
-	{
-		public DateOnly FechaDesde { get; set; } = DateOnly.FromDateTime(DateTime.Now);
-		public DateOnly FechaHasta { get; set; } = DateOnly.FromDateTime(DateTime.Now);
-		public Bombero PersonalSancionado { get; set; }
-		public int NumeroLegajoSancionado { get; set; }
-        [Required]
-		public TipoSancion TipoSancion { get; set; }
-        [Required]
-		public AreaSancion SancionArea { get; set; }
-		public Bombero EncargadoArea { get; set; }
-		public int NumeroLegajoEncargado { get; set; }
-		public string Observaciones { get; set; }
-	}
+    private NuevaSancion sancion = new();
+    private IReadOnlyList<BomberoParaSelector> bomberos = Array.Empty<BomberoParaSelector>();
+    private Problema? problema;
+    private bool guardando;
 
-	// OnFinish
-	private async void OnFinish(EditContext editContext)
-	{
-		try
-		{
-			Bombero? BomberoSancionado = await Context.Bomberos.Where(b => b.NumeroLegajo == SancionVM.NumeroLegajoSancionado).SingleOrDefaultAsync();
+    private string? Legajo => bomberos.FirstOrDefault(b => b.Id == sancion.BomberoId)?.NumeroLegajo.ToString();
 
-			Sancion nuevaSancion = new()
-				{
-					FechaDesde = SancionVM.FechaDesde,
-					FechaHasta = SancionVM.FechaHasta,
-					PersonalSancionado = BomberoSancionado,
-					TipoSancion = SancionVM.TipoSancion,
-					SacionArea = SancionVM.SancionArea,
-					DescripcionSancion = SancionVM.Observaciones
-				};
+    protected override async Task OnInitializedAsync()
+    {
+        bomberos = await Selectores.ObtenerBomberosAsync();
+    }
 
-			await BomberoService.SancionarBombero(nuevaSancion);
-			await Init();
-			await OnClose.InvokeAsync();
-			StateHasChanged();
-			await message.SuccessAsync("La sanción fue cargada con éxito.");
-		}
-		catch (Exception e)
-		{
-			await Init();
-			StateHasChanged();
-			if (e.InnerException != null)
-				await message.ErrorAsync(e.InnerException.Message, 5);
-			else
-				await message.ErrorAsync(e.Message, 5);
-		}
-	}
+    private async Task GuardarAsync(EditContext _)
+    {
+        if (guardando)
+            return;
 
-	private void OnFinishFailed(EditContext editContext)
-	{
-		Console.WriteLine($"Failed:{JsonSerializer.Serialize(SancionVM)}");
-	}
-
-	// Init y Carga de datos
-	private async Task CargarBombero()
-	{
-		ListabomberosVM = new();
-		var bomberos = await Context.Bomberos.OrderBy(b => b.Usuario.Nombre).ToArrayAsync();
-		foreach (Bombero b in bomberos)
-		{
-			BomberoViweModel bom = new()
-				{
-					Nombre = b.Usuario.Nombre,
-					Apellido = b.Usuario.Apellido,
-					NumeroLegajo = b.NumeroLegajo
-				};
-			ListabomberosVM.Add(bom);
-		}
-	}
-
-	protected override async Task OnInitializedAsync()
-	{
-		await Init();
-	}
-
-	private async Task Init()
-	{
-		SancionVM = new();
-		Context = DbFactory.CreateDbContext();
-		await CargarBombero();
-	}
-
-	public void Dispose()
-	{
-		Context?.Dispose();
-	}
+        guardando = true;
+        try
+        {
+            var resultado = await SancionService.RegistrarAsync(sancion);
+            problema = resultado.Problema;
+            if (resultado.Exitoso)
+                await OnGuardada.InvokeAsync();
+            Mensajes.Mostrar(resultado, "Sanción registrada.");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
 }
