@@ -85,7 +85,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | **Hecho** (tanda 2) |
 | Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | **Hecho** (tanda 2) |
 | Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | **Hecho** (tanda 2) |
-| Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
+| Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | **Hecho** (tanda 3) |
 | Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
 | Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
 | Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
@@ -120,13 +120,13 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | Servicio | Método que usan otros módulos | Quién lo usa |
 |---|---|---|
 | `IBomberoService` | `ObtenerTodosLosBomberosAsync()` | Seis formularios de Salidas, Vehículos, Dependencias, Brigadas, Licencias |
-| | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService`, `MovimientoEquipoAutonomoService` |
+| | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService` |
 | | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
 | `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
-| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos. Son los tres métodos que le quedan a la interfaz vieja: el alta, la edición y el estado de las unidades pasaron a `IVehiculoService` |
+| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Sin llamadores desde la tanda 3: Equipos autónomos toma las unidades de `ISelectorService`. Con el método de arriba, son los tres que le quedan a la interfaz vieja: el alta, la edición y el estado de las unidades pasaron a `IVehiculoService`. Los dos sin llamadores se borran en la tanda 5 |
 | `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
-| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | `MovimientoEquipoAutonomoService`, `MovimientoCrearEquipoAutonomo`. Es lo único que queda del servicio anterior; Dependencias usa `IDependenciaAbmService` |
+| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | Sin llamadores desde la tanda 3: Equipos autónomos toma las dependencias de `ISelectorService`. Es lo único que queda del servicio anterior y se borra en la tanda 5; Dependencias usa `IDependenciaAbmService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
 | | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
 
@@ -218,6 +218,8 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
 
+**Corregidos en Equipos autónomos (tanda 3):** editar un equipo descartaba las fechas de prueba hidráulica; ahora las guarda, sin pisar las que un movimiento cambió mientras el formulario estaba abierto.
+
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
@@ -243,6 +245,8 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
 - **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
 - **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
+- **Equipos autónomos:** ¿un equipo dado de baja puede volver a moverse? Mientras tanto, se permite cualquier movimiento salvo desde prueba hidráulica, que solo admite la baja o la vuelta al stock, como antes.
+- **Equipos autónomos:** ¿el número de serie se puede repetir? Mientras tanto, no se controla.
 
 ### 6.2 Fuera de este plan
 
