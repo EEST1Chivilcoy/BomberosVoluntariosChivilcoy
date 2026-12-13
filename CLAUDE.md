@@ -155,8 +155,12 @@ de nada de la interfaz ni entregarle entidades de EF.
     actualizadas.
     El bloqueo es una consulta cruda que devuelve un valor de la fila
     (`context.Database.SqlQuery<int>($"SELECT XId AS Value FROM Tabla WHERE XId = {id} FOR UPDATE")`):
-    si no devuelve nada, el registro no existe. La usan también Dependencias (el encargado y los
-    integrantes) y Comunicaciones (editar, borrar y desasignar un equipo).
+    si no devuelve nada, el registro no existe. Tiene que ser la primera lectura de la
+    transacción: con el aislamiento de MySQL, una lectura anterior fija la foto de los datos y
+    las siguientes ven valores viejos aunque hayan esperado el bloqueo. Lo que no lee esa fila
+    (quién está usando el sistema, por ejemplo) va antes de abrir la transacción. La usan también
+    Dependencias, Comunicaciones, Equipos autónomos, Socios, Vehículos y Salidas: antes de
+    renombrar una tabla o una columna, buscá `SqlQuery` y `ExecuteSql`, que el compilador no revisa.
   - **Un valor que la pantalla muestra y la persona edita** (el stock de un material): el DTO
     trae el valor leído al abrir el formulario (`StockAlAbrir`) y el `ExecuteUpdateAsync` se
     condiciona a ese valor, así el guardado no pisa un cambio hecho mientras tanto.
