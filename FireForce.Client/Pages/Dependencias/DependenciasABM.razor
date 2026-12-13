@@ -1,21 +1,17 @@
 ﻿@page "/fire-force/Dependencias"
-@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IDependenciaService DependenciaService
-@inject IBomberoService BomberoService
-@inject IMessageService MessageService
-
-@using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Dependencias
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IDependenciaAbmService DependenciaService
+@inject ISelectorService Selectores
+@inject IMessageService Mensajes
+@inject ILogger<DependenciasABM> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
 
 <div class="abm-page abm-page--titulo-acciones abm-page--dependencias">
     <div class="abm-container">
@@ -36,7 +32,7 @@
                 </div>
                 <div class="actions-row">
                     <Button Class="modern-button add-button"
-                            OnClick="() => VerAñadirDependencia()"
+                            OnClick="AbrirAlta"
                             Icon="plus"
                             Size="ButtonSize.Large">
                         Nueva Dependencia
@@ -44,10 +40,11 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="@DependenciaViewModels"
-                       PageSize="@_pageSize"
+                <Table DataSource="@_dependencias"
+                       TItem="DependenciaParaLista"
+                       PageSize="5"
                        Responsive
-                       TItem="DependenciaViewModelTable"
+                       Loading="_cargando"
                        ScrollX="800px">
                     <ColumnDefinitions Context="dependencia">
                         <PropertyColumn Title="👤 Nombre"
@@ -61,19 +58,24 @@
                                         Sortable
                                         Width="200px" />
 
+                        <PropertyColumn Title="👥 Integrantes"
+                                        Property="d => d.CantidadDeIntegrantes"
+                                        Sortable
+                                        Width="120px" />
+
                         <ActionColumn Title="⚙️ Acciones"
                                       Align=ColumnAlign.Center
                                       Width="180px"
                                       Fixed="ColumnFixPlacement.Right">
                             <Space>
                                 <SpaceItem>
-                                    <Button OnClick="() => VerDetalleDependencia(dependencia.Id)">
+                                    <Button OnClick="() => AbrirIntegrantes(dependencia.Id)">
                                         <Icon Type="team" />
                                     </Button>
                                 </SpaceItem>
                                 <SpaceItem>
                                     <Popconfirm Title="¿Eliminar esta dependencia?"
-                                                OnConfirm="() => BorrarDependencia(dependencia.Id)"
+                                                OnConfirm="() => EliminarAsync(dependencia.Id)"
                                                 OkText="Si"
                                                 CancelText="No">
                                         <Button Danger>
@@ -83,7 +85,7 @@
                                 </SpaceItem>
                                 <SpaceItem>
                                     <Button Type="@ButtonType.Primary"
-                                            OnClick="() => VerEditarDependencia(dependencia.Id)"
+                                            OnClick="() => AbrirEdicionAsync(dependencia.Id)"
                                             Ghost>
                                         <Icon Type="edit" />
                                     </Button>
@@ -97,328 +99,193 @@
     </div>
 </div>
 
-@*Modal para Añadir Dependencias con diseño de Dependencias*@
-<Modal Footer="null" Visible="_modalAgregarVisible"
-       Title="Añadir Dependencia"
-       Width="@("100%")"
-       Style="max-width: 800px;"
-       OnCancel="CerrarAgregar"
-       DestroyOnClose
-       Centered
-       WrapClassName="modal-abm modal-crear-dependencia">
-    <div class="modal-content-abm">
-        <Form OnFinish="AddDependencia" Model="newDependencia" Layout="FormLayout.Vertical">
-            <Row Gutter="16">
-                <AntDesign.Col Span="16">
-                    <FormItem Label="Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="newDependencia.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="8">
-                    <FormItem Label="Encargado" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="BomberoViweModel"
-                                DataSource="@bomberosTodosViewModel"
-                                @bind-Value="newDependencia.Encargado"
-                                LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
-                                Placeholder="Seleccione un bombero"
-                                DefaultActiveFirstOption="false"
-                                AllowClear="true"
-                                EnableSearch
-                                Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Class="boton-agregar" HtmlType="submit">
-                    Agregar
-                </Button>
-            </div>
-        </Form>
-    </div>
-</Modal>
-
-@*Modal para Editar Dependencias con diseño de Dependencias*@
-<Modal Footer="null" Visible="_modalEditarVisible"
-       Title="Editar Dependencia"
-       Width="@("100%")"
-       Style="max-width: 800px;"
-       OnCancel="CerrarEditar"
-       DestroyOnClose
-       Centered
-       WrapClassName="modal-abm modal-crear-dependencia">
-    <div class="modal-content-abm">
-        <Form OnFinish="EditDependencia" Model="selDependencia" Layout="FormLayout.Vertical">
-            <Row Gutter="16">
-                <AntDesign.Col Span="16">
-                    <FormItem Label="Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="selDependencia.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="8">
-                    <FormItem Label="Encargado" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="BomberoViweModel"
-                                DataSource="@bomberosTodosViewModel"
-                                @bind-Value="selDependencia.Encargado"
-                                LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
-                                Placeholder="Seleccione un bombero"
-                                DefaultActiveFirstOption="false"
-                                AllowClear="true"
-                                EnableSearch
-                                Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Class="boton-agregar" HtmlType="submit">
-                    Editar
-                </Button>
-            </div>
-        </Form>
-    </div>
-</Modal>
-
-@if (_modalDetallesVisible)
+@if (_datos is not null)
 {
-    <BomberosDependencia DependenciaId="@IdDependenciaSel" ExternalVisible="_modalDetallesVisible" OnClose="() => _modalDetallesVisible = false"></BomberosDependencia>
+    <Modal Footer="null"
+           Visible="true"
+           Title="@(_idEnEdicion is null ? "Añadir Dependencia" : "Editar Dependencia")"
+           Width="@("100%")"
+           Style="max-width: 800px;"
+           OnCancel="CerrarFormulario"
+           DestroyOnClose
+           Centered
+           WrapClassName="modal-abm modal-crear-dependencia">
+        <div class="modal-content-abm">
+            <Form Model="@_datos"
+                  Layout="FormLayout.Vertical"
+                  ValidateOnChange
+                  OnFinish="GuardarAsync"
+                  Loading="_guardando">
+                <ErroresDelServicio Problema="@_problema" />
+                <Row Gutter="16">
+                    <AntDesign.Col Span="16">
+                        <FormItem Label="Nombre" Class="modal-form-item-abm">
+                            <Input @bind-Value="@context.Nombre" Size="InputSize.Large" />
+                        </FormItem>
+                    </AntDesign.Col>
+                    <AntDesign.Col Span="8">
+                        <FormItem Label="Encargado" Class="modal-form-item-abm">
+                            <Select TItem="BomberoParaSelector"
+                                    TItemValue="int?"
+                                    DataSource="@_bomberos"
+                                    @bind-Value="@context.EncargadoId"
+                                    LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                                    ValueName="@nameof(BomberoParaSelector.Id)"
+                                    Placeholder="Seleccioná un bombero"
+                                    DefaultActiveFirstOption="false"
+                                    AllowClear
+                                    EnableSearch
+                                    Size="InputSize.Large" />
+                        </FormItem>
+                    </AntDesign.Col>
+                </Row>
+                <div class="modal-footer-abm">
+                    <Button Class="boton-agregar" HtmlType="submit" Loading="_guardando">
+                        @(_idEnEdicion is null ? "Agregar" : "Guardar")
+                    </Button>
+                </div>
+            </Form>
+        </div>
+    </Modal>
+}
+
+@if (_idIntegrantes is int idIntegrantes)
+{
+    <BomberosDependencia DependenciaId="@idIntegrantes" OnClose="CerrarIntegrantesAsync" />
 }
 
 @code {
-    // Lista con todos los bomberos
-    private List<Bombero> bomberosTodos = new();
+    private IReadOnlyList<DependenciaParaLista> _dependencias = Array.Empty<DependenciaParaLista>();
+    private IReadOnlyList<BomberoParaSelector> _bomberos = Array.Empty<BomberoParaSelector>();
+    private bool _cargando = true;
 
-    // Lista con todos los bomberos en formato ViewModel
-    private List<BomberoViweModel> bomberosTodosViewModel = new();
+    // Formulario de alta o edición: abierto mientras _datos no es null.
+    private DatosDeDependencia? _datos;
+    private int? _idEnEdicion;
+    private Problema? _problema;
+    private bool _guardando;
 
-    // Variables
-    private DependenciaViewModelTable newDependencia = new();
-    private DependenciaViewModelTable selDependencia = new();
-    private string? TitleDependenciaSel;
-    private int IdDependenciaSel;
-
-    // Modals
-    private bool _modalAgregarVisible = false;
-    private bool _modalDetallesVisible = false;
-    private bool _modalEditarVisible = false;
-
-    // Lista de Dependencias
-    private List<Dependencia> Dependencias = new List<Dependencia>();
-
-    // Variables de Tamaño de la Tabla
-    int _pageIndex = 1;
-    int _pageSize = 5;
-
-
-    // Lista de ViewModels de Dependencia
-    private List<DependenciaViewModelTable> DependenciaViewModels = new List<DependenciaViewModelTable>();
-
-    public class DependenciaViewModelTable
-    {
-        public int Id { get; set; }
-        public string Nombre { get; set; } = null!;
-        public string? EncargadoApellidoYNombre { get; set; }
-        public BomberoViweModel Encargado { get; set; } = null!;
-    }
+    // Ventana de integrantes: abierta mientras tiene el id de la dependencia.
+    private int? _idIntegrantes;
 
     protected override async Task OnInitializedAsync()
     {
-        bomberosTodos = await BomberoService.ObtenerTodosLosBomberosAsync() ?? new();
-        bomberosTodosViewModel = bomberosTodos.ToBomberoViewModelList() ?? new List<BomberoViweModel>();
-        await CargarDependencias();
-    }
-
-    private async Task CargarDependencias()
-    {
-        Dependencias = await DependenciaService.ObtenerTodasLasDependenciasAsync() ?? new();
-
-        // Reconstruir SIEMPRE el listado mapeado (si se corta antes, la tabla
-        // retiene filas viejas al borrar la última dependencia). Una base sin
-        // dependencias es un estado normal: la tabla muestra "No hay datos".
-        DependenciaViewModels = Dependencias.Select(d => new DependenciaViewModelTable
-        {
-            Id = d.DependenciaId,
-            Nombre = d.NombreDependencia,
-            EncargadoApellidoYNombre = d.Encargado != null
-                ? $"{d.Encargado.Usuario.Apellido}, {d.Encargado.Usuario.Nombre}"
-                : "Sin Encargado"
-        }).ToList();
-    }
-
-    private async Task AddDependencia()
-    {
-        if (newDependencia.Encargado?.NumeroLegajo is not int legajo)
-        {
-            MessageService.Error("No se ha seleccionado un encargado. Por favor, elija un encargado antes de continuar.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(newDependencia.Nombre))
-        {
-            MessageService.Error("El nombre de la dependencia no puede estar vacío.");
-            return;
-        }
-
         try
         {
-            Bombero BomberoEncargado = await BomberoService.ObtenerBomberoObjetoPorLegajoAsync(legajo);
-            if (BomberoEncargado == null)
+            _bomberos = await Selectores.ObtenerBomberosAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bomberos");
+        }
+
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        try
+        {
+            _dependencias = await DependenciaService.ObtenerTodasAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las dependencias");
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void AbrirAlta()
+    {
+        _idEnEdicion = null;
+        _problema = null;
+        _datos = new DatosDeDependencia();
+    }
+
+    private async Task AbrirEdicionAsync(int id)
+    {
+        try
+        {
+            var resultado = await DependenciaService.ObtenerParaEditarAsync(id);
+            if (!resultado.Exitoso)
             {
-                MessageService.Error("El encargado seleccionado no es válido.");
+                Mensajes.Mostrar(resultado);
+                await CargarAsync();
                 return;
             }
 
-            var dependencia = new Dependencia
-            {
-                NombreDependencia = newDependencia.Nombre,
-                Encargado = BomberoEncargado
-            };
-
-            await DependenciaService.AgregarDependenciaAsync(dependencia);
+            _idEnEdicion = id;
+            _problema = null;
+            _datos = resultado.Valor;
         }
         catch (Exception ex)
         {
-            MessageService.Error($"No se pudo guardar la dependencia: {ex.Message}");
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la dependencia");
         }
-
-        newDependencia = new DependenciaViewModelTable();
-        _modalAgregarVisible = false;
-        await CargarDependencias();
-        MessageService.Success("Dependencia añadida correctamente.");
     }
 
-    private async Task EditDependencia()
+    private void CerrarFormulario()
     {
-        if (selDependencia.Encargado?.NumeroLegajo is not int legajo)
-        {
-            MessageService.Error("No se ha seleccionado un encargado. Por favor, elija un encargado antes de continuar.");
-            return;
-        }
+        _datos = null;
+        _idEnEdicion = null;
+    }
 
-        if (string.IsNullOrWhiteSpace(selDependencia.Nombre))
-        {
-            MessageService.Error("El nombre de la dependencia no puede estar vacío.");
+    private async Task GuardarAsync(EditContext _)
+    {
+        if (_guardando || _datos is null)
             return;
-        }
-
-        if (selDependencia.Id <= 0)
-        {
-            MessageService.Error("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
+        _guardando = true;
 
         try
         {
-            var BomberoEncargado = await BomberoService.ObtenerBomberoObjetoPorLegajoAsync(legajo);
-            if (BomberoEncargado == null)
+            IResultado resultado = _idEnEdicion is int id
+                ? await DependenciaService.EditarAsync(id, _datos)
+                : await DependenciaService.AgregarAsync(_datos);
+            _problema = resultado.Problema;
+
+            var exito = _idEnEdicion is null ? "Dependencia añadida." : "Dependencia editada.";
+            // Si la dependencia se borró mientras el formulario estaba abierto, no hay nada que corregir.
+            if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
             {
-                MessageService.Error("El encargado seleccionado no es válido.");
-                return;
+                CerrarFormulario();
+                await CargarAsync();
             }
-
-            var dependencia = new Dependencia
-            {
-                DependenciaId = selDependencia.Id,
-                NombreDependencia = selDependencia.Nombre,
-                Encargado = BomberoEncargado
-            };
-
-            await DependenciaService.EditarDependenciaAsync(dependencia);
+            Mensajes.Mostrar(resultado, exito);
         }
         catch (Exception ex)
         {
-            MessageService.Error($"No se pudo editar la dependencia: {ex.Message}");
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la dependencia");
         }
-
-        _modalEditarVisible = false;
-        await CargarDependencias();
-        MessageService.Success("Dependencia editada correctamente.");
+        finally
+        {
+            _guardando = false;
+        }
     }
 
-    private void VerAñadirDependencia()
-    {
-        if (bomberosTodos.Count == 0)
-        {
-            MessageService.Error("No hay bomberos disponibles para asignar como encargado.");
-            return;
-        }
-
-        newDependencia = new DependenciaViewModelTable();
-        _modalAgregarVisible = true;
-    }
-
-    private async Task VerEditarDependencia(int id)
-    {
-        if (id <= 0)
-        {
-            MessageService.Error("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
-
-        var Dependencia = await DependenciaService.ObtenerDependenciaPorIdAsync(id);
-
-        if (Dependencia == null)
-        {
-            MessageService.Error("Error al intentar editar la dependencia: No se encontró.");
-            return;
-        }
-
-        var encargado = bomberosTodosViewModel.FirstOrDefault(b => b.NumeroLegajo == Dependencia.Encargado?.NumeroLegajo);
-
-        if (encargado == null)
-        {
-            MessageService.Error("Error al intentar editar la dependencia: No se encontró un encargado válido.");
-            return;
-        }
-
-        selDependencia = new DependenciaViewModelTable
-        {
-            Id = Dependencia.DependenciaId,
-            Nombre = Dependencia.NombreDependencia,
-            Encargado = encargado
-        };
-
-        _modalEditarVisible = true;
-    }
-
-    private async Task VerDetalleDependencia(int id)
-    {
-        var Dependencia = await DependenciaService.ObtenerDependenciaPorIdAsync(id);
-        if (Dependencia != null!)
-        {
-            TitleDependenciaSel = Dependencia.NombreDependencia;
-            IdDependenciaSel = Dependencia.DependenciaId;
-            _modalDetallesVisible = true;
-        }
-        else
-            MessageService.Error("Error al abrir la dependencia: No se encontró.");
-    }
-
-    private async Task BorrarDependencia(int id)
+    private async Task EliminarAsync(int id)
     {
         try
         {
-            await DependenciaService.EliminarDependenciaAsync(id);
+            var resultado = await DependenciaService.EliminarAsync(id);
+            if (resultado.Exitoso)
+                await CargarAsync();
+            Mensajes.Mostrar(resultado, "Dependencia eliminada.");
         }
         catch (Exception ex)
         {
-            MessageService.Error($"No se pudo eliminar la dependencia: {ex.Message}");
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo eliminar la dependencia");
         }
-
-        await CargarDependencias();
-        MessageService.Success("Dependencia eliminada correctamente.");
     }
 
-    private void CerrarAgregar()
-    {
-        _modalAgregarVisible = false;
-    }
+    private void AbrirIntegrantes(int id) => _idIntegrantes = id;
 
-    private void CerrarEditar()
+    private async Task CerrarIntegrantesAsync()
     {
-        _modalEditarVisible = false;
+        _idIntegrantes = null;
+        await CargarAsync();
     }
 }
