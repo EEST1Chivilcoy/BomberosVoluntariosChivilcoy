@@ -244,7 +244,7 @@ switch ($Comando) {
 
     'sql' {
         $base = Get-BaseDeSesion $Nombre
-        if (-not $Consulta) { throw 'Indicá la consulta, entre comillas.' }
+        if ([string]::IsNullOrWhiteSpace($Consulta)) { throw 'Indicá la consulta, entre comillas.' }
         if (-not (Test-Base $base)) { throw "No existe $base. Creala con: sesion.ps1 crear $Nombre" }
         $partes = Get-PartesDeCadena (Get-CadenaDeConexion)
         $mysql = Get-Herramienta @('mariadb', 'mysql')

@@ -229,7 +229,7 @@ Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven
 - **Migración a PostgreSQL**, y con ella la forma de guardar los enums.
 - **Auditoría general del sistema:** registrar quién hace cada acción. De este plan solo entra la autoría de los pagos, en la tanda 6.
 - **Cálculo del saldo de los socios:** revisión completa.
-- **Configuración del sistema:** no existe una tabla de configuraciones. El tope de firmas de un incidente varía y va ahí; hasta entonces queda fijo en 100 y solo en la pantalla.
+- **Configuración del sistema:** no existe una tabla de configuraciones. El tope de firmas de un incidente varía y va ahí; hasta entonces queda fijo en 100, en el DTO de la resolución (lo validan la pantalla y el servicio).
 
 ## 7. Verificación de cada sesión
 

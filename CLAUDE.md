@@ -111,11 +111,16 @@ de nada de la interfaz ni entregarle entidades de EF.
   `catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))`
   (`FireForce.Core/Services/Comun`) devuelve el mismo `Conflicto`.
 - **Concurrencia sin columna de versión.** Cuando una regla depende de un valor que otro puede
-  cambiar mientras tanto (el grado de un bombero, el estado de un incidente), la actualización
-  va dentro de una transacción con un `ExecuteUpdateAsync` condicionado al valor que se leyó; si
-  no actualiza ninguna fila, no se guarda nada y se devuelve un `Conflicto` con un código propio,
-  con el que la pantalla sabe que tiene que recargar. Ejemplos: `AscensoService.RegistrarAsync`
-  e `IncidenteService.ResolverAsync`.
+  cambiar mientras tanto, hay dos recetas, las dos dentro de una transacción:
+  - **Un solo valor** (el grado de un bombero): un `ExecuteUpdateAsync` condicionado al valor que
+    se leyó. Si no actualiza ninguna fila, no se guarda nada y se devuelve un `Conflicto` con un
+    código propio, con el que la pantalla sabe que tiene que recargar
+    (`AscensoService.RegistrarAsync`).
+  - **Varias operaciones sobre el mismo registro** (aprobar, derivar y cambiar una tarea de un
+    incidente): cada una bloquea primero la fila con `SELECT ... FOR UPDATE` y recién después
+    comprueba y guarda. Así se hacen de a una, siempre en el mismo orden, y no se trancan entre
+    sí (`IncidenteService.BloquearIncidenteAsync`). No depende de cómo cuenta MySQL las filas
+    actualizadas.
 - **Selectores compartidos.** Para llenar un `Select` de bomberos, móviles o dependencias se usa
   `ISelectorService` (`FireForce.Shared/Services`), que devuelve DTO. Un filtro propio de un
   módulo se aplica sobre esa lista o va en un método del servicio del módulo.
