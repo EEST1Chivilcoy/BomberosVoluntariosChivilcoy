@@ -84,8 +84,9 @@
     }
 
     /// <summary>
-    /// Carga los integrantes y los candidatos. Devuelve <c>false</c> si no se pudo; si la brigada
-    /// ya no existe, además avisa y cierra el modal.
+    /// Carga los integrantes y los candidatos. Devuelve <c>false</c> solo si la brigada ya no
+    /// existe: en ese caso avisa y cierra el modal. Un error inesperado se avisa y devuelve
+    /// <c>true</c>, para que quien llamó igual muestre el resultado de su operación.
     /// </summary>
     private async Task<bool> CargarAsync()
     {
@@ -101,17 +102,18 @@
                 return true;
             }
 
+            var noEncontrada = resultado.Problema?.Codigo == CodigosDeBrigadas.NoEncontrada;
             _integrantes = Array.Empty<IntegranteDeBrigada>();
             _candidatos = Array.Empty<IntegranteDeBrigada>();
             Mensajes.Mostrar(resultado);
-            if (resultado.Problema?.Codigo == CodigosDeBrigadas.NoEncontrada && AlNoEncontrarla.HasDelegate)
+            if (noEncontrada && AlNoEncontrarla.HasDelegate)
                 await AlNoEncontrarla.InvokeAsync();
-            return false;
+            return !noEncontrada;
         }
         catch (Exception ex)
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los integrantes de la brigada");
-            return false;
+            return true;
         }
         finally
         {
