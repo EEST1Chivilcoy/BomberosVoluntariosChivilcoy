@@ -304,8 +304,10 @@
         }
         catch (Exception ex)
         {
-            if (numero == cargaActual)
-                Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el personal");
+            // Una carga que ya quedó vieja no cuenta como falla: la que vino después manda.
+            if (numero != cargaActual)
+                return true;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el personal");
             return false;
         }
         finally
