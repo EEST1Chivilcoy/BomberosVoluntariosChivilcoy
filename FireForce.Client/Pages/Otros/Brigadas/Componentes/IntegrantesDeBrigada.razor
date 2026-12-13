@@ -55,6 +55,12 @@
     /// <summary>La brigada cuyos integrantes se muestran.</summary>
     [Parameter] public int BrigadaId { get; set; }
 
+    /// <summary>
+    /// Se llama si la brigada ya no existe (otra persona la borró), para cerrar el modal y
+    /// recargar la lista de brigadas.
+    /// </summary>
+    [Parameter] public EventCallback AlNoEncontrarla { get; set; }
+
     private IReadOnlyList<IntegranteDeBrigada> _integrantes = Array.Empty<IntegranteDeBrigada>();
     private IReadOnlyList<IntegranteDeBrigada> _candidatos = Array.Empty<IntegranteDeBrigada>();
     private List<int> _seleccionados = new();
@@ -65,33 +71,47 @@
     int _pageIndex = 1;
     int _pageSize = 5;
 
+    // La brigada que ya se cargó: el padre se vuelve a dibujar (por ejemplo, al cerrar el modal)
+    // y eso no tiene que volver a consultar ni repetir los avisos.
+    private int? _brigadaCargada;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (_brigadaCargada == BrigadaId)
+            return;
+        _brigadaCargada = BrigadaId;
         await CargarAsync();
     }
 
-    private async Task CargarAsync()
+    /// <summary>
+    /// Carga los integrantes y los candidatos. Devuelve <c>false</c> si no se pudo; si la brigada
+    /// ya no existe, además avisa y cierra el modal.
+    /// </summary>
+    private async Task<bool> CargarAsync()
     {
         _cargando = true;
         try
         {
             var resultado = await BrigadaService.ObtenerIntegrantesAsync(BrigadaId);
+            _seleccionados = new();
             if (resultado.Valor is { } brigada)
             {
                 _integrantes = brigada.Integrantes;
                 _candidatos = brigada.Candidatos;
+                return true;
             }
-            else
-            {
-                _integrantes = Array.Empty<IntegranteDeBrigada>();
-                _candidatos = Array.Empty<IntegranteDeBrigada>();
-                Mensajes.Mostrar(resultado);
-            }
-            _seleccionados = new();
+
+            _integrantes = Array.Empty<IntegranteDeBrigada>();
+            _candidatos = Array.Empty<IntegranteDeBrigada>();
+            Mensajes.Mostrar(resultado);
+            if (resultado.Problema?.Codigo == CodigosDeBrigadas.NoEncontrada && AlNoEncontrarla.HasDelegate)
+                await AlNoEncontrarla.InvokeAsync();
+            return false;
         }
         catch (Exception ex)
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los integrantes de la brigada");
+            return false;
         }
         finally
         {
@@ -109,7 +129,9 @@
         {
             var cantidad = _seleccionados.Count;
             var resultado = await BrigadaService.AgregarIntegrantesAsync(BrigadaId, _seleccionados);
-            await CargarAsync();
+            // Si la brigada ya no existe, la recarga avisa y cierra el modal: no hace falta otro aviso.
+            if (!await CargarAsync())
+                return;
             Mensajes.Mostrar(resultado, cantidad == 1 ? "Se agregó 1 bombero a la brigada." : $"Se agregaron {cantidad} bomberos a la brigada.");
         }
         catch (Exception ex)
@@ -131,7 +153,8 @@
         try
         {
             var resultado = await BrigadaService.QuitarIntegranteAsync(BrigadaId, bomberoId);
-            await CargarAsync();
+            if (!await CargarAsync())
+                return;
             Mensajes.Mostrar(resultado, "Bombero quitado de la brigada.");
         }
         catch (Exception ex)

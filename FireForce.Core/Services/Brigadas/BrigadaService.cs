@@ -235,6 +235,15 @@ namespace FireForce.Core.Services.Brigadas
                 // Otra persona agregó a alguno de ellos entre la comprobación y el guardado.
                 return YaIntegra(Array.Empty<string>());
             }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsReferenciaInexistente(ex))
+            {
+                // Otra persona borró la brigada o alguno de los bomberos entre la comprobación y el
+                // guardado: se averigua cuál, con un contexto nuevo (este tiene las altas que fallaron).
+                await using var otro = await _fabrica.CreateDbContextAsync();
+                if (!await otro.Brigadas.AnyAsync(b => b.BrigadaId == brigadaId))
+                    return NoEncontrada();
+                return Problema.ReglaDeNegocio(CodigosDeBrigadas.BomberoInexistente, "Alguno de los bomberos elegidos ya no existe. Recargá la lista.");
+            }
 
             await RegistrarAutoriaAsync($"agregó {ids.Count} integrantes a", brigadaId);
 

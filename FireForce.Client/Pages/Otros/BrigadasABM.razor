@@ -125,7 +125,7 @@
        Width="800"
        WrapClassName="modal-abm modal-crear-brigada">
     <div class="modal-content-abm">
-        <IntegrantesDeBrigada BrigadaId="@_brigadaSeleccionada" />
+        <IntegrantesDeBrigada BrigadaId="@_brigadaSeleccionada" AlNoEncontrarla="CerrarModalesAsync" />
     </div>
 </Modal>
 
@@ -171,6 +171,7 @@
     {
         _modalAñadirVisible = false;
         _modalEditarVisible = false;
+        _modalIntegrantesVisible = false;
         await CargarAsync();
     }
 
