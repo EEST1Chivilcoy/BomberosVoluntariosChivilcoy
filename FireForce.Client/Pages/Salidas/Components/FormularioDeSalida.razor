@@ -37,7 +37,8 @@ else
                 </p>
             </div>
 
-            <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)" Class="custom-tabs">
+            @* Al recargar la salida después de guardar, las pestañas se arman de nuevo con los datos nuevos. *@
+            <Tabs @key="Model" ActiveKey="@activeTab" OnChange="@(key => activeTab = key)" Class="custom-tabs">
                 <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
                     <DatosGenerales Model="@Model" />
                 </TabPane>
@@ -86,7 +87,7 @@ else
 
             @if (guardada is not null)
             {
-                <ImprimirModal AnioNumeroParte="@guardada.Anio" NumeroParte="@guardada.Numero" />
+                <ImprimirModal @key="guardada" AnioNumeroParte="@guardada.Anio" NumeroParte="@guardada.Numero" />
             }
         </div>
     </Form>
@@ -129,7 +130,9 @@ else
 
             var nuevo = CrearDatos();
             nuevo.AnioNumeroParte = AnioSalida > 0 ? AnioSalida.Value : DateTime.Now.Year;
-            nuevo.NumeroParte = NumeroSalida > 0 ? NumeroSalida.Value : await SalidaService.ObtenerProximoNumeroAsync(nuevo.AnioNumeroParte);
+            // Sin un número en la ruta, el servicio asigna el siguiente libre al guardar: así dos
+            // altas abiertas a la vez no chocan por el mismo número.
+            nuevo.NumeroParte = NumeroSalida > 0 ? NumeroSalida.Value : 0;
             Model = nuevo;
         }
         catch (Exception ex)

@@ -108,16 +108,16 @@
                         <Row Gutter="16">
                             <AntDesign.Col Span="12">
                                 <FormItem Label="Fuerza que lo trasladó" Class="modal-form-item-abm">
+                                    @* El valor es la fuerza misma: las que se agregan en este formulario
+                                       todavía no tienen id y no se distinguirían por él. *@
                                     <Select TItem="FuerzaEnSalida"
-                                            TItemValue="int?"
+                                            TItemValue="FuerzaEnSalida"
                                             DataSource="@Model.FuerzasIntervinientes"
-                                            @bind-Value="@Damnificado.FuerzaIntervinienteId"
-                                            ValueName="@nameof(FuerzaEnSalida.Id)"
+                                            @bind-Value="@Damnificado.FuerzaInterviniente"
                                             ItemLabel="f => f.NombreCompleto"
                                             Placeholder="Seleccione la fuerza que lo trasladó"
                                             AllowClear="true"
-                                            EnableSearch="true"
-                                            OnSelectedItemChanged="OnFuerzaSeleccionada">
+                                            EnableSearch="true">
                                     </Select>
                                 </FormItem>
                             </AntDesign.Col>
@@ -623,14 +623,6 @@
             return Model.Damnificados;
         else
             return Model.Damnificados.Where(d => d.Numero != Vehiculo.Conductor.Numero);
-    }
-
-    private void OnFuerzaSeleccionada(FuerzaEnSalida fuerza)
-    {
-        if (fuerza != null)
-            Damnificado.FuerzaInterviniente = fuerza;
-        else
-            Damnificado.FuerzaInterviniente = null;
     }
 
     private void EditarAnimal(AnimalEnSalida a)

@@ -145,9 +145,10 @@ namespace FireForce.Core.Services.Salidas
             destino.EncargadoId = origen.BomberoEncargadoId;
             destino.QuienLlenoId = origen.BomberoPlanillaId;
             // El receptor se guarda como "Apellido, Nombre", que es como se lee al editar.
-            destino.NombreYApellidoReceptor = string.IsNullOrWhiteSpace(origen.ApellidoReceptor) && string.IsNullOrWhiteSpace(origen.NombreReceptor)
-                ? null
-                : $"{origen.ApellidoReceptor?.Trim()}, {origen.NombreReceptor?.Trim()}";
+            var partesDelReceptor = new[] { origen.ApellidoReceptor?.Trim(), origen.NombreReceptor?.Trim() }
+                .Where(p => !string.IsNullOrEmpty(p))
+                .ToList();
+            destino.NombreYApellidoReceptor = partesDelReceptor.Count == 0 ? null : string.Join(", ", partesDelReceptor);
 
             destino.Animales = origen.AnimalesDamnificados.Select(a => new AnimalSalida
             {
@@ -340,6 +341,8 @@ namespace FireForce.Core.Services.Salidas
             datos.Direccion = salida.Direccion;
             datos.PisoNumero = salida.PisoNumero;
             datos.Depto = salida.Depto;
+            if (!string.IsNullOrEmpty(salida.PisoNumero) || !string.IsNullOrEmpty(salida.Depto))
+                datos.Departamentos = new() { new DepartamentoDeSalida { PisoNumero = salida.PisoNumero, Depto = salida.Depto } };
             datos.TipoZona = salida.TipoZona;
             datos.Latitud = salida.Latitud;
             datos.Longitud = salida.Longitud;
@@ -347,8 +350,10 @@ namespace FireForce.Core.Services.Salidas
             datos.ApellidoSolicitante = salida.ApellidoSolicitante;
             datos.DniSolicitante = salida.DniSolicitante;
             datos.TelefonoSolicitante = salida.TelefonoSolicitante;
-            datos.NombreReceptor = salida.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).LastOrDefault()?.Trim();
-            datos.ApellidoReceptor = salida.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).FirstOrDefault()?.Trim();
+            // "Apellido, Nombre"; un texto sin coma se toma entero como apellido.
+            var receptor = salida.NombreYApellidoReceptor?.Split(',', 2);
+            datos.ApellidoReceptor = receptor?[0].Trim();
+            datos.NombreReceptor = receptor is { Length: > 1 } ? receptor[1].Trim() : null;
             datos.TipoServicio = salida.TipoServicio;
             datos.BomberoEncargadoId = salida.EncargadoId;
             datos.BomberoPlanillaId = salida.QuienLlenoId;

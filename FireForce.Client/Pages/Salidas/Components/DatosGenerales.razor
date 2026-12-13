@@ -101,7 +101,7 @@
                     <h4>🏢 Detalles del Lugar</h4>
                 </div>
                 <FormItem Label="¿Es Departamento?">
-                    <Switch @bind-Checked="@esDepartamento" />
+                    <Switch Checked="@esDepartamento" CheckedChanged="@CambiarEsDepartamento" />
                 </FormItem>
 
                 @if (esDepartamento)
@@ -220,6 +220,14 @@
                 }
 
                 esDepartamento = Model.Departamentos.Any();
+
+                // La dirección guardada como opción del Select: sin ella se ve vacío al editar.
+                if (!string.IsNullOrWhiteSpace(Model.Direccion))
+                {
+                    var guardada = new Direccion { Descripcion = Model.Direccion, Lat = Model.Latitud ?? 0, Lon = Model.Longitud ?? 0 };
+                    direcciones = new() { guardada };
+                    Model.DireccionDTO = guardada;
+                }
 
                 // Activa el switch si ya se había convocado una guardia
                 SeConvocoGuardia = Model.GuardiaSelecionada != null;
@@ -364,6 +372,18 @@
     {
         _searchCancellationTokenSource?.Cancel();
         _searchCancellationTokenSource?.Dispose();
+    }
+
+    // Apagar el interruptor quita los departamentos cargados: si no, se guardarían igual.
+    private void CambiarEsDepartamento(bool valor)
+    {
+        esDepartamento = valor;
+        if (!valor)
+        {
+            Model.Departamentos.Clear();
+            Model.PisoNumero = null;
+            Model.Depto = null;
+        }
     }
 
     private void AgregarDepartamento()

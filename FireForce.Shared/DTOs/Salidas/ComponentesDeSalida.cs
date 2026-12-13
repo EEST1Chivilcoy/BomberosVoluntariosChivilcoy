@@ -30,7 +30,7 @@ namespace FireForce.Shared.DTOs.Salidas
         /// <summary>Nombre de la fuerza, para mostrar.</summary>
         public string? NombreFuerza { get; set; }
 
-        [Required(ErrorMessage = "Debe seleccionar la fuerza interviniente.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Debe seleccionar la fuerza interviniente.")]
         public int FuerzaIntervinienteId { get; set; }
 
         public string NombreCompleto => $"{NombreFuerza} - Unidad {NumeroUnidad}";
@@ -51,6 +51,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public string? Apellido { get; set; }
 
         public string? Dni { get; set; }
+        [EnumDataType(typeof(TipoSexo))]
         public TipoSexo? Sexo { get; set; }
 
         [StringLength(255)]
@@ -58,6 +59,7 @@ namespace FireForce.Shared.DTOs.Salidas
 
         public int? Edad { get; set; }
         public DateTime? FechaDeNacimiento { get; set; }
+        [EnumDataType(typeof(TipoDamnificado))]
         public TipoDamnificado? Estado { get; set; }
         public int? FuerzaIntervinienteId { get; set; }
         public FuerzaEnSalida? FuerzaInterviniente { get; set; }
@@ -171,11 +173,13 @@ namespace FireForce.Shared.DTOs.Salidas
         public int Id { get; set; }
 
         [Required(ErrorMessage = "Por favor, especifique un tipo de animal")]
+        [EnumDataType(typeof(TipoAnimal))]
         public TipoAnimal? Tipo { get; set; }
 
         public string? TipoOtro { get; set; }
 
         [Required(ErrorMessage = "Debe indicar en qué estado se encuentra el animal")]
+        [EnumDataType(typeof(EstadoAnimal))]
         public EstadoAnimal Estado { get; set; }
 
         public int Cantidad { get; set; }
@@ -232,13 +236,13 @@ namespace FireForce.Shared.DTOs.Salidas
         /// <summary>Id de la fila de la salida; 0 si es nueva.</summary>
         public int MovilSalidaId { get; set; }
 
-        [Required(ErrorMessage = "Elegí el móvil.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Elegí el móvil.")]
         public int MovilId { get; set; }
 
         /// <summary>Número del móvil, para mostrar.</summary>
         public string? NumeroMovil { get; set; }
 
-        [Required(ErrorMessage = "Elegí el chofer.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Elegí el chofer.")]
         public int ChoferId { get; set; }
 
         /// <summary>Legajo, apellido y nombre del chofer, para mostrar.</summary>
@@ -264,6 +268,7 @@ namespace FireForce.Shared.DTOs.Salidas
         /// <summary>Id de la fila de la salida; 0 si es nueva.</summary>
         public int BomberoSalidaId { get; set; }
 
+        [Range(1, int.MaxValue, ErrorMessage = "Elegí el bombero.")]
         public int BomberoId { get; set; }
         public EscalafonJerarquico Grado { get; set; }
         public int? MovilId { get; set; }

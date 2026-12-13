@@ -10,7 +10,7 @@ namespace FireForce.Shared.Services
     /// </summary>
     public interface ISalidaService
     {
-        /// <summary>Las salidas de un año, de la más reciente a la más vieja.</summary>
+        /// <summary>Las salidas de un año, por número de parte.</summary>
         Task<IReadOnlyList<SalidaParaLista>> ObtenerPorAnioAsync(int anio);
 
         /// <summary>El número de parte que sigue al último del año.</summary>

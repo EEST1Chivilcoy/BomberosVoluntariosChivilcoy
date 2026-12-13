@@ -17,6 +17,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public const string BomberoInexistente = "salidas.bombero-inexistente";
         public const string MovilInexistente = "salidas.movil-inexistente";
         public const string FuerzaInexistente = "salidas.fuerza-inexistente";
+        public const string SalidaCambiada = "salidas.salida-cambiada";
     }
 
     /// <summary>
@@ -84,9 +85,11 @@ namespace FireForce.Shared.DTOs.Salidas
         public DateTime HoraLLegada => FechaLlegada.Date.Add(TimeLlegada.ToTimeSpan());
 
         /// <summary>Guardia convocada, si la hubo. Solo la usa el formulario.</summary>
+        [EnumDataType(typeof(Guardia))]
         public Guardia? GuardiaSelecionada { get; set; }
 
         [Required(ErrorMessage = "La descripción del incidente o motivo de la salida es obligatoria.")]
+        [StringLength(255, ErrorMessage = "La descripción no puede superar los 255 caracteres.")]
         public string? Descripcion { get; set; }
 
         /// <summary>La dirección elegida en el buscador de direcciones. Solo la usa el formulario.</summary>
@@ -94,6 +97,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public Direccion DireccionDTO { get; set; } = new Direccion();
 
         [Required(ErrorMessage = "La dirección es obligatoria.")]
+        [StringLength(255, ErrorMessage = "La dirección no puede superar los 255 caracteres.")]
         public string? Direccion { get; set; }
 
         public double? Latitud { get; set; }
@@ -109,6 +113,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public List<DepartamentoDeSalida> Departamentos { get; set; } = new();
 
         [Required(ErrorMessage = "Elegí el tipo de zona.")]
+        [EnumDataType(typeof(TipoZona))]
         public TipoZona? TipoZona { get; set; }
 
         [StringLength(255, ErrorMessage = "El nombre no puede superar los 255 caracteres.")]
@@ -123,6 +128,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [Phone(ErrorMessage = "El número de telefono no tiene un formato válido.")]
         public string? TelefonoSolicitante { get; set; }
 
+        [EnumDataType(typeof(TipoReceptoria))]
         public TipoReceptoria TipoReceptoria { get; set; } = TipoReceptoria.Casero;
 
         [StringLength(255, ErrorMessage = "El nombre no puede superar los 255 caracteres.")]
@@ -162,6 +168,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public int BomberoPlanillaId { get; set; }
 
         [Required]
+        [EnumDataType(typeof(TipoServicioSalida))]
         public TipoServicioSalida? TipoServicio { get; set; } = TipoServicioSalida.AsistenciaAccidental;
     }
 }

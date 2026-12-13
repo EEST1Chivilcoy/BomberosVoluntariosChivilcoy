@@ -106,8 +106,15 @@
 
     private void EliminarFuerza(FuerzaEnSalida fuerza)
     {
-        if (Model.FuerzasIntervinientes.Remove(fuerza))
-            MessageService.Success("Fuerza interviniente eliminada");
+        if (!Model.FuerzasIntervinientes.Remove(fuerza))
+            return;
+        // Los damnificados que había trasladado esa fuerza quedan sin fuerza.
+        foreach (var damnificado in Model.Damnificados.Where(d => ReferenceEquals(d.FuerzaInterviniente, fuerza)))
+        {
+            damnificado.FuerzaInterviniente = null;
+            damnificado.FuerzaIntervinienteId = null;
+        }
+        MessageService.Success("Fuerza interviniente eliminada");
     }
 
     // El formulario ya validó los campos. Una misma unidad de una fuerza no se carga dos veces.

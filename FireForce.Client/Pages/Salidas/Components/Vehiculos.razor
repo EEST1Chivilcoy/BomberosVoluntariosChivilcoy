@@ -302,12 +302,16 @@
 
     private int KmSalida => Flota.FirstOrDefault(f => f.Id == movilForm.MovilId)?.Kilometraje ?? 0;
 
+    protected override void OnInitialized()
+    {
+        if (!Choferes.Any())
+            MessageService.Warning("No se encontraron bomberos con el rol de chofer.");
+    }
+
     protected override void OnParametersSet()
     {
         if (Model.Moviles.Any())
             participaronVehiculos = true;
-        if (!Choferes.Any())
-            MessageService.Warning("No se encontraron bomberos con el rol de chofer.");
     }
 
     private void HandleCancelMovil(MouseEventArgs e)
@@ -329,6 +333,12 @@
     private void QuitarMovil(MovilEnSalida movil)
     {
         Model.Moviles.Remove(movil);
+        // Los bomberos que iban en ese móvil pasan a figurar en el cuartel.
+        foreach (var bombero in Model.CuerpoParticipante.Where(b => b.MovilId == movil.MovilId))
+        {
+            bombero.MovilId = null;
+            bombero.NumeroMovil = null;
+        }
     }
 
     private void AgregarMovilSalida()

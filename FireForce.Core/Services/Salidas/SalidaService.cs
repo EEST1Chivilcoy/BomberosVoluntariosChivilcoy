@@ -11,6 +11,7 @@ using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
 using System.Text.RegularExpressions;
 using FireForce.Data.Models.Salidas.Planillas.Incendios;
+using FireForce.Data.Models.Salidas.Planillas.Servicios;
 using Microsoft.EntityFrameworkCore;
 
 namespace FireForce.Core.Services.Salidas
@@ -100,12 +101,13 @@ namespace FireForce.Core.Services.Salidas
             await using var context = await _fabrica.CreateDbContextAsync();
             var salida = await context.Salidas
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(s => s.Moviles).ThenInclude(m => m.Movil)
                 .Include(s => s.Moviles).ThenInclude(m => m.Chofer)
                 .Include(s => s.CuerpoParticipante).ThenInclude(c => c.Bombero)
                 .Include(s => s.Damnificados)
                 .Include(s => s.Seguro)
-                .SingleOrDefaultAsync(s => s.NumeroParte == numeroParte && s.AnioNumeroParte == anio);
+                .FirstOrDefaultAsync(s => s.NumeroParte == numeroParte && s.AnioNumeroParte == anio);
             if (salida is null)
                 return NoEncontrada();
 
@@ -163,7 +165,7 @@ namespace FireForce.Core.Services.Salidas
 
         public async Task<Resultado<NumeroDeParte>> AgregarAsync(DatosDeSalida datos)
         {
-            if ((ValidationHelper.ProblemaDeValidacion(datos) ?? DocumentoInvalido(datos)) is { } invalido)
+            if (DatosInvalidos(datos) is { } invalido)
                 return invalido;
 
             Salida salida;
@@ -179,11 +181,17 @@ namespace FireForce.Core.Services.Salidas
             if (ValidationHelper.ProblemaDeValidacion(salida) is { } entidadInvalida)
                 return entidadInvalida;
 
+            if (salida.AnioNumeroParte <= 0)
+                salida.AnioNumeroParte = DateTime.Now.Year;
+
             await using var context = await _fabrica.CreateDbContextAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            if (salida.AnioNumeroParte <= 0)
-                salida.AnioNumeroParte = DateTime.Now.Year;
+            // Hasta el índice único de la tanda de esquema, las altas de un mismo año se hacen de a
+            // una: bloquear las salidas del año hace esperar a la otra, que después ve el número tomado.
+            await context.Database
+                .SqlQuery<int>($"SELECT SalidaId AS Value FROM Salidas WHERE AnioNumeroParte = {salida.AnioNumeroParte} FOR UPDATE")
+                .ToListAsync();
             if (salida.NumeroParte <= 0)
                 salida.NumeroParte = await UltimoNumeroAsync(context, salida.AnioNumeroParte) + 1;
 
@@ -215,7 +223,7 @@ namespace FireForce.Core.Services.Salidas
 
         public async Task<Resultado<NumeroDeParte>> EditarAsync(int salidaId, DatosDeSalida datos)
         {
-            if ((ValidationHelper.ProblemaDeValidacion(datos) ?? DocumentoInvalido(datos)) is { } invalido)
+            if (DatosInvalidos(datos) is { } invalido)
                 return invalido;
 
             Salida nueva;
@@ -231,6 +239,10 @@ namespace FireForce.Core.Services.Salidas
             await using var context = await _fabrica.CreateDbContextAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
+            // Dos ediciones de la misma salida se hacen de a una.
+            await context.Database
+                .SqlQuery<int>($"SELECT SalidaId AS Value FROM Salidas WHERE SalidaId = {salidaId} FOR UPDATE")
+                .ToListAsync();
             var existente = await ConSusListas(context.Salidas)
                 .AsTracking()
                 .FirstOrDefaultAsync(s => s.SalidaId == salidaId);
@@ -245,15 +257,20 @@ namespace FireForce.Core.Services.Salidas
             nueva.NumeroParte = existente.NumeroParte;
             nueva.AnioNumeroParte = existente.AnioNumeroParte;
             nueva.TipoEmergencia = existente.TipoEmergencia;
-            if (ValidationHelper.ProblemaDeValidacion(nueva) is { } entidadInvalida)
-                return entidadInvalida;
             if (await ReferenciaInexistenteAsync(context, nueva) is { } inexistente)
                 return inexistente;
+            if (FilaQueYaNoEsta(existente, nueva) is { } cambiada)
+                return cambiada;
             await CompletarReceptorAsync(context, datos, nueva);
 
-            // El seguro no se carga en el formulario: se conserva el que tenga la salida.
-            nueva.SeguroId = existente.SeguroId;
-            context.Entry(existente).CurrentValues.SetValues(nueva);
+            // Las columnas que el formulario no carga (el seguro, los "otro" de cada tipo) conservan
+            // lo que ya tenían: SetValues las pisaría con vacío.
+            var entrada = context.Entry(existente);
+            entrada.CurrentValues.SetValues(nueva);
+            foreach (var columna in ColumnasQueElFormularioNoCarga(existente))
+                entrada.Property(columna).CurrentValue = entrada.Property(columna).OriginalValue;
+            if (ValidationHelper.ProblemaDeValidacion(existente) is { } entidadInvalida)
+                return entidadInvalida;
 
             Sincronizar(context, existente.CuerpoParticipante, nueva.CuerpoParticipante, b => b.BomberoSalidaId, (fila, dato) =>
             {
@@ -362,6 +379,7 @@ namespace FireForce.Core.Services.Salidas
         }
 
         private static IQueryable<Salida> ConSusListas(IQueryable<Salida> salidas) => salidas
+            .AsSplitQuery()
             .Include(s => s.Moviles).ThenInclude(m => m.Chofer)
             .Include(s => s.Moviles).ThenInclude(m => m.Movil)
             .Include(s => s.CuerpoParticipante).ThenInclude(c => c.Bombero)
@@ -370,10 +388,10 @@ namespace FireForce.Core.Services.Salidas
             .Include(s => s.Damnificados)
             .Include(s => s.Animales);
 
-        private static Task<int> UltimoNumeroAsync(BomberosDbContext context, int anio) => context.Salidas
-            .Where(s => s.AnioNumeroParte == anio)
-            .MaxAsync(s => (int?)s.NumeroParte)
-            .ContinueWith(t => t.Result ?? 0);
+        private static async Task<int> UltimoNumeroAsync(BomberosDbContext context, int anio) =>
+            await context.Salidas
+                .Where(s => s.AnioNumeroParte == anio)
+                .MaxAsync(s => (int?)s.NumeroParte) ?? 0;
 
         /// <summary>Lo que la salida nombra y no existe en la base (un bombero, un móvil, una fuerza), o <c>null</c>.</summary>
         private static async Task<Problema?> ReferenciaInexistenteAsync(BomberosDbContext context, Salida salida)
@@ -411,6 +429,105 @@ namespace FireForce.Core.Services.Salidas
             return null;
         }
 
+        /// <summary>
+        /// Las columnas de cada tipo de salida que el formulario no muestra ni el mapeo escribe. Al
+        /// editar se conservan.
+        /// </summary>
+        private static IEnumerable<string> ColumnasQueElFormularioNoCarga(Salida salida)
+        {
+            yield return nameof(Salida.SeguroId);
+            switch (salida)
+            {
+                case FireForce.Data.Models.Salidas.Planillas.Accidente:
+                    yield return nameof(FireForce.Data.Models.Salidas.Planillas.Accidente.OtroCondicion);
+                    break;
+                case Incendio:
+                    yield return nameof(Incendio.OtroLugarIncendio);
+                    break;
+                case FireForce.Data.Models.Salidas.Planillas.Rescate:
+                    yield return nameof(FireForce.Data.Models.Salidas.Planillas.Rescate.OtroLugarRescate);
+                    break;
+            }
+            if (salida is ServicioEspecial and not (ServicioEspecialRepresentacion or ServicioEspecialPrevencion))
+                yield return nameof(ServicioEspecial.TipoOrganizacion);
+            switch (salida)
+            {
+                case ServicioEspecialColocaciónDriza:
+                    yield return nameof(ServicioEspecialColocaciónDriza.TipoLugar);
+                    break;
+                case ServicioEspecialFalsaAlarma:
+                    yield return nameof(ServicioEspecialFalsaAlarma.Detalles);
+                    break;
+                case ServicioEspecialRetiradoDeObito:
+                    yield return nameof(ServicioEspecialRetiradoDeObito.DetallesObito);
+                    break;
+                case ServicioEspecialSuministroAgua:
+                    yield return nameof(ServicioEspecialSuministroAgua.DetallesSuministroAgua);
+                    yield return nameof(ServicioEspecialSuministroAgua.NombreEstablecimientoSuministroAgua);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Una fila con id que ya no está en la salida (otra persona la quitó mientras tanto): no
+        /// se vuelve a insertar con ese id, se pide recargar.
+        /// </summary>
+        private static Problema? FilaQueYaNoEsta(Salida existente, Salida nueva)
+        {
+            bool Falta<T>(IEnumerable<T> recibidas, IEnumerable<T> enLaBase, Func<T, int> id) =>
+                recibidas.Select(id).Where(i => i != 0).Except(enLaBase.Select(id)).Any();
+
+            if (Falta(nueva.Moviles, existente.Moviles, m => m.MovilSalidaId)
+                || Falta(nueva.CuerpoParticipante, existente.CuerpoParticipante, b => b.BomberoSalidaId)
+                || Falta(nueva.FuerzasIntervinientes, existente.FuerzasIntervinientes, f => f.Id)
+                || Falta(nueva.Damnificados, existente.Damnificados, d => d.DamnificadoSalidaId)
+                || Falta(nueva.Animales, existente.Animales, a => a.AnimalSalidaId))
+                return Problema.Conflicto(CodigosDeSalidas.SalidaCambiada,
+                    "La salida cambió mientras la editabas: volvé a abrirla para ver los cambios.");
+            return null;
+        }
+
+        /// <summary>
+        /// Valida el DTO y cada elemento de sus listas, y que la salida no repita un bombero, un
+        /// móvil, un chofer ni la unidad de una fuerza, y que el móvil de cada bombero haya salido.
+        /// </summary>
+        private static Problema? DatosInvalidos(DatosDeSalida datos)
+        {
+            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+                return invalido;
+
+            IEnumerable<(string Lista, object Elemento)> elementos =
+                datos.Moviles.Select(m => (nameof(DatosDeSalida.Moviles), (object)m))
+                .Concat(datos.CuerpoParticipante.Select(b => (nameof(DatosDeSalida.CuerpoParticipante), (object)b)))
+                .Concat(datos.FuerzasIntervinientes.Select(f => (nameof(DatosDeSalida.FuerzasIntervinientes), (object)f)))
+                .Concat(datos.Damnificados.Select(d => (nameof(DatosDeSalida.Damnificados), (object)d)))
+                .Concat(datos.AnimalesDamnificados.Select(a => (nameof(DatosDeSalida.AnimalesDamnificados), (object)a)))
+                .Concat(datos.Departamentos.Select(d => (nameof(DatosDeSalida.Departamentos), (object)d)));
+            foreach (var (lista, elemento) in elementos)
+            {
+                if (ValidationHelper.ProblemaDeValidacion(elemento) is { Errores: { } errores })
+                    return Error(lista, errores.SelectMany(e => e.Value).First());
+            }
+
+            if (Repetido(datos.CuerpoParticipante.Select(b => b.BomberoId)))
+                return Error(nameof(DatosDeSalida.CuerpoParticipante), "Un bombero figura dos veces en el cuerpo participante.");
+            if (Repetido(datos.Moviles.Select(m => m.MovilId)))
+                return Error(nameof(DatosDeSalida.Moviles), "Un móvil figura dos veces en la salida.");
+            if (Repetido(datos.Moviles.Select(m => m.ChoferId)))
+                return Error(nameof(DatosDeSalida.Moviles), "Un chofer figura en dos móviles.");
+            if (Repetido(datos.FuerzasIntervinientes.Select(f => $"{f.FuerzaIntervinienteId}|{f.NumeroUnidad?.Trim().ToUpperInvariant()}")))
+                return Error(nameof(DatosDeSalida.FuerzasIntervinientes), "Una unidad de una fuerza figura dos veces.");
+            var moviles = datos.Moviles.Select(m => m.MovilId).ToHashSet();
+            if (datos.CuerpoParticipante.Any(b => b.MovilId is int movil && !moviles.Contains(movil)))
+                return Error(nameof(DatosDeSalida.CuerpoParticipante), "Un bombero está asignado a un móvil que no figura en la salida.");
+
+            return DocumentoInvalido(datos);
+
+            static bool Repetido<T>(IEnumerable<T> valores) => valores.GroupBy(v => v).Any(g => g.Count() > 1);
+            static Problema Error(string campo, string mensaje) =>
+                Problema.Validacion(new Dictionary<string, string[]> { [campo] = new[] { mensaje } });
+        }
+
         /// <summary>El documento de un damnificado se guarda como número: tiene que serlo.</summary>
         private static Problema? DocumentoInvalido(DatosDeSalida datos)
         {
@@ -424,14 +541,15 @@ namespace FireForce.Core.Services.Salidas
         /// <summary>Si el receptor fue un bombero, se guarda su apellido y nombre.</summary>
         private static async Task CompletarReceptorAsync(BomberosDbContext context, DatosDeSalida datos, Salida salida)
         {
-            if (datos.TipoReceptoria != TipoReceptoria.Bombero || datos.BomberoReceptor is not int bomberoId)
+            if (datos.TipoReceptoria != TipoReceptoria.Bombero)
                 return;
-            var receptor = await context.Bomberos
-                .Where(b => b.FichaId == bomberoId)
-                .Select(b => b.Usuario.Apellido + ", " + b.Usuario.Nombre)
-                .FirstOrDefaultAsync();
-            if (receptor is not null)
-                salida.NombreYApellidoReceptor = receptor;
+            // Con un bombero receptor, los nombres tipeados no cuentan: vale el bombero, o nada.
+            salida.NombreYApellidoReceptor = datos.BomberoReceptor is int bomberoId
+                ? await context.Bomberos
+                    .Where(b => b.FichaId == bomberoId)
+                    .Select(b => b.Usuario.Apellido + ", " + b.Usuario.Nombre)
+                    .FirstOrDefaultAsync()
+                : null;
         }
 
         private static Problema NoEncontrada() =>

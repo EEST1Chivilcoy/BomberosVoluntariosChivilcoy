@@ -227,6 +227,10 @@
     </style>
 </head>
 <body>
+    @if (sinSalida is not null)
+    {
+        <p style="padding: 2em; font-size: 1.2em;">@sinSalida</p>
+    }
     <!-- seccion 1  -->
     <div class="sec1">
         <div class="sec1-content">
@@ -415,24 +419,38 @@
 
     SalidaParaImprimir IntervencionVM { get; set; } = new();
 
+    // Solo se imprime una salida que se pudo cargar, y una sola vez.
+    bool cargada;
+    bool impresa;
+    string? sinSalida;
+
     protected override async Task OnInitializedAsync()
     {
         try
         {
             var resultado = await SalidaService.ObtenerParaImprimirAsync(AnioSalida ?? 0, NumeroParte ?? 0);
             if (resultado.Valor is { } salida)
+            {
                 IntervencionVM = salida;
+                cargada = true;
+            }
+            else
+            {
+                sinSalida = resultado.Problema?.Detalle ?? "No se encontró la salida.";
+            }
         }
         catch (Exception ex)
         {
+            sinSalida = "No se pudo cargar la planilla de la salida.";
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la planilla de la salida");
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (cargada && !impresa)
         {
+            impresa = true;
             await JSRuntime.InvokeVoidAsync("window.print");
         }
     }
