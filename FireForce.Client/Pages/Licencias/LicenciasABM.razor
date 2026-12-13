@@ -1,18 +1,19 @@
-﻿@using AntDesign.TableModels
+﻿@page "/fire-force/licencias"
+
+@using AntDesign.TableModels
+@using FireForce.Client.Components
 @using FireForce.Client.Pages.Licencias.Componentes
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services;
-@inject ILicenciaService LicenciaService
-@inject IMessageService MessageService
-@inject IBomberoService BomberoService
-
-@page "/fire-force/licencias"
-
+@using FireForce.Shared.DTOs.Licencias
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
+@inject ILicenciaService LicenciaService
+@inject ISelectorService Selectores
+@inject IMessageService Mensajes
+@inject ILogger<LicenciasABM> Logger
+
 @attribute [Authorize(Policy = "AdminOnly")]
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
@@ -37,20 +38,20 @@
                 <div class="filters-section">
                     <div class="filter-row">
                         <div class="filter-group">
-                            <label class="filter-label">📅 Fecha Desde</label>
-                            <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
-                                        DefaultValue="@DateTime.Now.AddDays(-30)"
-                                        @bind-Value="@FechaBuscarI"
+                            <label class="filter-label">📅 Empiezan desde</label>
+                            <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
+                                        @bind-Value="filtroDesde"
+                                        AllowClear
                                         Size="InputSize.Large"
-                                        Placeholder="@("Seleccionar fecha")" />
+                                        Placeholder="@("Cualquier fecha")" />
                         </div>
                         <div class="filter-group">
-                            <label class="filter-label">📅 Fecha Hasta</label>
-                            <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
-                                        DefaultValue="@DateTime.Now.AddDays(30)"
-                                        @bind-Value="@FechaBuscarF"
+                            <label class="filter-label">📅 Terminan hasta</label>
+                            <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
+                                        @bind-Value="filtroHasta"
+                                        AllowClear
                                         Size="InputSize.Large"
-                                        Placeholder="@("Seleccionar fecha")" />
+                                        Placeholder="@("Cualquier fecha")" />
                         </div>
                     </div>
 
@@ -60,12 +61,11 @@
                                     AllowClear
                                     EnterButton="true"
                                     Size="InputSize.Large"
-                                    OnSearch="@(() => LicenciasVM = FiltrarLicencias())"
-                                    @bind-Value="Busqueda" />
+                                    @bind-Value="busqueda" />
                         </div>
 
                         <Button Class="modern-button add-button"
-                                OnClick="@(() => _modalAñadirVisible = true)"
+                                OnClick="AbrirAlta"
                                 Icon="plus"
                                 Size="ButtonSize.Large">
                             Nueva Licencia
@@ -76,11 +76,11 @@
                                   Arrow>
                             <Overlay>
                                 <div style="min-width: 520px; max-width: 90vw;">
-                                    <LicenciasAprobar OnCompleted="@Init" />
+                                    <LicenciasAprobar Pendientes="@pendientes" Cargando="@cargando" OnCambio="CargarAsync" />
                                 </div>
                             </Overlay>
                             <ChildContent>
-                                <Badge Count="@LicenciasVM_PendientesDeAprobacion" ShowZero="false">
+                                <Badge Count="@pendientes.Count" ShowZero="false">
                                     <Button Class="notification-button" Shape="ButtonShape.Circle" Size="ButtonSize.Large">
                                         <Icon Type="bell" />
                                     </Button>
@@ -92,15 +92,13 @@
             </div>
 
             <div class="abm-table-container">
-                  <Table DataSource="LicenciasVM"
-                      HidePagination="true"
-                      Responsive
-                       TItem="LicenciaViewModel"
-                       RowClassName="@(c => c.Data.EstadoLicencia.ToString())"
-                       OnRow="@OnRowClick"
-                       Loading="@_loading"
+                <Table DataSource="LicenciasFiltradas"
+                       TItem="LicenciaParaLista"
+                       HidePagination="true"
+                       Responsive
+                       OnRow="@AlHacerClicEnFila"
+                       Loading="@cargando"
                        ScrollX="800px">
-
                     <ColumnDefinitions Context="licencia">
                         <PropertyColumn Title="👤 Bombero"
                                         Property="c => c.ApellidoYNombre"
@@ -115,74 +113,44 @@
 
                         <PropertyColumn Title="📅 Inicio"
                                         Property="c => c.Desde"
-                                        Format="dd/MM/yyyy"
                                         Sortable
                                         DefaultSortOrder="SortDirection.Descending"
-                                        Width="120px" />
+                                        Width="120px">
+                            @licencia.Desde.ToString("dd/MM/yyyy")
+                        </PropertyColumn>
 
                         <PropertyColumn Title="📅 Fin"
                                         Property="c => c.Hasta"
-                                        Format="dd/MM/yyyy"
-                                        Sortable
-                                        Width="120px" />
-
-                        <PropertyColumn Title="⏱️ Duración"
-                                        Property="c => c.DuracionEnDias"
                                         Sortable
                                         Width="120px">
-                            <Template>
-                                @{
-                                    string bgColor = licencia.EstadoLicencia switch
-                                    {
-                                        TipoEstadoLicencia.Rechazada => "var(--abm-error-light)",
-                                        TipoEstadoLicencia.Aprobada => "var(--abm-approved-light)",
-                                        _ => "var(--abm-warning-light)"
-                                    };
-                                    string textColor = licencia.EstadoLicencia switch
-                                    {
-                                        TipoEstadoLicencia.Rechazada => "var(--abm-error-color)",
-                                        TipoEstadoLicencia.Aprobada => "var(--abm-approved-color)",
-                                        _ => "var(--abm-warning-color)"
-                                    };
-                                }
-                                <Tag Color="@textColor" Style="@($"background-color: {bgColor}; border-color: {textColor}; font-weight: 600;")">
-                                    @licencia.DuracionEnDias días
-                                </Tag>
-                            </Template>
+                            @licencia.Hasta.ToString("dd/MM/yyyy")
+                        </PropertyColumn>
+
+                        <PropertyColumn Title="⏱️ Duración"
+                                        Property="c => c.Dias"
+                                        Sortable
+                                        Width="120px">
+                            <Tag Color="@ColorDeTexto(licencia.Estado)" Style="@($"background-color: {ColorDeFondo(licencia.Estado)}; border-color: {ColorDeTexto(licencia.Estado)}; font-weight: 600;")">
+                                @licencia.Dias días
+                            </Tag>
                         </PropertyColumn>
 
                         <PropertyColumn Title="🏷️ Tipo"
-                                        Property="@(c => c.TipoLicencia != null ? c.TipoLicencia.GetDisplayName() : "Desconocido")"
+                                        Property="c => c.TipoParaMostrar"
                                         Sortable
                                         Width="200px" />
 
                         <PropertyColumn Title="📊 Estado"
-                                        Property="c => c.EstadoLicencia"
+                                        Property="c => c.Estado"
                                         Sortable
                                         Width="150px"
                                         Fixed="ColumnFixPlacement.Right">
-                            <Template>
-                                @{
-                                    string statusClass = licencia.EstadoLicencia switch
-                                    {
-                                        TipoEstadoLicencia.Rechazada => "abm-badge--rechazado",
-                                        TipoEstadoLicencia.Aprobada => "abm-badge--aprobado",
-                                        _ => "abm-badge--alerta"
-                                    };
-                                    string icon = licencia.EstadoLicencia switch
-                                    {
-                                        TipoEstadoLicencia.Rechazada => "close-circle",
-                                        TipoEstadoLicencia.Aprobada => "check-circle",
-                                        _ => "clock-circle"
-                                    };
-                                }
-                                <Space>
-                                    <Icon Type="@icon" />
-                                    <span class="abm-badge @statusClass">
-                                        @licencia.EstadoLicencia.ToString()
-                                    </span>
-                                </Space>
-                            </Template>
+                            <Space>
+                                <Icon Type="@IconoDeEstado(licencia.Estado)" />
+                                <span class="abm-badge @ClaseDeEstado(licencia.Estado)">
+                                    @licencia.EstadoParaMostrar
+                                </span>
+                            </Space>
                         </PropertyColumn>
                     </ColumnDefinitions>
                 </Table>
@@ -191,8 +159,8 @@
     </div>
 </div>
 
-@* Modal para añadir licencia - Rediseñado responsivo *@
-<Modal @bind-Visible="_modalAñadirVisible"
+@* Alta de una licencia *@
+<Modal @bind-Visible="modalAltaVisible"
        Title="Nueva Licencia"
        Width="@("100%")"
        Style="max-width: 800px;"
@@ -201,19 +169,24 @@
        Centered
        WrapClassName="modal-abm modal-crear-licencia">
     <div class="modal-content-abm">
-        <Form Model="nuevaLicencia" Layout="FormLayout.Vertical" OnFinish="AddLicencia" Loading="isLoadingComponent">
+        <Form Model="nuevaLicencia"
+              Layout="FormLayout.Vertical"
+              ValidateOnChange
+              OnFinish="GuardarAsync"
+              Loading="guardando">
+            <ErroresDelServicio Problema="@problema" />
 
             <Row Gutter="16">
                 <AntDesign.Col Span="12">
-                    <FormItem Label="👤 Bombero" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="int"
-                                DataSource="@BomberosVM"
-                                Value="nuevaLicencia.PersonaId"
-                                ValueChanged="OnBomberoChanged"
-                                LabelName="@nameof(BomberoViweModel.NombreYApellido)"
-                                ValueName="@nameof(BomberoViweModel.Id)"
-                                Placeholder="Seleccione el bombero"
+                    <FormItem Label="👤 Bombero" Class="modal-form-item-abm">
+                        <Select TItem="BomberoParaSelector"
+                                TItemValue="int?"
+                                DataSource="@bomberos"
+                                @bind-Value="context.BomberoId"
+                                LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                                ValueName="@nameof(BomberoParaSelector.Id)"
+                                Placeholder="Seleccioná el bombero"
+                                DefaultActiveFirstOption="false"
                                 AllowClear
                                 EnableSearch
                                 Size="InputSize.Large" />
@@ -221,77 +194,60 @@
                 </AntDesign.Col>
 
                 <AntDesign.Col Span="12">
-                    <FormItem Label="📋 Número Legajo" Class="modal-form-item-abm">
-                        <AntDesign.InputNumber @bind-Value="nuevaLicencia.NumeroLegajo"
-                                               Disabled
-                                               Size="InputSize.Large" />
+                    <FormItem Label="📋 Número de legajo" Class="modal-form-item-abm">
+                        <Input TValue="string" Value="@LegajoElegido" ReadOnly Size="InputSize.Large" />
                     </FormItem>
                 </AntDesign.Col>
             </Row>
 
-            <FormItem Label="🏷️ Tipo de Licencia" Required Class="modal-form-item-abm">
-                <EnumSelect TEnum="TipoLicencia ?"
-                            @bind-Value="@nuevaLicencia.TipoLicencia"
+            <FormItem Label="🏷️ Tipo de licencia" Class="modal-form-item-abm">
+                <EnumSelect TEnum="TipoLicencia?"
+                            @bind-Value="context.Tipo"
                             AllowClear
-                            Placeholder="Seleccione el tipo de licencia"
+                            Placeholder="Seleccioná el tipo de licencia"
                             Size="InputSize.Large" />
             </FormItem>
 
-            @if (nuevaLicencia.TipoLicencia == TipoLicencia.RazonesDeSalud)
-            {
-                <FormItem Label="📎 Certificado Médico" Class="modal-form-item-abm">
-                    <Upload Accept=".pdf,.jpg,.png,.jpeg"
-                            ShowUploadList>
-                        <Button Icon="upload">Adjuntar Certificado</Button>
-                    </Upload>
-                </FormItem>
-            }
-
-            <AntDesign.Col Span="24" Class="modal-form-full-width-abm">
-                <FormItem Label="📝 Descripción">
-                    <TextArea @bind-Value="@nuevaLicencia.Descripcion"
-                              Placeholder="Ingrese una descripción detallada de la licencia"
-                              Rows="4"
-                              ShowCounts
-                              MaxLength="500" />
-                </FormItem>
-            </AntDesign.Col>
+            <FormItem Label="📝 Descripción" Class="modal-form-item-abm">
+                <TextArea @bind-Value="context.Descripcion"
+                          Placeholder="Ingresá una descripción detallada de la licencia"
+                          Rows="4"
+                          ShowCount
+                          MaxLength="DatosDeLicencia.LargoMaximoDescripcion" />
+            </FormItem>
 
             <Row Gutter="16">
                 <AntDesign.Col Span="9">
-                    <FormItem Label="📅 Fecha de Inicio" Required Class="modal-form-item-abm">
-                        <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
-                                    @bind-Value="@nuevaLicencia.Desde"
-                                    DefaultValue="DateTime.Today"
-                                    DisabledDate="@(date => date < DateTime.Today)"
-                                    Placeholder="@("Seleccione fecha de inicio")"
-                                    Size="InputSize.Large" />
+                    <FormItem Label="📅 Fecha de inicio" Class="modal-form-item-abm">
+                        <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" AllowClear="false"
+                                    @bind-Value="context.Desde"
+                                    DisabledDate="@(fecha => fecha.Date < DateTime.Today)"
+                                    Placeholder="@("Seleccioná la fecha de inicio")"
+                                    Size="InputSize.Large"
+                                    Style="width: 100%;" />
                     </FormItem>
                 </AntDesign.Col>
 
                 <AntDesign.Col Span="9">
-                    <FormItem Label="📅 Fecha de Finalización" Required Class="modal-form-item-abm">
-                        <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
-                                    @bind-Value="@nuevaLicencia.Hasta"
-                                    DefaultValue="@(DateTime.Today.AddDays(1))"
-                                    DisabledDate="@(date => date < nuevaLicencia.Desde)"
-                                    Placeholder="@("Seleccione fecha de fin")"
-                                    Size="InputSize.Large" />
+                    <FormItem Label="📅 Fecha de finalización" Class="modal-form-item-abm">
+                        <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" AllowClear="false"
+                                    @bind-Value="context.Hasta"
+                                    DisabledDate="@(fecha => nuevaLicencia.Desde is { } desde && DateOnly.FromDateTime(fecha) < desde)"
+                                    Placeholder="@("Seleccioná la fecha de fin")"
+                                    Size="InputSize.Large"
+                                    Style="width: 100%;" />
                     </FormItem>
                 </AntDesign.Col>
 
                 <AntDesign.Col Span="6">
                     <FormItem Label="⏱️ Duración" Class="modal-form-item-abm">
-                        <Input Value="@($"{nuevaLicencia.DuracionEnDias} días")"
-                               ReadOnly
-                               Size="InputSize.Large" />
+                        <Input TValue="string" Value="@(context.Dias is { } dias ? $"{dias} días" : "—")" ReadOnly Size="InputSize.Large" />
                     </FormItem>
                 </AntDesign.Col>
-
             </Row>
 
             <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit">
+                <Button Type="@ButtonType.Primary" HtmlType="submit" Loading="guardando">
                     Agregar Licencia
                 </Button>
             </div>
@@ -299,131 +255,91 @@
     </div>
 </Modal>
 
-@* Modal de detalle *@
-<Modal @bind-Visible="_modalDetalleVisible"
+@* Detalle de una licencia *@
+<Modal @bind-Visible="modalDetalleVisible"
        Title="@($"📋 Detalle de Licencia - {licenciaSeleccionada?.ApellidoYNombre}")"
        Footer="null"
        Width="@("90%")"
        Style="max-width: 1000px;"
        Centered
        WrapClassName="modal-abm modal-detalle modal-detalle-licencia">
-    @if (licenciaSeleccionada != null)
+    @if (licenciaSeleccionada is { } detalle)
     {
+        var (mensajeTemporal, colorTemporal) = EstadoTemporal(detalle);
         <div class="modal-content-abm">
             <div class="modal-detalle-scroll">
                 <div class="abm-detalle-grid">
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">👤 Bombero</div>
-                        <div class="abm-detalle-valor">@licenciaSeleccionada.ApellidoYNombre</div>
+                        <div class="abm-detalle-valor">@detalle.ApellidoYNombre</div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">📋 Legajo</div>
-                        <div class="abm-detalle-valor">@licenciaSeleccionada.NumeroLegajo</div>
+                        <div class="abm-detalle-valor">@detalle.NumeroLegajo</div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">🏷️ Tipo</div>
-                        <div class="abm-detalle-valor">
-                            @(licenciaSeleccionada.TipoLicencia != null
-                                                    ? licenciaSeleccionada.TipoLicencia.GetDisplayName()
-                                                    : "Desconocido")
-                        </div>
+                        <div class="abm-detalle-valor">@detalle.TipoParaMostrar</div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">📊 Estado</div>
                         <div class="abm-detalle-valor">
-                            @{
-                                string statusClass = licenciaSeleccionada.EstadoLicencia switch
-                                {
-                                    TipoEstadoLicencia.Rechazada => "abm-badge--rechazado",
-                                    TipoEstadoLicencia.Aprobada => "abm-badge--aprobado",
-                                    _ => "abm-badge--alerta"
-                                };
-                            }
-                            <span class="abm-badge @statusClass">
-                                @licenciaSeleccionada.EstadoLicencia.ToString()
+                            <span class="abm-badge @ClaseDeEstado(detalle.Estado)">
+                                @detalle.EstadoParaMostrar
                             </span>
                         </div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">📅 Inicio</div>
-                        <div class="abm-detalle-valor">@licenciaSeleccionada.Desde.ToString("dddd, dd MMMM yyyy")</div>
+                        <div class="abm-detalle-valor">@detalle.Desde.ToString("dddd, dd MMMM yyyy")</div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">📅 Fin</div>
-                        <div class="abm-detalle-valor">@licenciaSeleccionada.Hasta.ToString("dddd, dd MMMM yyyy")</div>
+                        <div class="abm-detalle-valor">@detalle.Hasta.ToString("dddd, dd MMMM yyyy")</div>
                     </div>
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">⏱️ Duración</div>
                         <div class="abm-detalle-valor">
                             <Tag Color="TagColor.Processing" Style="font-size: 1rem; padding: 4px 12px;">
-                                @licenciaSeleccionada.DuracionEnDias días
+                                @detalle.Dias días
                             </Tag>
                         </div>
                     </div>
 
                     <div class="abm-detalle-item">
-                        <div class="abm-detalle-label">📊 Estado Temporal</div>
+                        <div class="abm-detalle-label">📊 Estado temporal</div>
                         <div class="abm-detalle-valor">
-                            @{
-                                var hoy = DateTime.Today;
-                                var diasRestantes = (licenciaSeleccionada.Hasta - hoy).Days;
-                                var estaVigente = hoy >= licenciaSeleccionada.Desde && hoy <= licenciaSeleccionada.Hasta;
-
-                                string mensaje;
-                                string colorTag;
-                                if (estaVigente)
-                                {
-                                    mensaje = diasRestantes > 0 ? $"⏰ {diasRestantes} días restantes" : "⚡ Último día";
-                                    colorTag = "processing";
-                                }
-                                else if (hoy < licenciaSeleccionada.Desde)
-                                {
-                                    var diasParaInicio = (licenciaSeleccionada.Desde - hoy).Days;
-                                    mensaje = $"🔜 Inicia en {diasParaInicio} días";
-                                    colorTag = "default";
-                                }
-                                else
-                                {
-                                    var diasTranscurridos = Math.Abs(diasRestantes);
-                                    mensaje = $"✅ Finalizó hace {diasTranscurridos} días";
-                                    colorTag = "success";
-                                }
-                            }
-                            <Tag Color="@colorTag" Style="font-size: 1rem; padding: 4px 12px;">
-                                @mensaje
+                            <Tag Color="@colorTemporal" Style="font-size: 1rem; padding: 4px 12px;">
+                                @mensajeTemporal
                             </Tag>
                         </div>
                     </div>
 
-                    @if (!string.IsNullOrWhiteSpace(licenciaSeleccionada.Descripcion))
+                    @if (!string.IsNullOrWhiteSpace(detalle.Descripcion))
                     {
                         <div class="abm-detalle-item abm-detalle-item--full">
                             <div class="abm-detalle-label">📝 Descripción</div>
-                            <div class="abm-detalle-valor">@licenciaSeleccionada.Descripcion</div>
+                            <div class="abm-detalle-valor">@detalle.Descripcion</div>
                         </div>
                     }
-                    @if (licenciaSeleccionada.EstadoLicencia == TipoEstadoLicencia.Rechazada)
+                    @if (detalle.Estado == TipoEstadoLicencia.Rechazada)
                     {
-                        @if (string.IsNullOrEmpty(licenciaSeleccionada.RazonRechazo))
-                        {
-                            licenciaSeleccionada.RazonRechazo = "Sin razon";
-                        }
                         <div class="abm-detalle-item abm-detalle-item--full">
-                            <div class="abm-detalle-label">❌ Razon Rechazo</div>
-                            <div class="abm-detalle-valor">@licenciaSeleccionada.RazonRechazo</div>
+                            <div class="abm-detalle-label">❌ Motivo del rechazo</div>
+                            <div class="abm-detalle-valor">@(detalle.MotivoDeRechazo ?? "Sin motivo cargado")</div>
                         </div>
                     }
                 </div>
 
                 <div class="modal-detalle-pie">
                     <Button Size="ButtonSize.Large"
-                            OnClick="@(() => _modalDetalleVisible = false)">
+                            OnClick="@(() => modalDetalleVisible = false)">
                         Cerrar
                     </Button>
                 </div>
@@ -433,232 +349,160 @@
 </Modal>
 
 @code {
-    // Variables para la búsqueda de licencias
-    DateTime FechaBuscarI;
-    DateTime FechaBuscarF;
-    string? Busqueda;
-    bool _loading = false;
-    private bool isLoadingComponent = false;
+    private IReadOnlyList<LicenciaParaLista> licencias = Array.Empty<LicenciaParaLista>();
+    private IReadOnlyList<LicenciaParaLista> pendientes = Array.Empty<LicenciaParaLista>();
+    private IReadOnlyList<BomberoParaSelector> bomberos = Array.Empty<BomberoParaSelector>();
+    private bool cargando;
 
-    // Contador de licencias pendientes de aprobación
-    int LicenciasVM_PendientesDeAprobacion => LicenciasVM?.Count(l => l.EstadoLicencia == TipoEstadoLicencia.Pendiente) ?? 0;
+    // Filtros del listado: se aplican sobre la lista ya cargada.
+    private DateOnly? filtroDesde;
+    private DateOnly? filtroHasta;
+    private string? busqueda;
 
-    // Lista de licencias
-    List<LicenciaViewModel> LicenciasVM = new();
-    List<LicenciaViewModel> LicenciasVM_SinFiltro = new();
+    private bool modalAltaVisible;
+    private bool modalDetalleVisible;
+    private DatosDeLicencia nuevaLicencia = new();
+    private Problema? problema;
+    private bool guardando;
+    private LicenciaParaLista? licenciaSeleccionada;
 
-    // Lista de bomberos para el select
-    List<BomberoViweModel> BomberosVM = new();
+    private string? LegajoElegido => bomberos.FirstOrDefault(b => b.Id == nuevaLicencia.BomberoId)?.NumeroLegajo.ToString();
 
-    // Variables para modales
-    private bool _modalAñadirVisible = false;
-    private bool _modalDetalleVisible = false;
-
-    private LicenciaViewModel nuevaLicencia = new LicenciaViewModel();
-    private LicenciaViewModel? licenciaSeleccionada;
-
-    // Función para manejar el clic en una fila de la tabla
-    private Dictionary<string, object> OnRowClick(RowData<LicenciaViewModel> rowData)
+    private IEnumerable<LicenciaParaLista> LicenciasFiltradas
     {
-        return new Dictionary<string, object>
+        get
         {
-            ["onclick"] = Microsoft.AspNetCore.Components.EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => MostrarDetalleLicencia(rowData.Data))
-        };
+            var texto = busqueda?.Trim();
+            return licencias.Where(l =>
+                (filtroDesde is null || l.Desde >= filtroDesde) &&
+                (filtroHasta is null || l.Hasta <= filtroHasta) &&
+                (string.IsNullOrEmpty(texto) ||
+                    l.ApellidoYNombre.Contains(texto, StringComparison.OrdinalIgnoreCase) ||
+                    l.NumeroLegajo.ToString().Contains(texto) ||
+                    (l.Descripcion?.Contains(texto, StringComparison.OrdinalIgnoreCase) ?? false)));
+        }
     }
 
-    // Función para mostrar el detalle de la licencia seleccionada
-    private void MostrarDetalleLicencia(LicenciaViewModel licencia)
-    {
-        licenciaSeleccionada = licencia;
-        _modalDetalleVisible = true;
-    }
-
-    // Funciones para el inicio de la página y la inicialización de datos
     protected override async Task OnInitializedAsync()
     {
-        await Init();
-    }
-
-    // Función para inicializar los datos de la página
-    private async Task Init()
-    {
-        _loading = true;
-        StateHasChanged();
+        await CargarAsync();
 
         try
         {
-            // Obtener todas las licencias y bomberos de la base de datos mediante los servicios
-            var licencias = await LicenciaService.ObtenerTodasLasLicencias();
-            var bomberos = await BomberoService.ObtenerTodosLosBomberosAsync();
-
-            // Mapeo de licencias a ViewModel
-            LicenciasVM_SinFiltro = LicenciasToViewModel(licencias).ToList();
-
-            // Mapeo de bomberos a ViewModel
-            BomberosVM = bomberos.ToBomberoViewModelList();
-
-            // Filtrar las licencias según la fecha y búsqueda de texto
-            LicenciasVM = FiltrarLicencias();
+            bomberos = await Selectores.ObtenerBomberosAsync();
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"❌ Error al cargar las licencias: {ex.Message}");
-        }
-        finally
-        {
-            _loading = false;
-            StateHasChanged();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bomberos");
         }
     }
 
-    private List<LicenciaViewModel> FiltrarLicencias()
+    private async Task CargarAsync()
     {
-        // Filtrar por fecha y búsqueda de texto
-        var filtered = LicenciasVM_SinFiltro
-            .Where(l => (FechaBuscarI == default || l.Desde >= FechaBuscarI) &&
-                        (FechaBuscarF == default || l.Hasta <= FechaBuscarF) &&
-                        (string.IsNullOrWhiteSpace(Busqueda) ||
-                            l.ApellidoYNombre.Contains(Busqueda, StringComparison.OrdinalIgnoreCase) ||
-                            l.NumeroLegajo.ToString().Contains(Busqueda) ||
-                            (!string.IsNullOrEmpty(l.Descripcion) && l.Descripcion.Contains(Busqueda, StringComparison.OrdinalIgnoreCase))))
-            .OrderBy(l => Math.Abs((l.Desde - DateTime.Today).TotalDays))
-            .ToList();
-
-        StateHasChanged();
-        return filtered;
-    }
-
-    // Función para mapear las licencias a ViewModel
-    private List<LicenciaViewModel> LicenciasToViewModel(List<Licencia> licencias)
-    {
-        var licenciasVM = new List<LicenciaViewModel>();
-
-        foreach (var l in licencias)
-        {
-            var licVm = new LicenciaViewModel
-            {
-                Id = l.LicenciaId,
-                TipoLicencia = l.TipoLicencia,
-                NumeroLegajo = l.BomberoAfectado?.NumeroLegajo ?? 0,
-                PersonaId = l.BomberoId,
-                PersonalAfectado = l.BomberoAfectado?.ToBomberoViewModel(),
-                ApellidoYNombre = l.BomberoAfectado != null
-                        ? $"{l.BomberoAfectado.Usuario.Apellido}, {l.BomberoAfectado.Usuario.Nombre}"
-                        : string.Empty,
-                Descripcion = l.Descripcion,
-                Desde = l.Desde,
-                Hasta = l.Hasta,
-                EstadoLicencia = l.EstadoLicencia,
-                RazonRechazo = l.RazonRechazo
-            };
-
-            licenciasVM.Add(licVm);
-        }
-
-        return licenciasVM;
-    }
-
-    // Función para que se actualicen atributos de la licencia cuando se cambia el bombero seleccionado
-    private async Task OnBomberoChanged(int nuevoValor)
-    {
-        nuevaLicencia.PersonaId = nuevoValor;
-
-        var bombero = BomberosVM.FirstOrDefault(b => b.Id == nuevoValor);
-
-        if (bombero != null)
-        {
-            nuevaLicencia.ApellidoYNombre = bombero.NombreYApellido;
-            nuevaLicencia.NumeroLegajo = bombero.NumeroLegajo.Value;
-        }
-        else
-        {
-            nuevaLicencia.ApellidoYNombre = null;
-            nuevaLicencia.NumeroLegajo = 0;
-        }
-
-        StateHasChanged();
-    }
-
-    // Función para añadir una nueva licencia
-    private async Task AddLicencia()
-    {
-        isLoadingComponent = true;
-
-        // Validaciones mejoradas
-        if (string.IsNullOrWhiteSpace(nuevaLicencia.ApellidoYNombre) ||
-                    nuevaLicencia.NumeroLegajo <= 0 ||
-                    nuevaLicencia.TipoLicencia == null ||
-                    nuevaLicencia.Desde == default ||
-                    nuevaLicencia.Hasta == default)
-        {
-            await MessageService.ErrorAsync("⚠️ Por favor, complete todos los campos obligatorios.");
-            return;
-        }
-
-        if (!BomberosVM.Any(b => b.Id == nuevaLicencia.PersonaId))
-        {
-            await MessageService.ErrorAsync("❌ El bombero seleccionado no es válido.");
-            return;
-        }
-
-        if (nuevaLicencia.Desde > nuevaLicencia.Hasta)
-        {
-            await MessageService.ErrorAsync("⚠️ La fecha de inicio no puede ser mayor que la fecha de finalización.");
-            return;
-        }
-
-        if (nuevaLicencia.Desde < DateTime.Today)
-        {
-            await MessageService.ErrorAsync("⚠️ La fecha de inicio no puede ser anterior a hoy.");
-            return;
-        }
-
-        var bombero = await BomberoService.ObtenerBomberoPorIdAsync(nuevaLicencia.PersonaId);
-
-        if (bombero == null)
-        {
-            await MessageService.ErrorAsync("❌ No se encontró el bombero seleccionado.");
-            return;
-        }
-
-        // Validar duración en días
-        var duracionCalculada = (nuevaLicencia.Hasta - nuevaLicencia.Desde).Days + 1;
-
-        if (nuevaLicencia.DuracionEnDias != duracionCalculada)
-        {
-            await MessageService.ErrorAsync("⚠️ La duración en días no coincide con las fechas seleccionadas.");
-            return;
-        }
-
+        cargando = true;
         try
         {
-            var nuevaLicenciaModel = new Licencia
-            {
-                TipoLicencia = nuevaLicencia.TipoLicencia!.Value,
-                BomberoId = nuevaLicencia.PersonaId,
-                Descripcion = nuevaLicencia.Descripcion,
-                Desde = nuevaLicencia.Desde,
-                Hasta = nuevaLicencia.Hasta,
-                EstadoLicencia = TipoEstadoLicencia.Pendiente
-            };
+            licencias = await LicenciaService.ObtenerTodasAsync();
+            pendientes = licencias
+                .Where(l => l.Estado == TipoEstadoLicencia.Pendiente)
+                .OrderBy(l => l.Desde)
+                .ToList();
 
-            // Guardar en la base de datos
-            await LicenciaService.AgregarLicencia(nuevaLicenciaModel);
-
-            await MessageService.SuccessAsync("✅ Licencia creada exitosamente y enviada para aprobación.");
+            // El detalle abierto muestra el estado actual de su licencia.
+            if (licenciaSeleccionada is { } seleccionada)
+                licenciaSeleccionada = licencias.FirstOrDefault(l => l.Id == seleccionada.Id);
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"❌ Error al crear la licencia: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las licencias");
         }
         finally
         {
-            isLoadingComponent = false;
-
-            // Cerrar modal y limpiar formulario
-            _modalAñadirVisible = false;
-            nuevaLicencia = new LicenciaViewModel();
-            await Init();
+            cargando = false;
         }
     }
+
+    private void AbrirAlta()
+    {
+        nuevaLicencia = new();
+        problema = null;
+        modalAltaVisible = true;
+    }
+
+    private async Task GuardarAsync(EditContext _)
+    {
+        if (guardando)
+            return;
+
+        guardando = true;
+        try
+        {
+            var resultado = await LicenciaService.RegistrarAsync(nuevaLicencia);
+            problema = resultado.Problema;
+            if (resultado.Exitoso)
+            {
+                modalAltaVisible = false;
+                await CargarAsync();
+            }
+            Mensajes.Mostrar(resultado, "Licencia registrada y enviada para aprobación.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar la licencia");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private Dictionary<string, object> AlHacerClicEnFila(RowData<LicenciaParaLista> fila) => new()
+    {
+        ["onclick"] = EventCallback.Factory.Create<MouseEventArgs>(this, () =>
+        {
+            licenciaSeleccionada = fila.Data;
+            modalDetalleVisible = true;
+        })
+    };
+
+    private static (string Mensaje, string Color) EstadoTemporal(LicenciaParaLista licencia)
+    {
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        if (hoy < licencia.Desde)
+            return ($"🔜 Inicia en {licencia.Desde.DayNumber - hoy.DayNumber} días", "default");
+        if (hoy <= licencia.Hasta)
+        {
+            var restantes = licencia.Hasta.DayNumber - hoy.DayNumber;
+            return (restantes > 0 ? $"⏰ {restantes} días restantes" : "⚡ Último día", "processing");
+        }
+        return ($"✅ Finalizó hace {hoy.DayNumber - licencia.Hasta.DayNumber} días", "success");
+    }
+
+    private static string ClaseDeEstado(TipoEstadoLicencia estado) => estado switch
+    {
+        TipoEstadoLicencia.Rechazada => "abm-badge--rechazado",
+        TipoEstadoLicencia.Aprobada => "abm-badge--aprobado",
+        _ => "abm-badge--alerta"
+    };
+
+    private static string IconoDeEstado(TipoEstadoLicencia estado) => estado switch
+    {
+        TipoEstadoLicencia.Rechazada => "close-circle",
+        TipoEstadoLicencia.Aprobada => "check-circle",
+        _ => "clock-circle"
+    };
+
+    private static string ColorDeTexto(TipoEstadoLicencia estado) => estado switch
+    {
+        TipoEstadoLicencia.Rechazada => "var(--abm-error-color)",
+        TipoEstadoLicencia.Aprobada => "var(--abm-approved-color)",
+        _ => "var(--abm-warning-color)"
+    };
+
+    private static string ColorDeFondo(TipoEstadoLicencia estado) => estado switch
+    {
+        TipoEstadoLicencia.Rechazada => "var(--abm-error-light)",
+        TipoEstadoLicencia.Aprobada => "var(--abm-approved-light)",
+        _ => "var(--abm-warning-light)"
+    };
 }

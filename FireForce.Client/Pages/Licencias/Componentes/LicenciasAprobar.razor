@@ -1,11 +1,11 @@
-﻿@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Licencias
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ILicenciaService LicenciaService
-@inject IMessageService message
+@inject IMessageService Mensajes
+@inject ILogger<LicenciasAprobar> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -13,25 +13,24 @@
     <div class="approval-container">
         <div class="approval-header">
             <h3 class="approval-title">
-                
-               <h4 style="color: white;"> 📄Licencias Pendientes de Aprobación </h4> 
-                @if (LicenciasVM_PendientesDeAprobacion.Any())
+                <h4 style="color: white;"> 📄Licencias Pendientes de Aprobación </h4>
+                @if (Pendientes.Any())
                 {
-                    <Badge Count="@LicenciasVM_PendientesDeAprobacion.Count"
-                    Style="background: var(--abm-gold-color); color: var(--abm-primary-color); font-weight: bold;" />
+                    <Badge Count="@Pendientes.Count"
+                           Style="background: var(--abm-gold-color); color: var(--abm-primary-color); font-weight: bold;" />
                 }
             </h3>
         </div>
 
         <div class="approval-content">
-            @if (_loading)
+            @if (Cargando)
             {
                 <div class="loading-container">
                     <Spin Size="SpinSize.Large" />
                     <span>Cargando licencias pendientes...</span>
                 </div>
             }
-            else if (!LicenciasVM_PendientesDeAprobacion.Any())
+            else if (!Pendientes.Any())
             {
                 <div class="empty-state">
                     <div class="empty-icon">✅</div>
@@ -43,106 +42,90 @@
             }
             else
             {
-                <Table DataSource="LicenciasVM_PendientesDeAprobacion"
-                Bordered
-                Responsive
-                Size="TableSize.Small"
-                PageSize="5"
-                HidePagination="@(LicenciasVM_PendientesDeAprobacion.Count > 5)"
-                ScrollX="600px">
-
+                <Table DataSource="Pendientes"
+                       TItem="LicenciaParaLista"
+                       Bordered
+                       Responsive
+                       Size="TableSize.Small"
+                       PageSize="5"
+                       HidePagination="@(Pendientes.Count <= 5)"
+                       ScrollX="600px">
                     <ColumnDefinitions Context="licencia">
                         <PropertyColumn Title="👤 Bombero"
-                        Property="c => c.ApellidoYNombre"
-                        Width="200px"
-                        Fixed="ColumnFixPlacement.Left">
-                            <Template>
-                                <div style="font-weight: 600; color: #333;">
-                                    @licencia.ApellidoYNombre
-                                </div>
-                                <div style="font-size: 0.8rem; color: #666;">
-                                    Legajo: @licencia.NumeroLegajo
-                                </div>
-                            </Template>
+                                        Property="c => c.ApellidoYNombre"
+                                        Width="200px"
+                                        Fixed="ColumnFixPlacement.Left">
+                            <div style="font-weight: 600; color: #333;">
+                                @licencia.ApellidoYNombre
+                            </div>
+                            <div style="font-size: 0.8rem; color: #666;">
+                                Legajo: @licencia.NumeroLegajo
+                            </div>
                         </PropertyColumn>
 
                         <PropertyColumn Title="📅 Desde"
-                        Property="c => c.Desde"
-                        Format="dd/MM/yyyy"
-                        Width="100px">
-                            <Template>
-                                <Tag Color="TagColor.Processing" Style="font-size: 0.75rem;">
-                                    @licencia.Desde.ToString("dd/MM")
-                                </Tag>
-                            </Template>
+                                        Property="c => c.Desde"
+                                        Width="100px">
+                            <Tag Color="TagColor.Processing" Style="font-size: 0.75rem;">
+                                @licencia.Desde.ToString("dd/MM")
+                            </Tag>
                         </PropertyColumn>
 
                         <PropertyColumn Title="📅 Hasta"
-                        Property="c => c.Hasta"
-                        Format="dd/MM/yyyy"
-                        Width="100px">
-                            <Template>
-                                <Tag Color="TagColor.Processing" Style="font-size: 0.75rem;">
-                                    @licencia.Hasta.ToString("dd/MM")
-                                </Tag>
-                            </Template>
+                                        Property="c => c.Hasta"
+                                        Width="100px">
+                            <Tag Color="TagColor.Processing" Style="font-size: 0.75rem;">
+                                @licencia.Hasta.ToString("dd/MM")
+                            </Tag>
                         </PropertyColumn>
 
                         <PropertyColumn Title="⏱️ Días"
-                        Property="c => c.DuracionEnDias"
-                        Width="80px">
-                            <Template>
-                                <div style="text-align: center; font-weight: 600; color: var(--abm-warning-color);">
-                                    @licencia.DuracionEnDias
-                                </div>
-                            </Template>
+                                        Property="c => c.Dias"
+                                        Width="80px">
+                            <div style="text-align: center; font-weight: 600; color: var(--abm-warning-color);">
+                                @licencia.Dias
+                            </div>
                         </PropertyColumn>
 
                         <PropertyColumn Title="🏷️ Tipo"
-                        Property="@(c => c.TipoLicencia.GetDisplayName())"
-                        Width="150px">
-                            <Template>
-                                <div style="font-size: 0.85rem; color: #333;">
-                                    @licencia.TipoLicencia?.GetDisplayName()
-                                </div>
-                            </Template>
+                                        Property="c => c.TipoParaMostrar"
+                                        Width="150px">
+                            <div style="font-size: 0.85rem; color: #333;">
+                                @licencia.TipoParaMostrar
+                            </div>
                         </PropertyColumn>
 
                         <PropertyColumn Title="📊 Estado"
-                        Property="c => c.EstadoLicencia"
-                        Width="100px">
-                            <Template>
-                                <div class="abm-badge abm-badge--alerta">
-                                    <Icon Type="clock-circle" />
-                                    Pendiente
-                                </div>
-                            </Template>
+                                        Property="c => c.Estado"
+                                        Width="100px">
+                            <div class="abm-badge abm-badge--alerta">
+                                <Icon Type="clock-circle" />
+                                @licencia.EstadoParaMostrar
+                            </div>
                         </PropertyColumn>
 
                         <ActionColumn Title="⚙️ Acciones"
-                        Fixed="ColumnFixPlacement.Right"
-                        Width="120px">
-                            <Template>
-                                <div class="action-buttons">
-                                    <Tooltip Title="Aprobar licencia">
-                                        <Popconfirm Title="¿Confirma que desea aprobar esta licencia?"
-                                        OnConfirm="() => AprobarLicencia(licencia.Id)"
-                                        OkText="✅ Aprobar"
-                                        CancelText="❌ Cancelar"
-                                        Icon="@IconType.Outline.CheckCircle">
-                                            <div class="approve-button">
-                                                <Icon Type="check" />
-                                            </div>
-                                        </Popconfirm>
-                                    </Tooltip>
-
-                                    <Tooltip Title="Rechazar licencia">
-                                        <div class="reject-button" @onclick="() => MostrarModalRechazo(licencia)">
-                                            <Icon Type="close" />
+                                      Fixed="ColumnFixPlacement.Right"
+                                      Width="120px">
+                            <div class="action-buttons">
+                                <Tooltip Title="Aprobar licencia">
+                                    <Popconfirm Title="¿Confirma que desea aprobar esta licencia?"
+                                                OnConfirm="() => AprobarAsync(licencia)"
+                                                OkText="✅ Aprobar"
+                                                CancelText="❌ Cancelar"
+                                                Icon="@IconType.Outline.CheckCircle">
+                                        <div class="approve-button">
+                                            <Icon Type="check" />
                                         </div>
-                                    </Tooltip>
-                                </div>
-                            </Template>
+                                    </Popconfirm>
+                                </Tooltip>
+
+                                <Tooltip Title="Rechazar licencia">
+                                    <div class="reject-button" @onclick="() => AbrirRechazo(licencia)">
+                                        <Icon Type="close" />
+                                    </div>
+                                </Tooltip>
+                            </div>
                         </ActionColumn>
                     </ColumnDefinitions>
                 </Table>
@@ -151,18 +134,17 @@
     </div>
 </div>
 
-@* Modal para rechazar licencia con motivo *@
-<Modal @bind-Visible="_modalRechazoVisible"
-Title="❌ Rechazar Licencia"
-Width="@("90%")"
-Style="max-width: 900px;"
-Footer="null"
-DestroyOnClose
-Centered
-WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
-
+@* Rechazo de una licencia, con su motivo *@
+<Modal @bind-Visible="modalRechazoVisible"
+       Title="❌ Rechazar Licencia"
+       Width="@("90%")"
+       Style="max-width: 900px;"
+       Footer="null"
+       DestroyOnClose
+       Centered
+       WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
     <div class="modal-rechazo-content">
-        @if (_licenciaParaRechazar != null)
+        @if (licenciaParaRechazar is { } licencia)
         {
             <div class="rechazo-info-card">
                 <div class="rechazo-info-title">
@@ -173,238 +155,168 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
                     <AntDesign.Col Xs="24" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">👤 Bombero</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.ApellidoYNombre</div>
+                            <div class="rechazo-info-value">@licencia.ApellidoYNombre</div>
                         </div>
                     </AntDesign.Col>
 
                     <AntDesign.Col Xs="12" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">📋 Legajo</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.NumeroLegajo</div>
+                            <div class="rechazo-info-value">@licencia.NumeroLegajo</div>
                         </div>
                     </AntDesign.Col>
 
                     <AntDesign.Col Xs="24" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">🏷️ Tipo</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.TipoLicencia?.GetDisplayName()</div>
+                            <div class="rechazo-info-value">@licencia.TipoParaMostrar</div>
                         </div>
                     </AntDesign.Col>
 
                     <AntDesign.Col Xs="12" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">⏱️ Duración</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.DuracionEnDias días</div>
+                            <div class="rechazo-info-value">@licencia.Dias días</div>
                         </div>
                     </AntDesign.Col>
 
                     <AntDesign.Col Xs="12" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">📅 Desde</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.Desde.ToString("dd/MM/yyyy")</div>
+                            <div class="rechazo-info-value">@licencia.Desde.ToString("dd/MM/yyyy")</div>
                         </div>
                     </AntDesign.Col>
 
                     <AntDesign.Col Xs="12" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">📅 Hasta</span>
-                            <div class="rechazo-info-value">@_licenciaParaRechazar.Hasta.ToString("dd/MM/yyyy")</div>
+                            <div class="rechazo-info-value">@licencia.Hasta.ToString("dd/MM/yyyy")</div>
                         </div>
                     </AntDesign.Col>
                 </Row>
             </div>
 
-            <Form Model="_licenciaParaRechazar" Layout="FormLayout.Vertical">
-                <FormItem Label="📝 Motivo del Rechazo" Required Class="reason-form-item">
-                    <TextArea @bind-Value="_licenciaParaRechazar.RazonRechazo"
-                    Placeholder="Ingrese el motivo detallado por el cual se rechaza esta licencia..."
-                    Rows="4"
-                    ShowCounts
-                    MaxLength="500"
-                    Class="reason-textarea" />
-                    <div style="margin-top: 8px; color: #666; font-size: 0.9rem;">
-                        💡 Proporcione una explicación clara y detallada para que el bombero comprenda la razón del rechazo.
-                    </div>
+            <Form Model="rechazo"
+                  Layout="FormLayout.Vertical"
+                  ValidateOnChange
+                  OnFinish="RechazarAsync"
+                  Loading="procesando">
+                <ErroresDelServicio Problema="@problema" />
+                <FormItem Label="📝 Motivo del rechazo" Class="reason-form-item">
+                    <TextArea @bind-Value="context.Motivo"
+                              Placeholder="Ingresá el motivo detallado por el cual se rechaza esta licencia..."
+                              Rows="4"
+                              ShowCount
+                              MaxLength="DatosDeLicencia.LargoMaximoDescripcion"
+                              Class="reason-textarea" />
                 </FormItem>
-            </Form>
-
-            <Row Gutter="12" Class="button-row-right">
-                <div class="button-container-right">
-                    <Button Class="btn-confirm-reject"
-                    OnClick="ConfirmarRechazo"
-                    Disabled="@(string.IsNullOrWhiteSpace(_licenciaParaRechazar.RazonRechazo))"
-                    Loading="_procesandoRechazo">
-                        ✅ Confirmar Rechazo
-                    </Button>
-
-                    <Button Class="btn-cancel-reject"
-                    OnClick="CerrarModalRechazo">
-                        ↩️ Cancelar
-                    </Button>
+                <div style="margin-top: -8px; margin-bottom: 16px; color: #666; font-size: 0.9rem;">
+                    💡 Proporcioná una explicación clara y detallada para que el bombero comprenda la razón del rechazo.
                 </div>
-            </Row>
+
+                <Row Gutter="12" Class="button-row-right">
+                    <div class="button-container-right">
+                        <Button Class="btn-confirm-reject"
+                                HtmlType="submit"
+                                Loading="procesando">
+                            ✅ Confirmar Rechazo
+                        </Button>
+
+                        <Button Class="btn-cancel-reject"
+                                OnClick="CerrarRechazo">
+                            ↩️ Cancelar
+                        </Button>
+                    </div>
+                </Row>
+            </Form>
         }
     </div>
 </Modal>
 
 @code {
-    [Parameter, EditorRequired] public EventCallback OnCompleted { get; set; }
+    /// <summary>Las licencias pendientes de aprobación, de la que empieza antes a la que empieza más tarde.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<LicenciaParaLista> Pendientes { get; set; } = Array.Empty<LicenciaParaLista>();
 
-    // Lista para almacenar las licencias pendientes de aprobación
-    private List<LicenciaViewModel> LicenciasVM_PendientesDeAprobacion = new();
+    /// <summary>Si la pantalla está cargando las licencias.</summary>
+    [Parameter] public bool Cargando { get; set; }
 
-    // Lista para almacenar todas las licencias sin ningun tipo de filtro
-    private List<LicenciaViewModel> LicenciasVM_SinFiltro = new();
+    /// <summary>Se invoca cuando se aprobó o se rechazó una licencia, o cuando la lista quedó vieja.</summary>
+    [Parameter, EditorRequired] public EventCallback OnCambio { get; set; }
 
-    // Estado de carga
-    private bool _loading = false;
+    private bool modalRechazoVisible;
+    private LicenciaParaLista? licenciaParaRechazar;
+    private DatosDeRechazoDeLicencia rechazo = new();
+    private Problema? problema;
+    private bool procesando;
 
-    // Variables para el modal de rechazo
-    private bool _modalRechazoVisible = false;
-    private LicenciaViewModel? _licenciaParaRechazar;
-    private bool _procesandoRechazo = false;
-
-    // Método que se ejecuta al inicializar el componente
-    protected override async Task OnInitializedAsync()
+    private async Task AprobarAsync(LicenciaParaLista licencia)
     {
-        await Init();
-    }
-
-    // Carga inicial de datos
-    private async Task Init()
-    {
-        _loading = true;
-        StateHasChanged();
-
-        try
-        {
-            // Cargamos todas las licencias de la base de datos mediante el servicio
-            var licencias = await LicenciaService.ObtenerTodasLasLicencias();
-
-            // Mapeo de licencias a ViewModel
-            LicenciasVM_SinFiltro = LicenciasToViewModel(licencias).ToList();
-
-            // Filtramos las licencias que están pendientes de aprobación
-            LicenciasVM_PendientesDeAprobacion = CargarLicenciasPendientes(LicenciasVM_SinFiltro);
-        }
-        catch (Exception ex)
-        {
-            await message.ErrorAsync($"Error al cargar las licencias: {ex.Message}");
-        }
-        finally
-        {
-            _loading = false;
-            StateHasChanged();
-        }
-    }
-
-    // Mapea las licencias del modelo de datos al ViewModel
-    private List<LicenciaViewModel> LicenciasToViewModel(List<Licencia> licencias)
-    {
-        var licenciasVM = new List<LicenciaViewModel>();
-
-        foreach (var l in licencias)
-        {
-            var licVm = new LicenciaViewModel
-            {
-                Id = l.LicenciaId,
-                TipoLicencia = l.TipoLicencia,
-                NumeroLegajo = l.BomberoAfectado?.NumeroLegajo ?? 0,
-                PersonaId = l.BomberoId,
-                PersonalAfectado = l.BomberoAfectado?.ToBomberoViewModel(),
-                ApellidoYNombre = l.BomberoAfectado != null
-                    ? $"{l.BomberoAfectado.Usuario.Apellido}, {l.BomberoAfectado.Usuario.Nombre}"
-                    : string.Empty,
-                Descripcion = l.Descripcion,
-                Desde = l.Desde,
-                Hasta = l.Hasta,
-                EstadoLicencia = l.EstadoLicencia
-            };
-
-            licenciasVM.Add(licVm);
-        }
-
-        return licenciasVM;
-    }
-
-    // Filtra las licencias que están en estado pendiente
-    private List<LicenciaViewModel> CargarLicenciasPendientes(List<LicenciaViewModel> licencias)
-    {
-        return licencias
-            .Where(l => l.EstadoLicencia == TipoEstadoLicencia.Pendiente)
-            .OrderBy(l => l.Desde) // Ordenar por fecha de inicio
-            .ToList();
-    }
-
-    // Aprueba la licencia que esta en pendiente
-    private async Task AprobarLicencia(int IdLicencia)
-    {
-        try
-        {
-            // Llamamos al servicio para aprobar la licencia
-            await LicenciaService.CambiarEstadoLicencia(IdLicencia, TipoEstadoLicencia.Aprobada);
-
-            await Init();
-            await message.SuccessAsync("✅ ¡Licencia aprobada exitosamente!");
-            await OnCompleted.InvokeAsync(); // Notificamos que se completó la acción
-        }
-        catch (Exception ex)
-        {
-            await message.ErrorAsync($"❌ Error al aprobar la licencia: {ex.Message}");
-        }
-    }
-
-    // Muestra el modal para ingresar el motivo de rechazo
-    private void MostrarModalRechazo(LicenciaViewModel licencia)
-    {
-        _licenciaParaRechazar = licencia;
-        _modalRechazoVisible = true;
-    }
-
-    // Cierra el modal de rechazo
-    private void CerrarModalRechazo()
-    {
-        _modalRechazoVisible = false;
-        _licenciaParaRechazar = null;;
-    }
-
-    // Confirma el rechazo de la licencia con motivo
-    private async Task ConfirmarRechazo()
-    {
-        if (_licenciaParaRechazar == null || string.IsNullOrWhiteSpace(_licenciaParaRechazar.RazonRechazo))
-        {
-            await message.ErrorAsync("⚠️ Debe ingresar un motivo para rechazar la licencia.");
+        if (procesando)
             return;
-        }
 
-        _procesandoRechazo = true;
-        StateHasChanged();
-
+        procesando = true;
         try
         {
-            // Llamamos al servicio para rechazar la licencia (método con 2 parámetros)
-            await LicenciaService.CambiarEstadoLicencia(_licenciaParaRechazar.Id, TipoEstadoLicencia.Rechazada);
-            await message.WarningAsync($"⚠️ Licencia de {_licenciaParaRechazar.ApellidoYNombre} rechazada correctamente.");
-            var licenciaRechazada = await LicenciaService.ObtenerLicenciaPorId(_licenciaParaRechazar.Id);
-            if (licenciaRechazada != null) 
-            {
-                licenciaRechazada.RazonRechazo = _licenciaParaRechazar.RazonRechazo;
-				await LicenciaService.EditarLicenciaAsync(licenciaRechazada);
-            }
-            // Cerramos el modal
-            CerrarModalRechazo();
-            
-            await Init();
-            await OnCompleted.InvokeAsync(); // Notificamos que se completó la acción
+            var resultado = await LicenciaService.AprobarAsync(licencia.Id);
+            Mensajes.Mostrar(resultado, $"Se aprobó la licencia de {licencia.ApellidoYNombre}.");
+            if (CambioLaLista(resultado))
+                await OnCambio.InvokeAsync();
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"❌ Error al rechazar la licencia: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo aprobar la licencia");
         }
         finally
         {
-            _procesandoRechazo = false;
-            StateHasChanged();
+            procesando = false;
         }
     }
+
+    private void AbrirRechazo(LicenciaParaLista licencia)
+    {
+        licenciaParaRechazar = licencia;
+        rechazo = new();
+        problema = null;
+        modalRechazoVisible = true;
+    }
+
+    private void CerrarRechazo()
+    {
+        modalRechazoVisible = false;
+        licenciaParaRechazar = null;
+    }
+
+    private async Task RechazarAsync(EditContext _)
+    {
+        if (procesando || licenciaParaRechazar is not { } licencia)
+            return;
+
+        procesando = true;
+        try
+        {
+            var resultado = await LicenciaService.RechazarAsync(licencia.Id, rechazo);
+            problema = resultado.Problema;
+            Mensajes.Mostrar(resultado, $"Se rechazó la licencia de {licencia.ApellidoYNombre}.");
+            if (CambioLaLista(resultado))
+            {
+                CerrarRechazo();
+                await OnCambio.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo rechazar la licencia");
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    /// <summary>
+    /// Si hay que recargar la lista: la licencia se resolvió, la resolvió otra persona mientras
+    /// tanto o ya no existe.
+    /// </summary>
+    private static bool CambioLaLista(IResultado resultado) =>
+        resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeLicencias.YaResuelta or CodigosDeLicencias.NoEncontrada;
 }

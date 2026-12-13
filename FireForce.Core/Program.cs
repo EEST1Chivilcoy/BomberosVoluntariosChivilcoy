@@ -16,6 +16,7 @@ using FireForce.Core.Services.Selectores;
 using FireForce.Core.Services.Sanciones;
 using FireForce.Core.Services.Ascensos;
 using FireForce.Core.Services.Incidentes;
+using FireForce.Core.Services.Licencias;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
 using FireForce.Shared.Services;
