@@ -17,6 +17,17 @@ namespace FireForce.Core.Services.Comun
         public static bool EsValorRepetido(DbUpdateException excepcion) =>
             excepcion.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry };
 
+        /// <inheritdoc cref="EsValorRepetido(DbUpdateException)"/>
+        public static bool EsValorRepetido(Exception excepcion) =>
+            excepcion is DbUpdateException actualizacion && EsValorRepetido(actualizacion);
+
+        /// <summary>
+        /// Si la base canceló la operación porque chocó con otra que esperaba lo mismo (un bloqueo
+        /// mutuo). Puede pasar cuando dos altas toman a la vez el primer número de un año.
+        /// </summary>
+        public static bool EsBloqueoMutuo(Exception excepcion) =>
+            (excepcion as MySqlException ?? excepcion.InnerException as MySqlException) is { ErrorCode: MySqlErrorCode.LockDeadlock };
+
         /// <summary>
         /// Si el borrado falló porque otra tabla todavía apunta al registro (una clave foránea que
         /// no permite borrar). Pasa cuando otra operación lo empezó a usar entre la comprobación del

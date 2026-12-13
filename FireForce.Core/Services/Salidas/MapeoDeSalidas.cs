@@ -240,7 +240,7 @@ namespace FireForce.Core.Services.Salidas
                         }
                         : null
                 };
-                if (FilaDelDamnificado(origen, destino, v.Conductor) is { } conductor)
+                if (v.SeConoceConductor && FilaDelDamnificado(origen, destino, v.Conductor) is { } conductor)
                     vehiculo.Ocupantes.Add(new OcupanteVehiculo { Damnificado = conductor, Rol = TipoOcupante.Conductor });
                 foreach (var pasajero in v.Pasajeros)
                     if (FilaDelDamnificado(origen, destino, pasajero) is { } fila)
@@ -254,15 +254,19 @@ namespace FireForce.Core.Services.Salidas
             !string.IsNullOrWhiteSpace(v.CompañiaAseguradora) || !string.IsNullOrWhiteSpace(v.NumeroDePoliza) || v.FechaDeVencimiento is not null;
 
         /// <summary>
-        /// La posición de un damnificado en la lista de la salida: el mismo objeto, o el que lleva su
-        /// número. -1 si no está.
+        /// La posición de un damnificado en la lista de la salida: el mismo objeto (como lo deja el
+        /// formulario), o el que tiene su identificador, o el que lleva su número. -1 si no está.
         /// </summary>
         public static int IndiceDelDamnificado(DatosDeSalida origen, DamnificadoEnSalida? damnificado)
         {
             if (damnificado is null)
                 return -1;
             var indice = origen.Damnificados.IndexOf(damnificado);
-            return indice >= 0 ? indice : origen.Damnificados.FindIndex(d => d.Numero == damnificado.Numero);
+            if (indice < 0 && damnificado.Id != 0)
+                indice = origen.Damnificados.FindIndex(d => d.Id == damnificado.Id);
+            if (indice < 0 && damnificado.Numero != 0)
+                indice = origen.Damnificados.FindIndex(d => d.Numero == damnificado.Numero);
+            return indice;
         }
 
         private static DamnificadoSalida? FilaDelDamnificado(DatosDeSalida origen, Salida destino, DamnificadoEnSalida? damnificado)
@@ -472,7 +476,8 @@ namespace FireForce.Core.Services.Salidas
                     CompañiaAseguradora = v.Seguro?.CompañiaAseguradora,
                     NumeroDePoliza = v.Seguro?.NumeroDePoliza,
                     FechaDeVencimiento = v.Seguro?.FechaDeVencimiento,
-                    ConductorId = conductor?.Id,
+                    // El formulario elige al conductor por su número en la lista, no por su id.
+                    ConductorId = conductor?.Numero,
                     Conductor = conductor,
                     Pasajeros = v.Ocupantes.Where(o => o.Rol == TipoOcupante.Pasajero)
                         .OrderBy(o => o.OcupanteVehiculoId).Select(Damnificado).OfType<DamnificadoEnSalida>().ToList()

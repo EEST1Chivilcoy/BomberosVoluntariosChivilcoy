@@ -98,7 +98,7 @@ namespace FireForce.Data
         public DbSet<IncendioVivienda> IncendiosViviendas { get; set; }
         public DbSet<ServicioEspecialRetiradoDeObito> ServicioEspecialRetiradoDeObito { get; set; }
         public DbSet<MaterialPeligroso> MaterialesPeligrosos { get; set; }
-        public DbSet<ServicioEspecialRepresentacion> ServicioEspecialesRespresentaciones { get; set; }
+        public DbSet<ServicioEspecialRepresentacion> ServicioEspecialesRepresentaciones { get; set; }
         public DbSet<ServicioEspecialPrevencion> ServicioEspecialPrevenciones { get; set; }
         public DbSet<ServicioEspecialCapacitacion> ServicioEspecialCapacitacion { get; set; }
         public DbSet<ServicioEspecialColocacionDriza> ServicioEspecialColocacionDriza { get; set; }

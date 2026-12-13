@@ -84,7 +84,7 @@ namespace FireForce.Core.Services.Deposito
             // genera otro, porque el número no se reutiliza.
             var numero = material.MaterialId.ToString("D12");
             var codigo = $"{numero[..3]}-{numero[3..6]}-{numero[6..9]}-{numero[9..12]}";
-            if (await context.Materiales.AnyAsync(m => m.MaterialId != material.MaterialId && m.Codigo == codigo))
+            if (await context.Materiales.AnyAsync(m => m.MaterialId != material.MaterialId && m.Codigo != null && m.Codigo.Trim() == codigo))
                 return CodigoGeneradoRepetido(codigo);
 
             material.Codigo = codigo;

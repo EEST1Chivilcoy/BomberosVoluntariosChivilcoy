@@ -18,9 +18,8 @@ namespace FireForce.Core.Services.Salidas
 {
     /// <inheritdoc cref="ISalidaService"/>
     /// <remarks>
-    /// El número de parte no tiene un índice único hasta la tanda de esquema: el servicio controla
-    /// que no se repita dentro de su transacción, pero dos altas simultáneas con el mismo número
-    /// todavía pueden pasar las dos.
+    /// El número de parte es único por año: el servicio lo controla dentro de su transacción y el
+    /// índice único de la base rechaza lo que se escape entre dos altas simultáneas.
     /// </remarks>
     public class SalidaService : ISalidaService
     {
@@ -192,7 +191,8 @@ namespace FireForce.Core.Services.Salidas
             await context.Database
                 .SqlQuery<int>($"SELECT SalidaId AS Value FROM Salidas WHERE AnioNumeroParte = {salida.AnioNumeroParte} FOR UPDATE")
                 .ToListAsync();
-            if (salida.NumeroParte <= 0)
+            var numeroAutomatico = salida.NumeroParte <= 0;
+            if (numeroAutomatico)
                 salida.NumeroParte = await UltimoNumeroAsync(context, salida.AnioNumeroParte) + 1;
 
             if (await context.Salidas.AnyAsync(s => s.AnioNumeroParte == salida.AnioNumeroParte && s.NumeroParte == salida.NumeroParte))
@@ -215,10 +215,15 @@ namespace FireForce.Core.Services.Salidas
                     return problema;
                 throw;
             }
-            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            catch (Exception ex) when (ErroresDeBase.EsValorRepetido(ex) || ErroresDeBase.EsBloqueoMutuo(ex))
             {
-                return Problema.Conflicto(CodigosDeSalidas.NumeroRepetido,
-                    $"El número de parte {salida.NumeroParte}/{salida.AnioNumeroParte} ya existe.", nameof(DatosDeSalida.NumeroParte));
+                // Otra alta tomó el mismo número al mismo tiempo. Si el número lo puso el sistema, la
+                // persona no eligió nada: vuelve a guardar y le toca el siguiente.
+                return numeroAutomatico
+                    ? Problema.Conflicto(CodigosDeSalidas.NumeroRepetido,
+                        "Otra persona guardó una salida al mismo tiempo. Volvé a guardar: le toca el número siguiente.")
+                    : Problema.Conflicto(CodigosDeSalidas.NumeroRepetido,
+                        $"El número de parte {salida.NumeroParte}/{salida.AnioNumeroParte} ya existe.", nameof(DatosDeSalida.NumeroParte));
             }
             await transaccion.CommitAsync();
 
@@ -627,8 +632,12 @@ namespace FireForce.Core.Services.Salidas
             if (Repetido(datos.FuerzasIntervinientes.Select(f => $"{f.FuerzaIntervinienteId}|{f.NumeroUnidad?.Trim().ToUpperInvariant()}")))
                 return Error(nameof(DatosDeSalida.FuerzasIntervinientes), "Una unidad de una fuerza figura dos veces.");
             // Cada ocupante de un vehículo es un damnificado de la salida, y va en un solo vehículo.
+            if (Repetido(datos.Damnificados.Select(d => d.Id).Where(id => id != 0)))
+                return Error(nameof(DatosDeSalida.Damnificados), "Un damnificado figura dos veces.");
+            if (Repetido(datos.VehiculosDamnificados.Select(v => v.Id).Where(id => id != 0)))
+                return Error(nameof(DatosDeSalida.VehiculosDamnificados), "Un vehículo figura dos veces.");
             var ocupantes = datos.VehiculosDamnificados
-                .SelectMany(v => v.Pasajeros.Prepend(v.Conductor).OfType<DamnificadoEnSalida>())
+                .SelectMany(v => v.Pasajeros.Prepend(v.SeConoceConductor ? v.Conductor : null).OfType<DamnificadoEnSalida>())
                 .Select(d => MapeoDeSalidas.IndiceDelDamnificado(datos, d))
                 .ToList();
             if (ocupantes.Any(i => i < 0))

@@ -13,8 +13,7 @@ namespace FireForce.Core.Services.Socios
 {
     /// <inheritdoc cref="IPagoService"/>
     /// <remarks>
-    /// Quién confirma o rechaza un pago queda solo en el registro: la columna para guardarlo llega
-    /// en la tanda de esquema (sección 2.1 del plan).
+    /// Quién confirma o rechaza un pago queda en <c>ResueltoPorUsuarioId</c>, tomado de la sesión.
     /// </remarks>
     public class PagoService : IPagoService
     {
