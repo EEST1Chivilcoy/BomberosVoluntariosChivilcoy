@@ -1,12 +1,9 @@
-﻿@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Client.Services
-
-@inject IMessageService message
-@inject IMovimientoEquipoAutonomoService MovimientoEquipoAutonomoService
+﻿@using FireForce.Shared.DTOs.EquiposAutonomos
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<MovimientosEquipoAutonomo> Logger
+@inject IEquipoAutonomoService EquipoAutonomoService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -14,19 +11,18 @@
 	<div class="modal-content-abm">
 
 		<div class="movimientos-acciones">
-			<Button Type="@ButtonType.Primary" Class="modern-button add-button" OnClick="@(() => _visibleAgregar = true)">
+			<Button Type="@ButtonType.Primary" Class="modern-button add-button" OnClick="AbrirAlta">
 				<Icon Type="plus-circle" Theme="IconThemeType.Outline" /> Nuevo Movimiento
 			</Button>
 		</div>
 
 		<div class="abm-table-container movimientos-tabla">
-			<Table DataSource="movimientosTabla" Bordered Responsive PageSize="10" Size="TableSize.Small" Loading="@isLoading">
+			<Table DataSource="movimientos" Bordered Responsive PageSize="10" @bind-PageIndex="paginaActual" Size="TableSize.Small" Loading="@cargando">
 				<ColumnDefinitions Context="movimiento">
-					@* <PropertyColumn Property="c => c.EncargadoApellidoYNombre" Title="Encargado" Sortable /> *@
-					<PropertyColumn Property="c => c.UbicacionOrigen" Title="Origen" Sortable />
-					<PropertyColumn Property="c => c.FechaMovimiento" Title="Fecha" Format="dd/MM/yyyy" Sortable />
-					<PropertyColumn Property="c => c.TipoMovimiento" Title="Tipo de Movimiento" Sortable />
-					<PropertyColumn Property="c => c.UbicacionDestino" Title="Destino" Sortable />
+					<PropertyColumn Property="c => c.Origen" Title="Origen" Sortable />
+					<PropertyColumn Property="c => c.Fecha" Title="Fecha" Format="dd/MM/yyyy" Sortable />
+					<PropertyColumn Property="c => c.EstadoParaMostrar" Title="Tipo de Movimiento" Sortable />
+					<PropertyColumn Property="c => c.Destino" Title="Destino" Sortable />
 				</ColumnDefinitions>
 			</Table>
 		</div>
@@ -34,85 +30,59 @@
 </div>
 
 <Modal Footer="null" Title="@("Nuevo Movimiento de Equipo Autónomo")"
-	   Visible="@_visibleAgregar"
+	   Visible="@altaVisible"
 	   WrapClassName="modal-abm modal-crear-equipo"
-	   OnCancel="@(() => _visibleAgregar = false)"
+	   OnCancel="@(() => altaVisible = false)"
 	   Centered="@true"
+	   DestroyOnClose
 	   Width="800">
 	<div class="modal-content-abm">
-		<MovimientoCrearEquipoAutonomo OnFinishCallback="Init" EquipoIDSel="EquipoAutonomo.EquipoAutonomoId" />
+		@if (altaVisible)
+		{
+			<MovimientoCrearEquipoAutonomo @key="claveDeAlta" EquipoId="EquipoId" AlTerminar="AlTerminarAltaAsync" />
+		}
 	</div>
 </Modal>
 
 @code {
-	[Parameter] public EquipoAutonomo EquipoAutonomo { get; set; } = new();
+	/// <summary>El equipo cuyos movimientos se muestran.</summary>
+	[Parameter] public int EquipoId { get; set; }
 
-	private List<MovimientoTablaViewModel> movimientosTabla = new();
-	private bool isLoading = true;
-	private bool _visibleAgregar = false;
+	private IReadOnlyList<MovimientoDeEquipoParaLista> movimientos = Array.Empty<MovimientoDeEquipoParaLista>();
+	private bool cargando = true;
+	private int paginaActual = 1;
+	private bool altaVisible;
+	private int claveDeAlta;
 
-	protected override async Task OnInitializedAsync()
+	protected override Task OnInitializedAsync() => CargarAsync();
+
+	private async Task CargarAsync()
 	{
-		await Init();
-	}
-
-	private async Task Init()
-	{
-		_visibleAgregar = false;
-		isLoading = true;
-
+		cargando = true;
 		try
 		{
-			var movimientos = await MovimientoEquipoAutonomoService.ObtenerMovimientosPorEquipoAsync(EquipoAutonomo.EquipoAutonomoId);
-			movimientosTabla = MapToViewModelList(movimientos);
+			movimientos = await EquipoAutonomoService.ObtenerMovimientosAsync(EquipoId);
+			paginaActual = 1;
 		}
 		catch (Exception ex)
 		{
-			await message.ErrorAsync($"Error: Se produjo un error al cargar los movimientos del equipo autónomo.\nDetalles: {ex.Message}");
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los movimientos del equipo autónomo");
 		}
 		finally
 		{
-			isLoading = false;
-			StateHasChanged();
+			cargando = false;
 		}
 	}
 
-	private MovimientoTablaViewModel MapToViewModel(MovimientoEquipoAutonomo movimiento) => new MovimientoTablaViewModel
+	private void AbrirAlta()
 	{
-		EncargadoApellidoYNombre = movimiento.Encargado is not null
-			? $"{movimiento.Encargado.Usuario.Apellido}, {movimiento.Encargado.Usuario.Nombre}"
-			: "N/A",
-		FechaMovimiento = movimiento.FechaMovimiento,
-		TipoMovimiento = movimiento.EstadoNuevo.GetDisplayName() ?? "N/A",
-		UbicacionOrigen = !string.IsNullOrWhiteSpace(movimiento.AgenteAnterior)
-			? movimiento.AgenteAnterior
-			: "N/A",
-		UbicacionDestino = !string.IsNullOrWhiteSpace(movimiento.DependenciaDestino?.NombreDependencia)
-	? movimiento.DependenciaDestino.NombreDependencia
-	: !string.IsNullOrWhiteSpace(movimiento.VehiculoDestino?.NumeroMovil)
-		? movimiento.VehiculoDestino.NumeroMovil
-		: !string.IsNullOrWhiteSpace(movimiento.OtroDestino)
-			? movimiento.OtroDestino
-			: "N/A"
-	};
-
-	private List<MovimientoTablaViewModel> MapToViewModelList(List<MovimientoEquipoAutonomo> movimientos)
-	{
-		var listaViewModel = new List<MovimientoTablaViewModel>();
-		foreach (var movimiento in movimientos)
-		{
-			listaViewModel.Add(MapToViewModel(movimiento));
-		}
-		return listaViewModel;
+		claveDeAlta++;
+		altaVisible = true;
 	}
 
-	// --- View Models ---
-	private class MovimientoTablaViewModel
+	private async Task AlTerminarAltaAsync()
 	{
-		public string EncargadoApellidoYNombre { get; set; } = string.Empty;
-		public DateTime FechaMovimiento { get; set; }
-		public string TipoMovimiento { get; set; } = string.Empty;
-		public string UbicacionOrigen { get; set; } = string.Empty;
-		public string UbicacionDestino { get; set; } = string.Empty;
+		altaVisible = false;
+		await CargarAsync();
 	}
 }

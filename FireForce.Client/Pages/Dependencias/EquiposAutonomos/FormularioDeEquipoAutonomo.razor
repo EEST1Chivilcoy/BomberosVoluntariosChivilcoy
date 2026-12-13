@@ -1,0 +1,199 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.EquiposAutonomos
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<FormularioDeEquipoAutonomo> Logger
+@inject IEquipoAutonomoService EquipoAutonomoService
+
+@*
+    Alta o edición de un equipo autónomo: sin EquipoId es un alta (el equipo queda en stock);
+    con EquipoId carga el equipo y lo edita. El estado cambia solo con un movimiento.
+*@
+
+@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+@if (_datos is null)
+{
+    <Spin />
+}
+else
+{
+    <Form Model="@_datos"
+          Loading="_guardando"
+          Layout="FormLayout.Vertical"
+          ValidateOnChange
+          OnFinish="GuardarAsync">
+        <ErroresDelServicio Problema="@_problema" />
+
+        <Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <FormItem Label="📋 Número de Serie" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.NroSerie"
+                           Placeholder="Ingrese el número de serie"
+                           Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+
+            <AntDesign.Col Span="12">
+                <FormItem Label="🔧 Número de Tubo" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.NroTubo"
+                           Placeholder="Ingrese el número de tubo"
+                           Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+
+        <Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <FormItem Label="🏭 Marca" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.Marca"
+                           Placeholder="Ingrese la marca"
+                           Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+
+            <AntDesign.Col Span="12">
+                <FormItem Label="📱 Modelo" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.Modelo"
+                           Placeholder="Ingrese el modelo"
+                           Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+
+        <Row Gutter="24">
+            <AntDesign.Col Span="12">
+                <FormItem Label="📅 Fecha de vencimiento de la prueba hidráulica" Class="modal-form-item-abm">
+                    <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
+                                @bind-Value="@_datos.FechaVencimientoPruebaHidraulica"
+                                Size="InputSize.Large"
+                                Placeholder=@("Seleccione la fecha de vencimiento") />
+                </FormItem>
+            </AntDesign.Col>
+
+            <AntDesign.Col Span="12">
+                <FormItem Label="🧪 Fecha de la última prueba hidráulica" Class="modal-form-item-abm">
+                    <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
+                                @bind-Value="@_datos.UltimaFechaPruebaHidraulica"
+                                Size="InputSize.Large"
+                                Placeholder=@("Seleccione la fecha anterior de prueba") />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+
+        <Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <FormItem Label="🧱 Tipo de Material" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.TipoMaterial"
+                           Placeholder="Ingrese el tipo de material"
+                           Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+
+        <div class="modal-footer-abm">
+            <Button Type="@ButtonType.Primary" HtmlType="submit" Loading="_guardando">
+                @(EquipoId is null ? "Agregar Equipo" : "Guardar Cambios")
+            </Button>
+        </div>
+    </Form>
+}
+
+@code {
+    /// <summary>El equipo que se edita, o <c>null</c> para dar de alta uno nuevo.</summary>
+    [Parameter] public int? EquipoId { get; set; }
+
+    /// <summary>Se llama al guardar o si el equipo no se puede cargar, para cerrar el modal y recargar la lista.</summary>
+    [Parameter] public EventCallback AlTerminar { get; set; }
+
+    private DatosDeEquipoAutonomo? _datos;
+    private Problema? _problema;
+    private bool _guardando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (EquipoId is not int id)
+        {
+            _datos = new DatosDeEquipoAutonomo();
+            return;
+        }
+
+        try
+        {
+            var resultado = await EquipoAutonomoService.ObtenerParaEditarAsync(id);
+            if (resultado.Exitoso)
+            {
+                _datos = resultado.Valor;
+                return;
+            }
+
+            Mensajes.Mostrar(resultado);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el equipo autónomo");
+        }
+
+        await TerminarAsync();
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (_guardando || _datos is null)
+            return;
+        _guardando = true;
+
+        try
+        {
+            IResultado resultado = EquipoId is int id
+                ? await EquipoAutonomoService.EditarAsync(id, _datos)
+                : await EquipoAutonomoService.AgregarAsync(_datos);
+            _problema = resultado.Problema;
+
+            Mensajes.Mostrar(resultado, EquipoId is null ? "Equipo autónomo agregado." : "Equipo autónomo editado.");
+
+            if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeEquiposAutonomos.NoEncontrado)
+            {
+                await TerminarAsync();
+            }
+            else if (resultado.Problema?.Codigo == CodigosDeEquiposAutonomos.FechasCambiadas)
+            {
+                await ReleerFechasAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _problema = null;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar el equipo autónomo");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    // Un movimiento cambió las fechas: se muestran las actuales y se toman como las leídas al abrir,
+    // así el próximo guardado ya no choca.
+    private async Task ReleerFechasAsync()
+    {
+        if (EquipoId is not int id || _datos is null)
+            return;
+
+        var actual = await EquipoAutonomoService.ObtenerParaEditarAsync(id);
+        if (actual.Valor is not { } leido)
+            return;
+
+        _datos.UltimaFechaPruebaHidraulica = leido.UltimaFechaPruebaHidraulica;
+        _datos.FechaVencimientoPruebaHidraulica = leido.FechaVencimientoPruebaHidraulica;
+        _datos.UltimaFechaAlAbrir = leido.UltimaFechaAlAbrir;
+        _datos.VencimientoAlAbrir = leido.VencimientoAlAbrir;
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (AlTerminar.HasDelegate)
+            await AlTerminar.InvokeAsync();
+    }
+}

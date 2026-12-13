@@ -1,28 +1,14 @@
-@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel
-@using AntDesign.TableModels
-@using System.Text.Json
-@using System.Threading.Tasks
-@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Services
-@using FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos
-@using FireForce.Client.Pages.Dependencias.EquiposAutonomos.Movimientos
-
-@*Servicios Utilizados*@
-
-@inject NavigationManager navigationManager
-@inject IMessageService message
-@inject IEquipoAutonomoService EquipoAutonomoService
-
-@*Direccion de la Pagina*@
 @page "/fire-force/Dependencias/EquiposAutonomos"
-
+@using AntDesign.TableModels
+@using FireForce.Client.Pages.Dependencias.EquiposAutonomos.Movimientos
+@using FireForce.Shared.DTOs.EquiposAutonomos
+@using FireForce.Shared.Services
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
 @attribute [Authorize(Policy = "AdminOnly")]
+@inject IMessageService Mensajes
+@inject ILogger<EquiposAutonomosVista> Logger
+@inject IEquipoAutonomoService EquipoAutonomoService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -46,10 +32,11 @@
                 <div class="filters-section">
                     <div class="actions-row">
                         <div class="search-container">
-                            <Search Placeholder="Buscar por marca o modelo" WrapperStyle="width: 500px;" AllowClear EnterButton="true" @bind-Value="searchString" OnChange="() => this.Search(new ChangeEventArgs { Value = searchString })" Size="InputSize.Large" />
+                            <Search Placeholder="Buscar por marca o modelo" WrapperStyle="width: 500px;" AllowClear EnterButton="true"
+                                    @bind-Value="Busqueda" Size="InputSize.Large" />
                         </div>
                         <div class="button-wrapper">
-                            <Button OnClick="() => ShowModalAgregar()"
+                            <Button OnClick="AbrirAlta"
                                     Type="ButtonType.Primary"
                                     Class="modern-button add-button">
                                 <Icon Type="plus" /> Nuevo Equipo Autónomo
@@ -59,12 +46,13 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="filteredEquiposAutonomos"
+                <Table DataSource="Filtrados"
                        PageSize="10"
+                       @bind-PageIndex="paginaActual"
                        Responsive
-                       TItem="EquipoAutonomoViewModel"
-                       Loading="@loading"
-                       OnRow="@OnRowClick"
+                       TItem="EquipoAutonomoParaLista"
+                       Loading="@cargando"
+                       OnRow="@AlHacerClicEnFila"
                        PaginationPosition="bottomCenter"
                        ScrollX="800px">
 
@@ -94,20 +82,14 @@
                                         Property="e => e.Estado"
                                         Sortable
                                         Width="150px"
-                                        Filters="EstadoFilter"
-                                        OnFilter="((value, name) => Enum.GetName(typeof(TipoEstadoEquipoAutonomo), name).StartsWith(Enum.GetName(typeof(TipoEstadoEquipoAutonomo), value)))">
-                            <Template>
-                                @{
-                                    string statusClass = GetStatusClass(equipo.Estado);
-                                    string icon = GetStatusIcon(equipo.Estado);
-                                }
-                                <Space>
-                                    <Icon Type="@icon" />
-                                    <span class="abm-badge @statusClass">
-                                        @equipo.Estado.GetDisplayName()
-                                    </span>
-                                </Space>
-                            </Template>
+                                        Filters="filtrosDeEstado"
+                                        OnFilter="((valor, estado) => estado == valor)">
+                            <Space>
+                                <Icon Type="@IconoDeEstado(equipo.Estado)" />
+                                <span class="abm-badge @ClaseDeEstado(equipo.Estado)">
+                                    @equipo.EstadoParaMostrar
+                                </span>
+                            </Space>
                         </PropertyColumn>
 
                         <PropertyColumn Title="👤 Asignado a"
@@ -121,7 +103,7 @@
                                       Fixed="ColumnFixPlacement.Right">
                             <Space>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => ShowModalEditar(equipo.EquipoId)" Ghost OnClickStopPropagation>
+                                    <Button Type="@ButtonType.Primary" OnClick="() => AbrirEdicion(equipo.Id)" Ghost OnClickStopPropagation>
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -134,227 +116,153 @@
     </div>
 </div>
 
-<Modal Footer="null" Title="@("Nuevo Equipo Autónomo")"
-       Visible="@_visibleAgregar"
+<Modal Footer="null" Title="@(equipoEnEdicion is null ? "Nuevo Equipo Autónomo" : "Editar Equipo Autónomo")"
+       Visible="@formularioVisible"
        WrapClassName="modal-abm modal-crear-equipo"
-       OnCancel="@(() => _visibleAgregar = false)"
+       OnCancel="CerrarFormulario"
        Centered="@true"
+       DestroyOnClose
        Width="800">
     <div class="modal-content-abm">
-        <AgregarEquipoAutonomo OnFinishCallback="OnFinishAdd" />
-    </div>
-</Modal>
-
-<Modal Footer="null" Title="@("Editar Equipo Autónomo")"
-       Visible="@_visibleEditar"
-       OnCancel="@(() => _visibleEditar = false)"
-       Centered="@true"
-       Width="800"
-       WrapClassName="modal-abm modal-crear-equipo">
-    <div class="modal-content-abm">
-        <EditarEquipoAutonomo EquipoAutonomo="SelEquipoAutonomo" OnFinishCallback="OnFinishEdit" />
+        @if (formularioVisible)
+        {
+            <FormularioDeEquipoAutonomo @key="claveDeFormulario" EquipoId="equipoEnEdicion" AlTerminar="AlTerminarFormularioAsync" />
+        }
     </div>
 </Modal>
 
 <Modal Footer="null" Title="@("Movimientos")"
-       Visible="@_visibleMovimientos"
-       OnCancel="Init"
+       Visible="@movimientosVisibles"
+       OnCancel="CerrarMovimientosAsync"
        Centered="@true"
+       DestroyOnClose
        Width="800"
        WrapClassName="modal-abm modal-crear-equipo">
-    <MovimientosEquipoAutonomo EquipoAutonomo="SelEquipoAutonomo" />
+    @if (movimientosVisibles && equipoDeMovimientos is int id)
+    {
+        <MovimientosEquipoAutonomo @key="id" EquipoId="id" />
+    }
 </Modal>
 
 @code {
-    List<EquipoAutonomoViewModel> EquiposAutonomosViewModel { get; set; } = new();
+    private IReadOnlyList<EquipoAutonomoParaLista> equipos = Array.Empty<EquipoAutonomoParaLista>();
+    private bool cargando = true;
+    private string? busqueda;
 
-    private TableFilter<TipoEstadoEquipoAutonomo>[] EstadoFilter;
-
-    private string searchString = "";
-    private List<EquipoAutonomoViewModel>? filteredEquiposAutonomos;
-    private bool loading = false;
-
-    private bool _visibleEditar = false;
-    private bool _visibleAgregar = false;
-    private bool _visibleMovimientos = false;
-    private EquipoAutonomo? SelEquipoAutonomo;
-
-    // ViewModel para mostrar en la tabla
-    private class EquipoAutonomoViewModel
+    // Una búsqueda nueva arranca en la primera página: la anterior puede no existir.
+    private string? Busqueda
     {
-        public int EquipoId { get; set; }
-        [Required, StringLength(255)]
-        public string NroSerie { get; set; } = null!;
-        public string? Marca { get; set; }
-        public string? Modelo { get; set; }
-        public string? TipoMaterial { get; set; }
-        public TipoEstadoEquipoAutonomo Estado { get; set; }
-        public string? AsignadoA { get; set; }
+        get => busqueda;
+        set { busqueda = value; paginaActual = 1; }
     }
+    private int paginaActual = 1;
 
-    protected override async Task OnInitializedAsync()
+    private bool formularioVisible;
+    private int? equipoEnEdicion;
+    private int claveDeFormulario;
+
+    private bool movimientosVisibles;
+    private int? equipoDeMovimientos;
+
+    private static readonly TableFilter<TipoEstadoEquipoAutonomo>[] filtrosDeEstado = Enum.GetValues<TipoEstadoEquipoAutonomo>()
+        .Select(e => new TableFilter<TipoEstadoEquipoAutonomo> { Text = e.GetDisplayName(), Value = e })
+        .ToArray();
+
+    // La búsqueda filtra lo que ya está cargado, por marca o modelo.
+    private IEnumerable<EquipoAutonomoParaLista> Filtrados
     {
-        await Init();
-    }
-
-    private async Task Init()
-    {
-        _visibleMovimientos = false;
-        await CargarEquiposAutonomos();
-        filteredEquiposAutonomos = EquiposAutonomosViewModel;
-
-        EstadoFilter = new TableFilter<TipoEstadoEquipoAutonomo>[Enum.GetValues(typeof(TipoEstadoEquipoAutonomo)).Length];
-        int i = 0;
-        foreach (TipoEstadoEquipoAutonomo value in Enum.GetValues(typeof(TipoEstadoEquipoAutonomo)))
+        get
         {
-            EstadoFilter[i] = new() { Text = value.GetDisplayName(), Value = value };
-            i++;
+            var texto = busqueda?.Trim();
+            if (string.IsNullOrEmpty(texto))
+                return equipos;
+            return equipos.Where(e =>
+                (e.Marca?.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+                (e.Modelo?.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ?? false));
         }
     }
 
-    private async Task CargarEquiposAutonomos()
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
     {
-        loading = true;
+        cargando = true;
         try
         {
-            var equipos = await EquipoAutonomoService.ObtenerEquiposAutonomosAsync();
-
-            // Usamos un primer 'Select' para crear un objeto anónimo que contenga
-            // el equipo y su último movimiento. Esto evita repetir la consulta.
-            EquiposAutonomosViewModel = equipos.Select(e => new
-            {
-                Equipo = e,
-                UltimoMovimiento = e.Movimientos
-                                    .OrderByDescending(m => m.FechaMovimiento)
-                                    .FirstOrDefault()
-            })
-
-            .Select(data => new EquipoAutonomoViewModel
-            {
-                EquipoId = data.Equipo.EquipoAutonomoId,
-                NroSerie = data.Equipo.NroSerie,
-                Marca = data.Equipo.Marca,
-                Modelo = data.Equipo.Modelo,
-                TipoMaterial = data.Equipo.TipoMaterial,
-                Estado = data.Equipo.Estado,
-
-                // la lógica para 'AsignadoA':
-                AsignadoA = data.UltimoMovimiento?.VehiculoDestino?.NumeroMovil
-                               ?? data.UltimoMovimiento?.DependenciaDestino?.NombreDependencia
-                               ?? data.UltimoMovimiento?.OtroDestino
-                               ?? "N/A"
-            }).ToList();
+            equipos = await EquipoAutonomoService.ObtenerTodosAsync();
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"Error al cargar equipos: {ex.Message}", 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los equipos autónomos");
         }
         finally
         {
-            loading = false;
+            cargando = false;
         }
     }
 
-    private void Search(ChangeEventArgs e)
+    private void AbrirAlta()
     {
-        searchString = e.Value?.ToString()?.Trim()?.ToLower() ?? "";
-        filteredEquiposAutonomos = EquiposAutonomosViewModel?
-            .Where(e =>
-                string.IsNullOrWhiteSpace(searchString) ||
-                (e.Marca?.ToLower() ?? "").Contains(searchString) ||
-                (e.Modelo?.ToLower() ?? "").Contains(searchString)
-            )
-            .ToList();
+        equipoEnEdicion = null;
+        claveDeFormulario++;
+        formularioVisible = true;
     }
 
-    private string GetStatusClass(TipoEstadoEquipoAutonomo estado)
+    private void AbrirEdicion(int id)
     {
-        return estado switch
-        {
-            TipoEstadoEquipoAutonomo.Stock => "abm-badge--proceso",
-            TipoEstadoEquipoAutonomo.Activo => "abm-badge--aprobado",
-            TipoEstadoEquipoAutonomo.Baja => "abm-badge--rechazado",
-            TipoEstadoEquipoAutonomo.Reparacion => "abm-badge--alerta",
-            TipoEstadoEquipoAutonomo.PruebaHidraulica => "abm-badge--prueba-hidraulica",
-            _ => "abm-badge--proceso"
-        };
+        equipoEnEdicion = id;
+        claveDeFormulario++;
+        formularioVisible = true;
     }
 
-    private string GetStatusIcon(TipoEstadoEquipoAutonomo estado)
+    private void CerrarFormulario()
     {
-        return estado switch
-        {
-            TipoEstadoEquipoAutonomo.Stock => "inbox",
-            TipoEstadoEquipoAutonomo.Activo => "check-circle",
-            TipoEstadoEquipoAutonomo.Baja => "close-circle",
-            TipoEstadoEquipoAutonomo.Reparacion => "tool",
-            TipoEstadoEquipoAutonomo.PruebaHidraulica => "experiment",
-            _ => "inbox"
-        };
+        formularioVisible = false;
+        equipoEnEdicion = null;
     }
 
-    private void ShowModalAgregar()
+    private async Task AlTerminarFormularioAsync()
     {
-        _visibleAgregar = true;
+        CerrarFormulario();
+        await CargarAsync();
     }
 
-    private async Task ShowModalEditar(int equipoId)
+    private Dictionary<string, object> AlHacerClicEnFila(RowData<EquipoAutonomoParaLista> fila) => new()
     {
-        try
-        {
-            SelEquipoAutonomo = await EquipoAutonomoService.ObtenerEquipoAutonomoAsync(equipoId);
+        ["onclick"] = EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => AbrirMovimientos(fila.Data.Id))
+    };
 
-            if (SelEquipoAutonomo == null)
-            {
-                message.Error("No se encontró el equipo seleccionado.");
-                return;
-            }
-        }
-        catch (Exception ex)
-        {
-            message.Error($"Error al cargar equipo: {ex.Message}");
-            return;
-        }
-        _visibleEditar = true;
+    private void AbrirMovimientos(int id)
+    {
+        equipoDeMovimientos = id;
+        movimientosVisibles = true;
     }
 
-    private Dictionary<string, object> OnRowClick(RowData<EquipoAutonomoViewModel> rowData)
+    // Un movimiento cambia el estado y el destino del equipo: al cerrar, se recarga la lista.
+    private async Task CerrarMovimientosAsync()
     {
-        return new Dictionary<string, object>
-        {
-            ["onclick"] = Microsoft.AspNetCore.Components.EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => ShowModalMovimientos(rowData.Data.EquipoId))
-        };
+        movimientosVisibles = false;
+        equipoDeMovimientos = null;
+        await CargarAsync();
     }
 
-    private async Task ShowModalMovimientos(int equipoId)
+    private static string ClaseDeEstado(TipoEstadoEquipoAutonomo estado) => estado switch
     {
-        try
-        {
-            SelEquipoAutonomo = await EquipoAutonomoService.ObtenerEquipoAutonomoAsync(equipoId);
+        TipoEstadoEquipoAutonomo.Stock => "abm-badge--proceso",
+        TipoEstadoEquipoAutonomo.Activo => "abm-badge--aprobado",
+        TipoEstadoEquipoAutonomo.Baja => "abm-badge--rechazado",
+        TipoEstadoEquipoAutonomo.Reparacion => "abm-badge--alerta",
+        TipoEstadoEquipoAutonomo.PruebaHidraulica => "abm-badge--prueba-hidraulica",
+        _ => "abm-badge--proceso"
+    };
 
-            if (SelEquipoAutonomo == null)
-            {
-                message.Error("No se encontró el equipo seleccionado.");
-                return;
-            }
-        }
-        catch (Exception ex)
-        {
-            message.Error($"Error al cargar equipo: {ex.Message}");
-            return;
-        }
-        _visibleMovimientos = true;
-    }
-
-    private async Task OnFinishAdd()
+    private static string IconoDeEstado(TipoEstadoEquipoAutonomo estado) => estado switch
     {
-        _visibleAgregar = false;
-        await Init();
-    }
-
-    private async Task OnFinishEdit()
-    {
-        _visibleEditar = false;
-        await Init();
-    }
+        TipoEstadoEquipoAutonomo.Stock => "inbox",
+        TipoEstadoEquipoAutonomo.Activo => "check-circle",
+        TipoEstadoEquipoAutonomo.Baja => "close-circle",
+        TipoEstadoEquipoAutonomo.Reparacion => "tool",
+        TipoEstadoEquipoAutonomo.PruebaHidraulica => "experiment",
+        _ => "inbox"
+    };
 }

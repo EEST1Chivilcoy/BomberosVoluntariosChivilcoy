@@ -1,414 +1,259 @@
-﻿@using FireForce.Shared.Services
-@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Client.Services
-@using FireForce.Shared.Enums
-
-@attribute [Authorize]
-
-@*Servicios Utilizados*@
-@inject NavigationManager navigationManager
-@inject IUsuarioActual UsuarioActual
-@inject IMessageService message
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.EquiposAutonomos
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<MovimientoCrearEquipoAutonomo> Logger
 @inject IEquipoAutonomoService EquipoAutonomoService
-@inject IMovimientoEquipoAutonomoService MovimientoEquipoAutonomoService
-@inject IBomberoService BomberoService
-@inject IDependenciaService DependenciaService
-@inject IVehiculoSalidaService VehiculoSalidaService
+@inject ISelectorService Selectores
+
+@*
+    Registra un movimiento de un equipo autónomo. Ofrece los movimientos que permite el estado
+    actual del equipo; el servicio los vuelve a controlar contra el estado guardado.
+*@
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
+@if (equipo is null)
+{
+    <Spin />
+}
+else
+{
+    <Form Loading="guardando"
+          Model="@datos"
+          Layout="FormLayout.Vertical"
+          ValidateOnChange
+          OnFinish="GuardarAsync">
+        <ErroresDelServicio Problema="@problema" />
 
-<Form Loading="loading"
-      Model="@movimientoViewModel"
-      Layout="FormLayout.Vertical"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed">
-
-    @if (equipoActual?.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-    {
-        <div class="alerta-prueba-hidraulica">
-            <span class="icon">⚠️</span>
-            <span><strong>Atención:</strong> El equipo está en Prueba Hidráulica. Solo puede darse de baja o devolverse al stock.</span>
-        </div>
-    }
-
-    <Row Gutter="16">
-        <AntDesign.Col Span="12">
-            <FormItem Label="↔️ Tipo Movimiento" Class="modal-form-item-abm">
-                @if (equipoActual?.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-                {
-                    <Select TItem="TipoMovimientoViewModel"
-                            TItemValue="TipoMovimiento"
-                            DataSource="@tiposMovimientoPermitidos"
-                            @bind-Value="@movimientoViewModel.TipoMovimiento"
-                            LabelName="@nameof(TipoMovimientoViewModel.Nombre)"
-                            ValueName="@nameof(TipoMovimientoViewModel.Valor)"
-                            Placeholder="Seleccione el tipo de movimiento"
-                            AllowClear="true"
-                            Size="InputSize.Large" />
-                }
-                else
-                {
-                    <EnumSelect TEnum="TipoMovimiento"
-                                @bind-Value="@movimientoViewModel.TipoMovimiento"
-                                Placeholder="Seleccione el tipo de movimiento"
-                                AllowClear="true"
-                                Size="InputSize.Large" />
-                }
-            </FormItem>
-        </AntDesign.Col>
-
-        @if (movimientoViewModel.TipoMovimiento == TipoMovimiento.Asignar ||
-                movimientoViewModel.TipoMovimiento == TipoMovimiento.Reparar ||
-                movimientoViewModel.TipoMovimiento == TipoMovimiento.Prueba)
+        @if (equipo.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
         {
-            <AntDesign.Col Span="12">
-                <FormItem Label="📍 Tipo Destino" Class="modal-form-item-abm">
-                    <RadioGroup @bind-Value="@_valueSel">
-                        <Radio Value="1">Dependencia</Radio>
-                        <Radio Value="2">Unidad</Radio>
-                        <Radio Value="3">Otro</Radio>
-                    </RadioGroup>
-                </FormItem>
-            </AntDesign.Col>
+            <div class="alerta-prueba-hidraulica">
+                <span class="icon">⚠️</span>
+                <span><strong>Atención:</strong> El equipo está en Prueba Hidráulica. Solo puede darse de baja o devolverse al stock.</span>
+            </div>
         }
-        else if (movimientoViewModel.TipoMovimiento == TipoMovimiento.DevolverAlStock && equipoActual?.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-        {
-            <AntDesign.Col Span="12">
-                <FormItem Label="📅 Fecha de vencimiento de la prueba hidráulica"
-                          Class="modal-form-item-abm">
-                    <DatePicker Mask="dd/MM/yyyy" @bind-Value="@movimientoViewModel.FechaVencimientoPruebaHidraulica"
-                                Size="InputSize.Large"
-                                Placeholder=@("Seleccione la fecha de vencimiento") />
-                </FormItem>
-            </AntDesign.Col>
-        }
-    </Row>
 
-    @if (movimientoViewModel.TipoMovimiento == TipoMovimiento.Asignar ||
-        movimientoViewModel.TipoMovimiento == TipoMovimiento.Reparar ||
-        movimientoViewModel.TipoMovimiento == TipoMovimiento.Prueba)
-    {
         <Row Gutter="16">
             <AntDesign.Col Span="12">
-                <FormItem Label="📍 Destino" Class="modal-form-item-abm">
-                    @if (_valueSel == 1)
-                    {
-                        <Select TItem="DependenciaViewModel"
-                                TItemValue="DependenciaViewModel"
-                                DataSource="@dependenciaViewModels"
-                                @bind-value="@movimientoViewModel.DependenciaDestino"
-                                LabelName="@nameof(DependenciaViewModel.Nombre)"
-                                Placeholder="Seleccione una dependencia"
-                                EnableSearch
-                                AllowClear="true"
-                                Size="InputSize.Large" />
-                    }
-                    else if (_valueSel == 2)
-                    {
-                        <Select TItem="UnidadViewModel"
-                                TItemValue="UnidadViewModel"
-                                DataSource="@unidadViewModels"
-                                @bind-value="@movimientoViewModel.UnidadDestino"
-                                LabelName="@nameof(UnidadViewModel.Nombre)"
-                                Placeholder="Seleccione una unidad"
-                                EnableSearch
-                                AllowClear="true"
-                                Size="InputSize.Large" />
-                    }
-                    else if (_valueSel == 3)
-                    {
-                        <Input @bind-Value="@movimientoViewModel.OtroDestino"
-                               Placeholder="Ingrese otro destino"
-                               Size="InputSize.Large" />
-                    }
+                <FormItem Label="↔️ Tipo Movimiento" Class="modal-form-item-abm">
+                    <Select TItem="OpcionDeMovimiento"
+                            TItemValue="TipoEstadoEquipoAutonomo?"
+                            DataSource="@opciones"
+                            @bind-Value="@datos.EstadoNuevo"
+                            LabelName="@nameof(OpcionDeMovimiento.Nombre)"
+                            ValueName="@nameof(OpcionDeMovimiento.Valor)"
+                            Placeholder="Seleccione el tipo de movimiento"
+                            AllowClear
+                            Size="InputSize.Large" />
                 </FormItem>
             </AntDesign.Col>
+
+            @if (MovimientosDeEquipoAutonomo.LlevaDestino(datos.EstadoNuevo))
+            {
+                <AntDesign.Col Span="12">
+                    <FormItem Label="📍 Tipo Destino" Class="modal-form-item-abm">
+                        <RadioGroup TValue="TipoDeDestinoDeEquipo?" @bind-Value="@datos.TipoDestino">
+                            @foreach (var tipo in Enum.GetValues<TipoDeDestinoDeEquipo>())
+                            {
+                                <Radio TValue="TipoDeDestinoDeEquipo?" Value="tipo">@tipo.GetDisplayName()</Radio>
+                            }
+                        </RadioGroup>
+                    </FormItem>
+                </AntDesign.Col>
+            }
+            else if (MovimientosDeEquipoAutonomo.PideVencimiento(equipo.Estado, datos.EstadoNuevo))
+            {
+                <AntDesign.Col Span="12">
+                    <FormItem Label="📅 Fecha de vencimiento de la prueba hidráulica" Class="modal-form-item-abm">
+                        <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
+                                    @bind-Value="@datos.FechaVencimientoPruebaHidraulica"
+                                    Size="InputSize.Large"
+                                    Placeholder=@("Seleccione la fecha de vencimiento") />
+                    </FormItem>
+                </AntDesign.Col>
+            }
         </Row>
-    }
 
-    <div class="modal-footer-abm">
-        <Button Type="@ButtonType.Primary" HtmlType="submit">
-            Agregar Movimiento
-        </Button>
-    </div>
+        @if (MovimientosDeEquipoAutonomo.LlevaDestino(datos.EstadoNuevo) && datos.TipoDestino is not null)
+        {
+            <Row Gutter="16">
+                <AntDesign.Col Span="12">
+                    @if (datos.TipoDestino == TipoDeDestinoDeEquipo.Dependencia)
+                    {
+                        <FormItem Label="📍 Destino" Class="modal-form-item-abm">
+                            <Select TItem="DependenciaParaSelector"
+                                    TItemValue="int?"
+                                    DataSource="@dependencias"
+                                    @bind-Value="@datos.DependenciaId"
+                                    LabelName="@nameof(DependenciaParaSelector.Nombre)"
+                                    ValueName="@nameof(DependenciaParaSelector.Id)"
+                                    Placeholder="Seleccione una dependencia"
+                                    EnableSearch
+                                    AllowClear
+                                    Size="InputSize.Large" />
+                        </FormItem>
+                    }
+                    else if (datos.TipoDestino == TipoDeDestinoDeEquipo.Unidad)
+                    {
+                        <FormItem Label="📍 Destino" Class="modal-form-item-abm">
+                            <Select TItem="MovilParaSelector"
+                                    TItemValue="int?"
+                                    DataSource="@unidades"
+                                    @bind-Value="@datos.VehiculoId"
+                                    LabelName="@nameof(MovilParaSelector.NumeroMovil)"
+                                    ValueName="@nameof(MovilParaSelector.Id)"
+                                    Placeholder="Seleccione una unidad"
+                                    EnableSearch
+                                    AllowClear
+                                    Size="InputSize.Large" />
+                        </FormItem>
+                    }
+                    else
+                    {
+                        <FormItem Label="📍 Destino" Class="modal-form-item-abm">
+                            <Input @bind-Value="@datos.OtroDestino"
+                                   Placeholder="Ingrese otro destino"
+                                   Size="InputSize.Large" />
+                        </FormItem>
+                    }
+                </AntDesign.Col>
+            </Row>
+        }
 
-</Form>
-
-
+        <div class="modal-footer-abm">
+            <Button Type="@ButtonType.Primary" HtmlType="submit" Loading="guardando">
+                Agregar Movimiento
+            </Button>
+        </div>
+    </Form>
+}
 
 @code {
-    [Parameter] public EventCallback OnFinishCallback { get; set; }
-    [Parameter] public int EquipoIDSel { get; set; }
+    /// <summary>El equipo que se mueve.</summary>
+    [Parameter] public int EquipoId { get; set; }
 
-    private bool loading = false;
-    private int _valueSel = 0;
-    private EquipoAutonomoMovimientoViewModel movimientoViewModel = new EquipoAutonomoMovimientoViewModel();
-    private EquipoAutonomo? equipoActual = null;
-    private List<TipoMovimientoViewModel> tiposMovimientoPermitidos = new();
+    /// <summary>Se llama al registrar el movimiento o si el equipo ya no existe, para cerrar el modal y recargar.</summary>
+    [Parameter] public EventCallback AlTerminar { get; set; }
 
-    List<DependenciaViewModel?> dependenciaViewModels = new();
-    List<UnidadViewModel?> unidadViewModels = new();
+    private sealed record OpcionDeMovimiento(TipoEstadoEquipoAutonomo? Valor, string Nombre);
 
-    private class EquipoAutonomoMovimientoViewModel
-    {
-        public TipoMovimiento TipoMovimiento;
-
-        public DependenciaViewModel? DependenciaDestino;
-
-        public UnidadViewModel? UnidadDestino;
-
-        public DateTime? FechaVencimientoPruebaHidraulica { get; set; }
-
-        public string? OtroDestino;
-    }
-
-    private enum TipoMovimiento
-    {
-        [Display(Name = "Dar de Baja")]
-        DarDeBaja = 1,
-
-        [Display(Name = "Asignar")]
-        Asignar = 2,
-
-        [Display(Name = "Devolver al Stock")]
-        DevolverAlStock = 3,
-
-        [Display(Name = "Reparación")]
-        Reparar = 4,
-
-        [Display(Name = "Prueba Hidráulica")]
-        Prueba = 5
-    }
-
-    private class TipoMovimientoViewModel
-    {
-        public TipoMovimiento Valor { get; set; }
-        public string Nombre { get; set; } = string.Empty;
-    }
-
-    private class DependenciaViewModel
-    {
-        public int DependenciaId { get; set; }
-        public string Nombre { get; set; } = string.Empty;
-    }
-
-    private class UnidadViewModel
-    {
-        public int UnidadId { get; set; }
-        public string Nombre { get; set; } = string.Empty;
-    }
-
-    private async Task OnFinish(EditContext editContext)
-    {
-        // Validar que el equipo esté cargado
-        if (equipoActual == null)
-        {
-            await message.ErrorAsync("Error: No se pudo cargar la información del equipo.");
-            return;
-        }
-
-        // Validación: Si el equipo está en Prueba Hidráulica, solo permite Baja o Stock
-        if (equipoActual.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-        {
-            if (movimientoViewModel.TipoMovimiento != TipoMovimiento.DarDeBaja &&
-                movimientoViewModel.TipoMovimiento != TipoMovimiento.DevolverAlStock)
-            {
-                await message.ErrorAsync("Error: El equipo está en Prueba Hidráulica. Solo puede darse de baja o devolverse al stock.");
-                return;
-            }
-        }
-
-        // Validaciones todas piola
-        if (movimientoViewModel.TipoMovimiento == TipoMovimiento.Asignar ||
-                                movimientoViewModel.TipoMovimiento == TipoMovimiento.Reparar ||
-                                movimientoViewModel.TipoMovimiento == TipoMovimiento.Prueba)
-        {
-            if (_valueSel == 1 && movimientoViewModel.DependenciaDestino == null)
-            {
-                await message.ErrorAsync("Error: Debe seleccionar una dependencia de destino.");
-                return;
-            }
-            else if (_valueSel == 2 && movimientoViewModel.UnidadDestino == null)
-            {
-                await message.ErrorAsync("Error: Debe seleccionar una unidad de destino.");
-                return;
-            }
-            else if (_valueSel == 3 && string.IsNullOrWhiteSpace(movimientoViewModel.OtroDestino))
-            {
-                await message.ErrorAsync("Error: Debe ingresar un destino.");
-                return;
-            }
-        }
-
-        // Validación especial para devolución al stock con fecha de prueba hidráulica
-        if (movimientoViewModel.TipoMovimiento == TipoMovimiento.DevolverAlStock &&
-            equipoActual.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-        {
-            if (movimientoViewModel.FechaVencimientoPruebaHidraulica == null)
-            {
-                await message.ErrorAsync("Error: Debe ingresar la fecha de vencimiento de la prueba hidráulica al devolver al stock.");
-                return;
-            }
-        }
-
-        TipoMovimiento tipoMovimientoSeleccionado = movimientoViewModel.TipoMovimiento;
-
-        TipoEstadoEquipoAutonomo estadoEquipoAutonomo = tipoMovimientoSeleccionado switch
-        {
-            TipoMovimiento.Asignar => TipoEstadoEquipoAutonomo.Activo,
-            TipoMovimiento.DarDeBaja => TipoEstadoEquipoAutonomo.Baja,
-            TipoMovimiento.DevolverAlStock => TipoEstadoEquipoAutonomo.Stock,
-            TipoMovimiento.Reparar => TipoEstadoEquipoAutonomo.Reparacion,
-            TipoMovimiento.Prueba => TipoEstadoEquipoAutonomo.PruebaHidraulica,
-
-            _ => throw new ArgumentOutOfRangeException(nameof(tipoMovimientoSeleccionado), "Tipo de movimiento no tiene un estado correspondiente.")
-        };
-
-        loading = true;
-
-        try
-        {
-            var encargadoId = await GetIdEncargado();
-
-            if (encargadoId == null)
-            {
-                throw new Exception("No se pudo obtener el ID del encargado para el movimiento.");
-            }
-
-            var movimiento = new MovimientoEquipoAutonomo
-            {
-                EquipoAutonomoId = EquipoIDSel,
-                EncargadoId = encargadoId.Value,
-                EstadoNuevo = estadoEquipoAutonomo,
-                DependenciaDestinoId = movimientoViewModel.DependenciaDestino?.DependenciaId,
-                VehiculoDestinoId = movimientoViewModel.UnidadDestino?.UnidadId,
-                FechaVencimientoPruebaHidraulica = movimientoViewModel.FechaVencimientoPruebaHidraulica,
-                OtroDestino = movimientoViewModel.OtroDestino,
-            };
-
-            await MovimientoEquipoAutonomoService.CargarMovimientoAsync(movimiento);
-
-            // Mensaje especial cuando se devuelve al stock después de prueba hidráulica
-            if (equipoActual.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica &&
-                tipoMovimientoSeleccionado == TipoMovimiento.DevolverAlStock)
-            {
-                await message.SuccessAsync("Movimiento agregado correctamente. Las fechas de prueba hidráulica han sido actualizadas.");
-            }
-            else
-            {
-                await message.SuccessAsync("Movimiento agregado correctamente.");
-            }
-
-            movimientoViewModel = new EquipoAutonomoMovimientoViewModel();
-            await OnFinishCallback.InvokeAsync();
-        }
-        catch (Exception ex)
-        {
-            await message.ErrorAsync($"Error: Se produjo un error al agregar el movimiento.\nDetalles: {ex.Message}");
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
-
-    private void OnFinishFailed(EditContext editContext)
-    {
-        message.Error("Error en el formulario. Verifique los datos.");
-    }
+    private EquipoParaMovimiento? equipo;
+    private IReadOnlyList<OpcionDeMovimiento> opciones = Array.Empty<OpcionDeMovimiento>();
+    private IReadOnlyList<DependenciaParaSelector> dependencias = Array.Empty<DependenciaParaSelector>();
+    private IReadOnlyList<MovilParaSelector> unidades = Array.Empty<MovilParaSelector>();
+    private readonly DatosDeMovimientoDeEquipo datos = new();
+    private Problema? problema;
+    private bool guardando;
 
     protected override async Task OnInitializedAsync()
     {
-        loading = true;
-
         try
         {
-            await LoadEquipoAsync();
-            CargarTiposMovimientoPermitidos();
-            await LoadDependenciasAsync();
-            await LoadUnidadesAsync();
+            if (!await CargarEquipoAsync())
+            {
+                await TerminarAsync();
+                return;
+            }
+            await CargarDestinosAsync();
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"Error: Se produjo un error al inicializar el formulario.\nDetalles: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo abrir el formulario del movimiento");
+            await TerminarAsync();
+        }
+    }
+
+    // Lee el estado actual del equipo y arma los movimientos que permite. Devuelve false si el
+    // equipo ya no existe (y lo avisa).
+    private async Task<bool> CargarEquipoAsync()
+    {
+        var resultado = await EquipoAutonomoService.ObtenerParaMovimientoAsync(EquipoId);
+        if (resultado.Valor is not { } leido)
+        {
+            Mensajes.Mostrar(resultado);
+            return false;
+        }
+
+        equipo = leido;
+        var permitidos = MovimientosDeEquipoAutonomo.Permitidos(leido.Estado);
+        opciones = permitidos
+            .Select(e => new OpcionDeMovimiento(e, MovimientosDeEquipoAutonomo.Nombre(e)))
+            .ToList();
+        if (datos.EstadoNuevo is { } elegido && !permitidos.Contains(elegido))
+            datos.EstadoNuevo = null;
+        return true;
+    }
+
+    private async Task CargarDestinosAsync()
+    {
+        dependencias = await Selectores.ObtenerDependenciasAsync();
+        unidades = await Selectores.ObtenerMovilesAsync();
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (guardando || equipo is null)
+            return;
+        guardando = true;
+
+        // El aviso se decide con el estado que se mostró, antes de guardar.
+        var registraLaPrueba = MovimientosDeEquipoAutonomo.PideVencimiento(equipo.Estado, datos.EstadoNuevo);
+
+        IResultado resultado;
+        try
+        {
+            resultado = await EquipoAutonomoService.RegistrarMovimientoAsync(EquipoId, datos);
+            problema = resultado.Problema;
+            Mensajes.Mostrar(resultado, registraLaPrueba
+                ? "Movimiento agregado. Las fechas de prueba hidráulica se actualizaron."
+                : "Movimiento agregado.");
+        }
+        catch (Exception ex)
+        {
+            problema = null;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar el movimiento");
+            return;
         }
         finally
         {
-            loading = false;
+            guardando = false;
         }
-    }
 
-    private async Task LoadEquipoAsync()
-    {
-        equipoActual = await EquipoAutonomoService.ObtenerEquipoAutonomoAsync(EquipoIDSel);
-
-        if (equipoActual == null)
-        {
-            await message.ErrorAsync($"Error: No se encontró el equipo autónomo con ID {EquipoIDSel}.");
-        }
-    }
-
-    private void CargarTiposMovimientoPermitidos()
-    {
-        if (equipoActual?.Estado == TipoEstadoEquipoAutonomo.PruebaHidraulica)
-        {
-            tiposMovimientoPermitidos = new List<TipoMovimientoViewModel>
-            {
-                new TipoMovimientoViewModel { Valor = TipoMovimiento.DarDeBaja, Nombre = "Dar de Baja" },
-                new TipoMovimientoViewModel { Valor = TipoMovimiento.DevolverAlStock, Nombre = "Devolver al Stock" }
-            };
-        }
-    }
-
-    private async Task LoadDependenciasAsync()
-    {
-        var dependencias = await DependenciaService.ObtenerTodasLasDependenciasAsync();
-
-        dependenciaViewModels = dependencias.Select(d => new DependenciaViewModel
-        {
-            DependenciaId = d.DependenciaId,
-            Nombre = d.NombreDependencia
-        }).ToList();
-    }
-
-    private async Task LoadUnidadesAsync()
-    {
-        var unidades = await VehiculoSalidaService.ObtenerTodosLosVehiculosSalidasAsync();
-
-        unidadViewModels = unidades.Select(u => new UnidadViewModel
-        {
-            UnidadId = u.VehiculoId,
-            Nombre = u.NumeroMovil
-        }).ToList();
-    }
-
-    private async Task<int?> GetIdEncargado()
-    {
+        // Lo que sigue refresca lo que la pantalla tenía viejo: el resultado ya se avisó.
         try
         {
-            // El responsable del movimiento es el bombero de la cuenta con la que se ingresó.
-            var cuenta = await UsuarioActual.ObtenerAsync();
-            var bombero = cuenta?.FichaDeBombero;
-
-            if (bombero != null)
+            switch (resultado.Problema?.Codigo)
             {
-                return bombero.FichaId;
-            }
-            else
-            {
-                await message.ErrorAsync("No se puede registrar el movimiento: tu cuenta no tiene una ficha de bombero asociada.");
+                case null when resultado.Exitoso:
+                case CodigosDeEquiposAutonomos.NoEncontrado:
+                    await TerminarAsync();
+                    break;
+                case CodigosDeEquiposAutonomos.MovimientoNoPermitido:
+                case CodigosDeEquiposAutonomos.VencimientoObligatorio:
+                    // Otra persona movió el equipo mientras tanto.
+                    if (!await CargarEquipoAsync())
+                        await TerminarAsync();
+                    break;
+                case CodigosDeEquiposAutonomos.DestinoInexistente:
+                    datos.DependenciaId = null;
+                    datos.VehiculoId = null;
+                    await CargarDestinosAsync();
+                    break;
             }
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"Error al obtener el ID del responsable: {ex.Message}");
-            return null;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron actualizar los datos del formulario");
         }
-        return null;
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (AlTerminar.HasDelegate)
+            await AlTerminar.InvokeAsync();
     }
 }
