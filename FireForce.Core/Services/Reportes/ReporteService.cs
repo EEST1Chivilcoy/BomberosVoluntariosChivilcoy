@@ -29,8 +29,13 @@ namespace FireForce.Core.Services.Reportes
             }
             if (filtro?.VencimientoHasta is DateOnly hasta)
             {
-                var finExclusivo = hasta.AddDays(1).ToDateTime(TimeOnly.MinValue);
-                consulta = consulta.Where(b => b.VencimientoRegistro != null && b.VencimientoRegistro < finExclusivo);
+                consulta = consulta.Where(b => b.VencimientoRegistro != null);
+                // El último día posible no tiene día siguiente: en ese caso no hay límite superior.
+                if (hasta < DateOnly.MaxValue)
+                {
+                    var finExclusivo = hasta.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    consulta = consulta.Where(b => b.VencimientoRegistro < finExclusivo);
+                }
             }
 
             var filas = await consulta

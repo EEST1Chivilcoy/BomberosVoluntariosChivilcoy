@@ -27,7 +27,8 @@
                     HISTORIAL DE BOMBEROS
                 </h1>
                 <div class="actions-row">
-                    <Button Class="modern-button add-button" OnClick="ExportarAsync" Icon="file-excel">Exportar en Excel</Button>
+                    <Button Class="modern-button add-button" OnClick="ExportarAsync" Icon="file-excel"
+                            Disabled="@(cargando || bomberos.Count == 0)">Exportar en Excel</Button>
                 </div>
             </div>
             <div class="abm-table-container">

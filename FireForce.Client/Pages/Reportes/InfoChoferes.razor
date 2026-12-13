@@ -32,14 +32,14 @@
                     <div class="filter-row">
                         <div class="filter-group">
                             <label class="filter-label">📅 Vencimiento desde</label>
-                            <DatePicker TValue="DateTime?" Format="dd/MM/yyyy"
+                            <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
                                         @bind-Value="@desde"
                                         Size="InputSize.Large"
                                         Placeholder="@("Seleccionar fecha")" />
                         </div>
                         <div class="filter-group">
                             <label class="filter-label">📅 Vencimiento hasta</label>
-                            <DatePicker TValue="DateTime?" Format="dd/MM/yyyy"
+                            <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy"
                                         @bind-Value="@hasta"
                                         Size="InputSize.Large"
                                         Placeholder="@("Seleccionar fecha")" />
@@ -49,11 +49,11 @@
                     <div class="actions-row">
                         <div class="search-container"></div>
 
-                        <Button Class="modern-button add-button" OnClick="BuscarAsync" Icon="search" Size="ButtonSize.Large">
+                        <Button Class="modern-button add-button" OnClick="BuscarAsync" Icon="search" Size="ButtonSize.Large" Disabled="cargando">
                             Buscar
                         </Button>
 
-                        <Button Class="modern-button add-button" OnClick="MostrarTodosAsync" Icon="team" Size="ButtonSize.Large">
+                        <Button Class="modern-button add-button" OnClick="MostrarTodosAsync" Icon="team" Size="ButtonSize.Large" Disabled="cargando">
                             Mostrar todos
                         </Button>
                     </div>
@@ -61,7 +61,7 @@
             </div>
 
             <div class="abm-table-container">
-                <Table DataSource="choferes" TItem="ChoferParaReporte" PageSize="6" Responsive Loading="cargando">
+                <Table DataSource="choferes" TItem="ChoferParaReporte" PageSize="6" @bind-PageIndex="paginaActual" Responsive Loading="cargando">
                     <ColumnDefinitions>
                         <PropertyColumn Property="c => c.NumeroLegajo" Title="Numero de Legajo"
                                         DefaultSortOrder="@SortDirection.Descending"
@@ -82,6 +82,7 @@
 @code {
     private IReadOnlyList<ChoferParaReporte> choferes = Array.Empty<ChoferParaReporte>();
     private bool cargando = true;
+    private int paginaActual = 1;
 
     // El filtro es de cada persona que usa la pantalla: por defecto, los registros que vencen
     // entre hace un mes y hoy.
@@ -102,6 +103,8 @@
         try
         {
             choferes = await ReporteService.ObtenerChoferesAsync(filtro);
+            // Un resultado nuevo arranca en la primera página: la anterior puede no existir.
+            paginaActual = 1;
         }
         catch (Exception ex)
         {
