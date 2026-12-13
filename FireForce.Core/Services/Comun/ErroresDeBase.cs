@@ -24,5 +24,12 @@ namespace FireForce.Core.Services.Comun
         /// </summary>
         public static bool EsRegistroEnUso(DbUpdateException excepcion) =>
             excepcion.InnerException is MySqlException { ErrorCode: MySqlErrorCode.RowIsReferenced2 or MySqlErrorCode.RowIsReferenced };
+
+        /// <summary>
+        /// Si el guardado falló porque el registro al que apunta una clave foránea ya no existe.
+        /// Pasa cuando otra operación lo borró entre la comprobación del servicio y el guardado.
+        /// </summary>
+        public static bool EsReferenciaInexistente(DbUpdateException excepcion) =>
+            excepcion.InnerException is MySqlException { ErrorCode: MySqlErrorCode.NoReferencedRow2 or MySqlErrorCode.NoReferencedRow };
     }
 }

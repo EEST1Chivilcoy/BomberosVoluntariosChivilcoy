@@ -10,6 +10,7 @@ using Microsoft.Identity.Web;
 using System.Globalization;
 using System.Security.Claims;
 using FireForce.Core.Services;
+using FireForce.Core.Services.Brigadas;
 using FireForce.Core.Services.Cuentas;
 using FireForce.Core.Services.FuerzasIntervinientes;
 using FireForce.Core.Services.PartesVehiculo;

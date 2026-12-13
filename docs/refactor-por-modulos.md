@@ -81,7 +81,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Hecho** (tanda 1) |
 | Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Hecho** (tanda 1) |
 | Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Hecho** (tanda 2) |
-| Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | Mediano |
+| Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | **Hecho** (tanda 2) |
 | Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
 | Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | Mediano |
 | Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | Mediano |
@@ -211,6 +211,8 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
 
+**Corregidos en Brigadas (tanda 2):** un alta con nombre repetido mostraba el error crudo de EF y después ninguna brigada se podía guardar, ni con un nombre válido, hasta recargar la página (el contexto compartido conservaba la entidad que falló). Ahora el servicio lo rechaza con un mensaje y cada operación usa su propio contexto.
+
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
@@ -227,6 +229,8 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
 - **Incidentes:** si un móvil se queda sin encargado, ¿quién resuelve sus incidentes pendientes? Mientras tanto, conserva la autoridad el encargado que tenía el incidente.
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
+- **Brigadas:** ¿el encargado de una brigada puede figurar también como integrante? La pantalla nunca lo ofreció como candidato, y el servicio ahora rechaza agregarlo, pero cambiar el encargado a alguien que ya la integra se permite, como antes. Mientras tanto, queda así.
+- **Brigadas:** ¿un bombero de baja, en reserva o fallecido puede ser encargado o integrante? Mientras tanto, los selectores muestran a todos los bomberos, como antes.
 
 ### 6.2 Fuera de este plan
 
