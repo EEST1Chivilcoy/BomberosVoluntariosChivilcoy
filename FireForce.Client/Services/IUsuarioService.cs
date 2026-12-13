@@ -34,20 +34,20 @@ namespace FireForce.Client.Services
 
         // --- Persona ---
 
-        /// <returns>En <see cref="Resultado.Id"/>, el identificador del usuario creado.</returns>
-        Task<Resultado> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos);
+        /// <returns>En <see cref="ResultadoDeUsuarios.Id"/>, el identificador del usuario creado.</returns>
+        Task<ResultadoDeUsuarios> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos);
 
-        Task<Resultado> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos);
+        Task<ResultadoDeUsuarios> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos);
 
-        Task<Resultado> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64);
+        Task<ResultadoDeUsuarios> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64);
 
         // --- Fichas ---
 
-        Task<Resultado> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos);
+        Task<ResultadoDeUsuarios> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos);
 
-        Task<Resultado> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos);
+        Task<ResultadoDeUsuarios> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos);
 
-        Task<Resultado> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos);
+        Task<ResultadoDeUsuarios> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos);
 
         // --- Acceso ---
 
@@ -56,32 +56,35 @@ namespace FireForce.Client.Services
         /// identidad de Microsoft que el usuario tuviera: la próxima vez entra quien tenga el
         /// correo nuevo.
         /// </summary>
-        Task<Resultado> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo);
+        Task<ResultadoDeUsuarios> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo);
 
         /// <summary>Quita el enlace con Microsoft sin tocar el correo: el próximo ingreso lo vuelve a enlazar.</summary>
-        Task<Resultado> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<ResultadoDeUsuarios> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId);
 
-        /// <returns>En <see cref="Resultado.ContrasenaTemporal"/>, la contraseña para entregarle a la persona.</returns>
-        Task<Resultado> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId);
+        /// <returns>En <see cref="ResultadoDeUsuarios.ContrasenaTemporal"/>, la contraseña para entregarle a la persona.</returns>
+        Task<ResultadoDeUsuarios> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId);
 
-        Task<Resultado> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<ResultadoDeUsuarios> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId);
 
-        Task<Resultado> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<ResultadoDeUsuarios> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId);
 
         /// <summary>
         /// Un usuario deshabilitado no puede volver a ingresar de ninguna forma. Las pestañas que
         /// ya tenía abiertas siguen funcionando hasta que las cierra o las recarga.
         /// </summary>
-        Task<Resultado> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado);
+        Task<ResultadoDeUsuarios> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado);
 
-        Task<Resultado> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles);
+        Task<ResultadoDeUsuarios> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles);
     }
 
-    /// <summary>Resultado de una operación de usuarios.</summary>
-    public record Resultado(bool Exitoso, string? Error = null, int? Id = null, string? ContrasenaTemporal = null)
+    /// <summary>
+    /// Resultado de una operación de usuarios. Es anterior a <see cref="FireForce.Shared.Resultados.Resultado"/>,
+    /// que lo reemplaza cuando Usuarios pase al patrón (tanda de cierre del refactor).
+    /// </summary>
+    public record ResultadoDeUsuarios(bool Exitoso, string? Error = null, int? Id = null, string? ContrasenaTemporal = null)
     {
-        public static Resultado Ok(int? id = null, string? contrasenaTemporal = null) => new(true, null, id, contrasenaTemporal);
-        public static Resultado Fallo(string error) => new(false, error);
+        public static ResultadoDeUsuarios Ok(int? id = null, string? contrasenaTemporal = null) => new(true, null, id, contrasenaTemporal);
+        public static ResultadoDeUsuarios Fallo(string error) => new(false, error);
     }
 
     /// <summary>Fila del listado de usuarios.</summary>
