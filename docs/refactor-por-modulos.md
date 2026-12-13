@@ -27,6 +27,8 @@ Los dos pilotos comparten únicamente las líneas de registro de `Program.cs`, a
 
 El piloto y el orden de las tandas están aprobados. La migración a PostgreSQL queda fuera de este plan.
 
+**Tanda 6 cerrada.** Una migración por cambio, todas probadas sobre una copia local del backup, con datos sembrados en cada tabla tocada y comparados antes y después: renombres de columnas mal escritas (`NombresBienEscritos`), tres índices únicos (uno por migración), la autoría de los pagos (`AutorDeLaResolucionDelPago`) y los vehículos afectados con su salida (`SalidaDeLosVehiculosAfectados`, `ElSeguroApuntaAlVehiculo` y `UnSoloEnlaceEntreVehiculoYSeguro`). Cada migración que puede fallar por los datos controla antes, sin tocar nada, que los datos la admitan; si no, corta y el log dice qué corregir. Los servicios especiales que no se podían guardar no necesitaron migración: las columnas ya admitían vacío y lo que frenaba era el `[Required]` de las entidades. Quedan afuera, para que decida el responsable del proyecto: los nombres de tabla en singular (`Comunicacion`, `Imagen`, `Seguro`, `Vehiculo`, `PagoSocio`), las abreviaturas (`DetallesColaboFuerzasSeguridad`, `NroEquipo`, `FechaUltCambioBateria`) y los enums.
+
 **Tanda 5 cerrada.** Todos los módulos cumplen el patrón. Se borraron los servicios anteriores sin llamadores, `ValidationHelper.Validar`, los ViewModels y mappers que quedaban en `FireForce.Client/Data` y los `using` de EF de `_Imports.razor`; `IUsuarioActual`, `IUsuarioService` e `IImagenService` están en `FireForce.Shared`, y Usuarios devuelve el `Resultado` común. Los paquetes se actualizaron (Microsoft.Identity.Web 4.19.0, y MySqlConnector y Microsoft.Bcl.Cryptography fijados en versiones más nuevas). Lo que sigue es la tanda 6, de esquema.
 
 **Tanda 1 cerrada.** Los dos pilotos e Incidentes cumplen el patrón. Lo que se aprendió (nombres de DTO, `EnumDataType`, reglas entre campos, errores inesperados en la pantalla, valores que no se repiten, concurrencia) está en "Patrón de un módulo" de `CLAUDE.md`, que es lo que lee cada sesión.
@@ -68,8 +70,8 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
   SELECT (SELECT COUNT(*) FROM Materiales WHERE Codigo IS NULL OR Codigo = '') AS MaterialesSinCodigo, (SELECT COUNT(*) FROM Fuerzas WHERE NombreFuerza IS NULL OR TRIM(NombreFuerza) = '') AS FuerzasSinNombre;
   ```
 
-- **Autoría de los pagos:** agregar a `PagoSocio` una columna que apunte al usuario que aprueba o rechaza, y llenarla desde `IUsuarioActual`. El registro arranca completo desde ese momento. Es el único cambio de este plan sobre autoría: la auditoría general del sistema queda para un plan aparte.
-- **SQL escrito a mano:** `IncidenteService.BloquearIncidenteAsync` nombra la tabla `Incidentes` y las columnas `Estado` e `Id` en un `SELECT ... FOR UPDATE`. Un renombre de cualquiera de ellas tiene que cambiarlo también.
+- **Autoría de los pagos:** agregar a `PagoSocio` una columna que apunte al usuario que aprueba o rechaza, y llenarla desde `IUsuarioActual`. El registro arranca completo desde ese momento. Es la única columna de autoría que agrega este plan: la auditoría general del sistema queda para un plan aparte. Los demás servicios dejan quién hizo cada acción en el registro (log), como pide el patrón.
+- **SQL escrito a mano:** los bloqueos `SELECT ... FOR UPDATE` de Incidentes, Dependencias, Comunicaciones, Equipos autónomos, Socios, Vehículos y Salidas, y el `UPDATE` del discriminador de Vehículos, nombran tablas y columnas en texto. Un renombre de cualquiera de ellas tiene que cambiarlos también: se buscan con `SqlQuery` y `ExecuteSql`. La tanda 6 no renombró ninguna de esas.
 - **Enums: no se tocan.** `TipoDotaciones`, `Apercebimiento` y las conversiones de enum quedan fuera de este plan. Si algún día se migra a PostgreSQL, se guardan como entero con un número fijo en cada valor.
 
 ## 3. Módulos: distancia al patrón y tamaño
@@ -215,7 +217,7 @@ Todos están leídos en el código y verificados contra el archivo, salvo el de 
 | Sanciones | Una sanción de tipo baja no cambia el estado del bombero. **Regla decidida:** al registrarla, el servicio pasa al bombero a estado `Baja` en la misma operación. La sanción no toca el acceso: deshabilitar al usuario queda a decisión del administrador en Usuarios, hasta que el PO defina otra cosa |
 | Vehículos | Editar una embarcación la convertía en móvil (`VehiculoEditar.razor:277`): reproducido en la tanda 3. Además, cambiar el tipo borraba la unidad y la creaba de nuevo, lo que se llevaba sus salidas por el borrado en cascada |
 
-Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de persona no se puede guardar, la grilla de Pagos muestra el nombre crudo del enum, Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona.
+Ya conocidos, anotados el 13 de agosto y sin corregir: Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona. (El rescate de persona y la grilla de Pagos se corrigieron en las tandas 4 y 3.)
 
 **Corregidos en la tanda 1:** Partes de vehículo (editar guarda), Ascensos (el grado no se edita desde Usuarios y un ascenso sube un grado por vez), Sanciones (una baja pasa al bombero a estado Baja) y las dos reglas de Incidentes (la autoridad es del encargado actual; no se resuelve con tareas abiertas, entendidas como las que están sin revisar o en proceso).
 
@@ -246,7 +248,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Dependencias:** ¿el encargado tiene que ser un bombero en actividad, y puede haber dos dependencias con el mismo nombre? Mientras tanto, el encargado puede ser cualquier bombero y el nombre no se controla, como antes.
 - **Comunicaciones:** ¿un equipo que no está activo (en reparación, de baja o en stock) puede seguir asignado a un bombero o a un móvil? Hay equipos en reparación asignados. Mientras tanto, la pantalla ofrece asignar solo un equipo activo, pero conserva y muestra la asignación de los demás.
 - **Vehículos:** ¿una unidad puede cambiar de móvil a embarcación, o al revés? El formulario lo permitía. Mientras tanto se permite sin borrar la unidad, salvo un móvil que figura en salidas, movimientos de materiales o tiene un equipo de comunicación.
-- **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
+- **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla anterior trataba el movimiento de entrada y salida como una salida, y el servicio no le movía el stock. Mientras tanto se conserva lo del servicio: `RegistrarMovimientoAsync` de `FireForce.Core/Services/Deposito/DepositoService.cs` no mueve el stock en una entrada y salida.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
 - **Incidentes:** si un móvil se queda sin encargado, ¿quién resuelve sus incidentes pendientes? Mientras tanto, conserva la autoridad el encargado que tenía el incidente.
@@ -261,6 +263,8 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
 - **Equipos autónomos:** ¿un equipo dado de baja puede volver a moverse? Mientras tanto, se permite cualquier movimiento salvo desde prueba hidráulica, que solo admite la baja o la vuelta al stock, como antes.
 - **Equipos autónomos:** ¿el número de serie se puede repetir? Mientras tanto, no se controla.
+- **Salidas:** ¿la falsa alarma, el retirado de óbito, el suministro de agua y la colocación de driza piden datos propios (los detalles, el establecimiento, el lugar)? ¿Los detalles de "otra" acción en materiales peligrosos y los "otro" de capacitación son obligatorios cuando se elige esa opción? Mientras tanto, todos son opcionales y el formulario no los pide en esos cuatro servicios.
+- **Depósito:** el código de un material nuevo se genera con su número, y uno editado a mano puede coincidir con el que toca. ¿Se renumera, se saltea o se prohíbe editar el código con ese formato? Mientras tanto, el alta avisa y no guarda; la siguiente genera otro código.
 - **Sitio público:** ¿los aspirantes se muestran también en la pestaña Cuerpo activo, además de en la suya? Hoy aparecen en las dos, y el número de cada pestaña los cuenta dos veces. Mientras tanto, queda así.
 
 ### 6.2 Fuera de este plan
@@ -268,7 +272,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven.
 
 - **Migración a PostgreSQL**, y con ella la forma de guardar los enums.
-- **Auditoría general del sistema:** registrar quién hace cada acción. De este plan solo entra la autoría de los pagos, en la tanda 6.
+- **Auditoría general del sistema:** una tabla con quién hizo cada acción. De este plan solo entra la columna de autoría de los pagos, en la tanda 6; los demás servicios lo dejan en el registro (log).
 - **Cálculo del saldo de los socios:** revisión completa.
 - **Configuración del sistema:** no existe una tabla de configuraciones. El tope de firmas de un incidente varía y va ahí; hasta entonces queda fijo en 100, en el DTO de la resolución (lo validan la pantalla y el servicio).
 

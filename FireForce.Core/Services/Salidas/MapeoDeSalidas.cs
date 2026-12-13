@@ -4,6 +4,8 @@ using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Data.Models.Salidas.Planillas.Incendios;
 using FireForce.Data.Models.Salidas.Planillas.Servicios;
 using FireForce.Shared.DTOs.Salidas;
+using FireForce.Shared.Enums;
+using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Salidas;
 
 namespace FireForce.Core.Services.Salidas
@@ -54,18 +56,18 @@ namespace FireForce.Core.Services.Salidas
                     NivelDeCapacitacion = d.NivelDeCapacitacion,
                     TipoCapacitacion = d.TipoCapacitacion,
                     DiaHora = d.DiaHora ?? DateTime.MinValue,
-                    TipoCapacitacionOtra = d.TipoCapacitacionOtra!,
-                    NivelDeCapacitacionOtro = d.NivelDeCapacitacionOtro!
+                    TipoCapacitacionOtra = d.TipoCapacitacionOtra,
+                    NivelDeCapacitacionOtro = d.NivelDeCapacitacionOtro
                 },
-                DatosDeServicioEspecialColocacionDriza d => new ServicioEspecialColocaciónDriza
+                DatosDeServicioEspecialColocacionDriza d => new ServicioEspecialColocacionDriza
                 {
-                    NombreEstablecimiento = d.NombreEstablecimiento!,
-                    Detalles = d.Detalles!
+                    NombreEstablecimiento = d.NombreEstablecimiento,
+                    Detalles = d.Detalles
                 },
                 DatosDeServicioEspecialSuministroAgua => new ServicioEspecialSuministroAgua(),
                 DatosDeServicioEspecialFalsaAlarma => new ServicioEspecialFalsaAlarma(),
                 DatosDeServicioEspecialRetiradoDeObito => new ServicioEspecialRetiradoDeObito(),
-                DatosDeServicioEspecialColaboracionFuerzasSeguridad d => new ServicioEspecialColaboraciónFuerzasSeguridad
+                DatosDeServicioEspecialColaboracionFuerzasSeguridad d => new ServicioEspecialColaboracionFuerzasSeguridad
                 {
                     DetallesColaboFuerzasSeguridad = d.DetallesColaboFuerzasSeguridad
                 },
@@ -88,13 +90,13 @@ namespace FireForce.Core.Services.Salidas
             Neutralizacion = d.Neutralizacion,
             Trasvase = d.Trasvase,
             OtraAccionesMateriales = d.OtraAccionesMateriales,
-            DetallesAccionesMateriales = d.DetallesAccionesMateriales!,
+            DetallesAccionesMateriales = d.DetallesAccionesMateriales,
             Evacuacion = d.Evacuacion!.Value,
             Descontaminacion = d.Descontaminacion,
             Confinamiento = d.Confinamiento,
             SinAccion = d.SinAccion,
             OtraAccionesPersonas = d.OtraAccionesPersonas,
-            DetallesAccionesPersonas = d.DetallesAccionesPersonas!,
+            DetallesAccionesPersonas = d.DetallesAccionesPersonas,
             TipoSuperficie = d.TipoSuperficie!.Value,
             CantidadAfectadaMaterialPeligroso = d.Cantidad!.Value,
             TipoSituacion = d.TipoSituacion!.Value
@@ -172,7 +174,7 @@ namespace FireForce.Core.Services.Salidas
                 CargoCombustible = m.CargoCombustible,
                 NumeroFactura = m.NumeroFactura,
                 FechaFactura = m.FechaFactura,
-                TipoConbustible = m.TipoConbustible,
+                TipoCombustible = m.TipoCombustible,
                 CantidadLitros = m.CantidadLitros,
                 QuienLleno = m.QuienLleno,
                 TelefonoQuienLleno = m.TelefonoQuienLleno,
@@ -191,7 +193,7 @@ namespace FireForce.Core.Services.Salidas
             {
                 Id = f.Id,
                 FuerzaIntervinienteId = f.FuerzaIntervinienteId,
-                EncargadoApellidoyNombre = f.EncargadoApellidoyNombre!,
+                EncargadoApellidoYNombre = f.EncargadoApellidoYNombre!,
                 NumeroUnidad = f.NumeroUnidad!
             }).ToList();
 
@@ -209,7 +211,71 @@ namespace FireForce.Core.Services.Salidas
                 Destino = d.Destino,
                 FuerzaInterviniente = FilaDeLaFuerza(origen, destino, d.FuerzaInterviniente)
             }).ToList();
+
+            // Los ocupantes de un vehículo son damnificados de la misma salida: cada uno apunta a la
+            // fila de su damnificado.
+            destino.VehiculosAfectados = origen.VehiculosDamnificados.Select(v =>
+            {
+                var vehiculo = new VehiculoAfectado
+                {
+                    VehiculoId = v.Id,
+                    Discriminador = TipoVehiculo.VehiculoAfectado,
+                    Marca = Limpiar(v.Marca),
+                    Modelo = Limpiar(v.Modelo),
+                    Año = v.Año,
+                    Patente = Limpiar(v.Patente),
+                    Tipo = Limpiar(v.Tipo),
+                    Color = Limpiar(v.Color),
+                    Airbag = v.Airbag,
+                    Observaciones = Limpiar(v.Observaciones),
+                    SeConoceConductor = v.SeConoceConductor,
+                    NombreYApellidoDuenio = Limpiar(v.Dueño),
+                    Seguro = TieneSeguro(v)
+                        ? new SeguroVehiculo
+                        {
+                            Tipo = TipoSeguro.SeguroVehiculo,
+                            CompañiaAseguradora = Limpiar(v.CompañiaAseguradora),
+                            NumeroDePoliza = Limpiar(v.NumeroDePoliza),
+                            FechaDeVencimiento = v.FechaDeVencimiento
+                        }
+                        : null
+                };
+                if (v.SeConoceConductor && FilaDelDamnificado(origen, destino, v.Conductor) is { } conductor)
+                    vehiculo.Ocupantes.Add(new OcupanteVehiculo { Damnificado = conductor, Rol = TipoOcupante.Conductor });
+                foreach (var pasajero in v.Pasajeros)
+                    if (FilaDelDamnificado(origen, destino, pasajero) is { } fila)
+                        vehiculo.Ocupantes.Add(new OcupanteVehiculo { Damnificado = fila, Rol = TipoOcupante.Pasajero });
+                return vehiculo;
+            }).ToList();
         }
+
+        /// <summary>Si el vehículo trae algún dato de su seguro.</summary>
+        public static bool TieneSeguro(VehiculoDamnificadoEnSalida v) =>
+            !string.IsNullOrWhiteSpace(v.CompañiaAseguradora) || !string.IsNullOrWhiteSpace(v.NumeroDePoliza) || v.FechaDeVencimiento is not null;
+
+        /// <summary>
+        /// La posición de un damnificado en la lista de la salida: el mismo objeto (como lo deja el
+        /// formulario), o el que tiene su identificador, o el que lleva su número. -1 si no está.
+        /// </summary>
+        public static int IndiceDelDamnificado(DatosDeSalida origen, DamnificadoEnSalida? damnificado)
+        {
+            if (damnificado is null)
+                return -1;
+            var indice = origen.Damnificados.IndexOf(damnificado);
+            if (indice < 0 && damnificado.Id != 0)
+                indice = origen.Damnificados.FindIndex(d => d.Id == damnificado.Id);
+            if (indice < 0 && damnificado.Numero != 0)
+                indice = origen.Damnificados.FindIndex(d => d.Numero == damnificado.Numero);
+            return indice;
+        }
+
+        private static DamnificadoSalida? FilaDelDamnificado(DatosDeSalida origen, Salida destino, DamnificadoEnSalida? damnificado)
+        {
+            var indice = IndiceDelDamnificado(origen, damnificado);
+            return indice < 0 ? null : destino.Damnificados[indice];
+        }
+
+        private static string? Limpiar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 
         private static FuerzaIntervinienteSalida? FilaDeLaFuerza(DatosDeSalida origen, Salida destino, FuerzaEnSalida? fuerza)
         {
@@ -288,7 +354,7 @@ namespace FireForce.Core.Services.Salidas
                     TipoCapacitacionOtra = s.TipoCapacitacionOtra,
                     NivelDeCapacitacionOtro = s.NivelDeCapacitacionOtro
                 },
-                ServicioEspecialColocaciónDriza s => new DatosDeServicioEspecialColocacionDriza
+                ServicioEspecialColocacionDriza s => new DatosDeServicioEspecialColocacionDriza
                 {
                     Tipo = ServicioEspecialTipo.ColocacionDriza,
                     NombreEstablecimiento = s.NombreEstablecimiento,
@@ -297,7 +363,7 @@ namespace FireForce.Core.Services.Salidas
                 ServicioEspecialSuministroAgua => new DatosDeServicioEspecialSuministroAgua { Tipo = ServicioEspecialTipo.SuministroAgua },
                 ServicioEspecialFalsaAlarma => new DatosDeServicioEspecialFalsaAlarma { Tipo = ServicioEspecialTipo.FalsaAlarma },
                 ServicioEspecialRetiradoDeObito => new DatosDeServicioEspecialRetiradoDeObito { Tipo = ServicioEspecialTipo.RetiradoDeObito },
-                ServicioEspecialColaboraciónFuerzasSeguridad s => new DatosDeServicioEspecialColaboracionFuerzasSeguridad
+                ServicioEspecialColaboracionFuerzasSeguridad s => new DatosDeServicioEspecialColaboracionFuerzasSeguridad
                 {
                     Tipo = ServicioEspecialTipo.ColaboracionFuerzasSeguridad,
                     DetallesColaboFuerzasSeguridad = s.DetallesColaboFuerzasSeguridad
@@ -364,7 +430,7 @@ namespace FireForce.Core.Services.Salidas
                 FuerzaIntervinienteId = f.FuerzaIntervinienteId,
                 NombreFuerza = f.Fuerzainterviniente?.NombreFuerza,
                 NumeroUnidad = f.NumeroUnidad,
-                EncargadoApellidoyNombre = f.EncargadoApellidoyNombre
+                EncargadoApellidoYNombre = f.EncargadoApellidoYNombre
             }).ToList();
 
             datos.Damnificados = salida.Damnificados.Select((d, i) =>
@@ -384,6 +450,37 @@ namespace FireForce.Core.Services.Salidas
                     Destino = d.Destino,
                     FuerzaIntervinienteId = fuerza?.Id,
                     FuerzaInterviniente = fuerza
+                };
+            }).ToList();
+
+            // El conductor y los pasajeros son los mismos objetos de la lista de damnificados, como
+            // los deja el formulario.
+            datos.VehiculosDamnificados = salida.VehiculosAfectados.OrderBy(v => v.VehiculoId).Select((v, i) =>
+            {
+                DamnificadoEnSalida? Damnificado(OcupanteVehiculo o) => datos.Damnificados.FirstOrDefault(d => d.Id == o.DamnificadoSalidaId);
+                var conductor = v.Ocupantes.Where(o => o.Rol == TipoOcupante.Conductor).Select(Damnificado).FirstOrDefault(d => d is not null);
+                return new VehiculoDamnificadoEnSalida
+                {
+                    Id = v.VehiculoId,
+                    Numero = i + 1,
+                    Marca = v.Marca,
+                    Modelo = v.Modelo,
+                    Año = v.Año,
+                    Patente = v.Patente,
+                    Tipo = v.Tipo,
+                    Color = v.Color,
+                    Airbag = v.Airbag,
+                    Observaciones = v.Observaciones,
+                    SeConoceConductor = v.SeConoceConductor,
+                    Dueño = v.NombreYApellidoDuenio,
+                    CompañiaAseguradora = v.Seguro?.CompañiaAseguradora,
+                    NumeroDePoliza = v.Seguro?.NumeroDePoliza,
+                    FechaDeVencimiento = v.Seguro?.FechaDeVencimiento,
+                    // El formulario elige al conductor por su número en la lista, no por su id.
+                    ConductorId = conductor?.Numero,
+                    Conductor = conductor,
+                    Pasajeros = v.Ocupantes.Where(o => o.Rol == TipoOcupante.Pasajero)
+                        .OrderBy(o => o.OcupanteVehiculoId).Select(Damnificado).OfType<DamnificadoEnSalida>().ToList()
                 };
             }).ToList();
 
@@ -425,7 +522,7 @@ namespace FireForce.Core.Services.Salidas
                 CargoCombustible = m.CargoCombustible,
                 NumeroFactura = m.NumeroFactura,
                 FechaFactura = m.FechaFactura,
-                TipoConbustible = m.TipoConbustible,
+                TipoCombustible = m.TipoCombustible,
                 CantidadLitros = m.CantidadLitros,
                 QuienLleno = m.QuienLleno,
                 TelefonoQuienLleno = m.TelefonoQuienLleno,

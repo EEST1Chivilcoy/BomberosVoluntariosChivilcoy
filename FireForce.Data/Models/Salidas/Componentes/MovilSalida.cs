@@ -31,7 +31,7 @@ namespace FireForce.Data.Models.Salidas.Componentes
         /// <summary>
         /// Tipo de combustible cargado en el vehículo móvil (por ejemplo, gasolina, diésel). Este campo es opcional.
         /// </summary>
-        public string? TipoConbustible { get; set; }
+        public string? TipoCombustible { get; set; }
 
         /// <summary>
         /// Cantidad de litros de combustible cargados en el vehículo móvil. Este campo es opcional.

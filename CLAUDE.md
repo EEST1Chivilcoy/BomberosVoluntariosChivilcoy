@@ -155,8 +155,12 @@ de nada de la interfaz ni entregarle entidades de EF.
     actualizadas.
     El bloqueo es una consulta cruda que devuelve un valor de la fila
     (`context.Database.SqlQuery<int>($"SELECT XId AS Value FROM Tabla WHERE XId = {id} FOR UPDATE")`):
-    si no devuelve nada, el registro no existe. La usan también Dependencias (el encargado y los
-    integrantes) y Comunicaciones (editar, borrar y desasignar un equipo).
+    si no devuelve nada, el registro no existe. Tiene que ser la primera lectura de la
+    transacción: con el aislamiento de MySQL, una lectura anterior fija la foto de los datos y
+    las siguientes ven valores viejos aunque hayan esperado el bloqueo. Lo que no lee esa fila
+    (quién está usando el sistema, por ejemplo) va antes de abrir la transacción. La usan también
+    Dependencias, Comunicaciones, Equipos autónomos, Socios, Vehículos y Salidas: antes de
+    renombrar una tabla o una columna, buscá `SqlQuery` y `ExecuteSql`, que el compilador no revisa.
   - **Un valor que la pantalla muestra y la persona edita** (el stock de un material): el DTO
     trae el valor leído al abrir el formulario (`StockAlAbrir`) y el `ExecuteUpdateAsync` se
     condiciona a ese valor, así el guardado no pisa un cambio hecho mientras tanto.
@@ -349,6 +353,14 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
 - Al renombrar a la vez una entidad y su tabla, **`dotnet ef migrations add` genera un
   `DropTable` + `CreateTable`**, que pierde los datos. Revisá siempre la migración generada: si
   aparece eso, hay que reescribirla con `RenameTable` y `RenameColumn`.
+
+Dos más, de MySQL, vistas en la tanda de esquema:
+
+- **Una migración no es una transacción.** Si falla a mitad de camino, lo anterior queda
+  aplicado y la migración no figura en el historial, así que al reintentar repite todo. Dejá en
+  cada migración un solo paso que pueda fallar por los datos (un índice único, por ejemplo).
+- **MySQL no deja borrar el índice que usa una clave foránea**, y EF genera el `DropIndex` sin
+  quitarla. Si una migración cambia ese índice, quitá antes la clave y volvé a ponerla después.
 
 ### Convenciones de enums
 

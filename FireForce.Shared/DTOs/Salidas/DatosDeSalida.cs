@@ -151,7 +151,7 @@ namespace FireForce.Shared.DTOs.Salidas
 
         public string? NumeroPoliza { get; set; }
 
-        public DateTime? FechaVencimineto { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
 
         /// <summary>Los móviles que salieron, con su chofer.</summary>
         public List<MovilEnSalida> Moviles { get; set; } = new();

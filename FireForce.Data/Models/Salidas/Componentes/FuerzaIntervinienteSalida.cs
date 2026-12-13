@@ -23,7 +23,7 @@ namespace FireForce.Data.Models.Salidas.Componentes
         /// <summary>
         /// Nombre y apellido del encargado de la fuerza interviniente que participó en la salida.
         /// </summary>
-        public string EncargadoApellidoyNombre { get; set; } = null!;
+        public string EncargadoApellidoYNombre { get; set; } = null!;
 
         /// <summary>
         /// Identificador de la fuerza interviniente asociada a la salida.

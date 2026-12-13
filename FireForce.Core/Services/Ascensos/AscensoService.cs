@@ -48,7 +48,7 @@ namespace FireForce.Core.Services.Ascensos
                     a.Descripcion,
                     a.GradoAntiguo,
                     a.GradoAscenso,
-                    a.NumeroLibero,
+                    a.NumeroLibro,
                     a.NumeroActa))
                 .ToListAsync();
         }
@@ -108,7 +108,7 @@ namespace FireForce.Core.Services.Ascensos
                 Descripcion = string.IsNullOrWhiteSpace(datos.Descripcion) ? null : datos.Descripcion.Trim(),
                 GradoAntiguo = gradoAnterior,
                 GradoAscenso = gradoSiguiente,
-                NumeroLibero = datos.NumeroLibro!.Value,
+                NumeroLibro = datos.NumeroLibro!.Value,
                 NumeroActa = datos.NumeroActa!.Value,
             };
 

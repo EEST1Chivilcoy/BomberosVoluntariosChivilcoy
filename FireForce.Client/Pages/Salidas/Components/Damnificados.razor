@@ -266,7 +266,7 @@
                             <Row Gutter="16">
                                 <AntDesign.Col Span="12">
                                     <FormItem Label="¿Se conoce el conductor?" Class="modal-form-item-abm">
-                                        <Switch @bind-Checked="@Vehiculo.SeConoceConductor" />
+                                        <Switch Checked="@Vehiculo.SeConoceConductor" CheckedChanged="@((bool valor) => CambiarSeConoceConductor(valor))" />
                                     </FormItem>
                                 </AntDesign.Col>
                                 @if (Vehiculo.SeConoceConductor)
@@ -480,6 +480,10 @@
             Model.Damnificados[i].Numero = i + 1;
         }
 
+        // El selector del conductor trabaja con el número, que acaba de cambiar.
+        foreach (var vehiculo in Model.VehiculosDamnificados ?? new())
+            vehiculo.ConductorId = vehiculo.Conductor?.Numero;
+
         MessageService.Success("Damnificado eliminado correctamente");
     }
 
@@ -581,6 +585,17 @@
         catch (Exception e)
         {
             MessageService.ErrorInesperado(Logger, e, "No se pudo cargar el dato");
+        }
+    }
+
+    // Si no se conoce el conductor, el vehículo no tiene uno.
+    private void CambiarSeConoceConductor(bool seConoce)
+    {
+        Vehiculo.SeConoceConductor = seConoce;
+        if (!seConoce)
+        {
+            Vehiculo.Conductor = null;
+            Vehiculo.ConductorId = null;
         }
     }
 

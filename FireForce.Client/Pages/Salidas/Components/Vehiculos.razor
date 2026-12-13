@@ -227,7 +227,7 @@
             <Row Gutter="16">
                 <AntDesign.Col Xs="24" Sm="12">
                     <FormItem Label="Tipo de Combustible" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="@movilForm.TipoConbustible"
+                        <Input @bind-Value="@movilForm.TipoCombustible"
                                Placeholder="Ej: Nafta Super, Gasoil" />
                     </FormItem>
                 </AntDesign.Col>
@@ -280,7 +280,7 @@
         public int KmLlegada { get; set; }
         public string? NumeroFactura { get; set; }
         public DateTime? FechaFactura { get; set; }
-        public string? TipoConbustible { get; set; }
+        public string? TipoCombustible { get; set; }
         public string? CantidadLitros { get; set; }
         public int? QuienLlenoId { get; set; }
         public string? TelefonoQuienLleno { get; set; }
@@ -320,7 +320,7 @@
         switchMoviles = false;
         movilForm.NumeroFactura = null;
         movilForm.FechaFactura = null;
-        movilForm.TipoConbustible = null;
+        movilForm.TipoCombustible = null;
         movilForm.CantidadLitros = null;
         movilForm.QuienLlenoId = null;
     }
@@ -363,7 +363,7 @@
             CargoCombustible = switchMoviles,
             NumeroFactura = movilForm.NumeroFactura,
             FechaFactura = movilForm.FechaFactura,
-            TipoConbustible = movilForm.TipoConbustible,
+            TipoCombustible = movilForm.TipoCombustible,
             CantidadLitros = movilForm.CantidadLitros,
             QuienLleno = quienLleno?.ApellidoYNombre,
             TelefonoQuienLleno = movilForm.TelefonoQuienLleno,

@@ -11,9 +11,8 @@ namespace FireForce.Core.Services.FuerzasIntervinientes
 {
     /// <inheritdoc cref="IFuerzaService"/>
     /// <remarks>
-    /// El nombre no tiene índice único ni es obligatorio en la base hasta la tanda de esquema: la
-    /// regla vive solo en este servicio. Por eso dos altas simultáneas con el mismo nombre pueden
-    /// pasar las dos.
+    /// El nombre no se repite: el servicio lo controla sin distinguir mayúsculas ni espacios en los
+    /// extremos, y el índice único de la base rechaza lo que se escape entre dos altas simultáneas.
     /// </remarks>
     public class FuerzaService : IFuerzaService
     {
@@ -69,7 +68,15 @@ namespace FireForce.Core.Services.FuerzasIntervinientes
 
             var fuerza = new FuerzaInterviniente { NombreFuerza = nombre };
             context.Fuerzas.Add(fuerza);
-            await context.SaveChangesAsync();
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                // Otra persona guardó el mismo nombre entre la comprobación y el guardado.
+                return NombreRepetido(nombre);
+            }
 
             await RegistrarAutoriaAsync("dio de alta", fuerza.Id);
 
@@ -103,6 +110,10 @@ namespace FireForce.Core.Services.FuerzasIntervinientes
             {
                 // Otra persona la borró entre la lectura y el guardado.
                 return NoEncontrada();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                return NombreRepetido(nombre);
             }
 
             await RegistrarAutoriaAsync("editó", id);

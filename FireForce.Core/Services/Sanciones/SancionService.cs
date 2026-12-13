@@ -38,7 +38,7 @@ namespace FireForce.Core.Services.Sanciones
                     s.PersonalSancionado.Usuario.Apellido,
                     s.PersonalSancionado.Usuario.Nombre,
                     s.TipoSancion,
-                    s.SacionArea,
+                    s.SancionArea,
                     s.FechaDesde,
                     s.FechaHasta,
                     s.DescripcionSancion,
@@ -58,7 +58,7 @@ namespace FireForce.Core.Services.Sanciones
                         s.NumeroLegajo,
                         $"{s.Apellido}, {s.Nombre}",
                         s.TipoSancion,
-                        s.SacionArea,
+                        s.SancionArea,
                         s.FechaDesde,
                         conPeriodo ? s.FechaHasta : null,
                         diasValidos ? s.FechaHasta.DayNumber - s.FechaDesde.DayNumber + 1 : null,
@@ -86,7 +86,7 @@ namespace FireForce.Core.Services.Sanciones
             {
                 BomberoId = bombero.FichaId,
                 TipoSancion = tipo,
-                SacionArea = datos.Area!.Value,
+                SancionArea = datos.Area!.Value,
                 FechaDesde = desde,
                 // La columna no admite vacío: los tipos que no duran un período terminan el mismo día.
                 FechaHasta = tipo == TipoSancion.Sancion ? datos.FechaHasta!.Value : desde,

@@ -25,7 +25,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public string? NumeroUnidad { get; set; }
 
         [Required(ErrorMessage = "Debe especificar el apellido y nombre del encargado.")]
-        public string? EncargadoApellidoyNombre { get; set; }
+        public string? EncargadoApellidoYNombre { get; set; }
 
         /// <summary>Nombre de la fuerza, para mostrar.</summary>
         public string? NombreFuerza { get; set; }
@@ -108,6 +108,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [StringLength(255)]
         public string? Modelo { get; set; }
 
+        [Range(1900, 2100, ErrorMessage = "El año debe estar entre 1900 y 2100.")]
         public int? Año { get; set; }
 
         [StringLength(255)]
@@ -123,7 +124,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public string? Observaciones { get; set; }
         public bool SeConoceConductor { get; set; }
 
-        [StringLength(500)]
+        [StringLength(255)]
         public string? Dueño { get; set; }
 
         [StringLength(255)]
@@ -252,7 +253,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public bool CargoCombustible { get; set; }
         public string? NumeroFactura { get; set; }
         public DateTime? FechaFactura { get; set; }
-        public string? TipoConbustible { get; set; }
+        public string? TipoCombustible { get; set; }
         public string? CantidadLitros { get; set; }
 
         /// <summary>Quién cargó el combustible, como texto (apellido y nombre).</summary>

@@ -98,13 +98,13 @@ namespace FireForce.Data
         public DbSet<IncendioVivienda> IncendiosViviendas { get; set; }
         public DbSet<ServicioEspecialRetiradoDeObito> ServicioEspecialRetiradoDeObito { get; set; }
         public DbSet<MaterialPeligroso> MaterialesPeligrosos { get; set; }
-        public DbSet<ServicioEspecialRepresentacion> ServicioEspecialesRespresentaciones { get; set; }
+        public DbSet<ServicioEspecialRepresentacion> ServicioEspecialesRepresentaciones { get; set; }
         public DbSet<ServicioEspecialPrevencion> ServicioEspecialPrevenciones { get; set; }
         public DbSet<ServicioEspecialCapacitacion> ServicioEspecialCapacitacion { get; set; }
-        public DbSet<ServicioEspecialColocaciónDriza> ServicioEspecialColocaciónDriza { get; set; }
+        public DbSet<ServicioEspecialColocacionDriza> ServicioEspecialColocacionDriza { get; set; }
         public DbSet<ServicioEspecialSuministroAgua> ServicioEspecialSuministroAgua { get; set; }
         public DbSet<ServicioEspecialFalsaAlarma> ServicioEspecialFalsaAlarma { get; set; }
-        public DbSet<ServicioEspecialColaboraciónFuerzasSeguridad> ServicioEspecialColaboraciónFuerzasSeguridad { get; set; }
+        public DbSet<ServicioEspecialColaboracionFuerzasSeguridad> ServicioEspecialColaboracionFuerzasSeguridad { get; set; }
         public DbSet<MovilSalida> MovilesSalida { get; set; }
         public DbSet<BomberoSalida> BomberosSalida { get; set; }
         public DbSet<AnimalSalida> AnimalesSalida { get; set; }
@@ -235,8 +235,8 @@ namespace FireForce.Data
             modelBuilder.Entity<IncendioHospitalesYClinicas>().Property(x => x.TipoLugar).HasColumnName("IncendioHospitalesYClinicasTipoLugar");
             modelBuilder.Entity<IncendioIndustria>().Property(x => x.TipoLugar).HasColumnName("IncendioIndustriaTipoLugar");
             modelBuilder.Entity<IncendioVivienda>().Property(x => x.TipoLugar).HasColumnName("IncendioViviendaTipoLugar");
-            modelBuilder.Entity<ServicioEspecialColocaciónDriza>().Property(x => x.NombreEstablecimiento).HasColumnName("ServicioEspecialColocaciónDrizaNombreEstablecimiento");
-            modelBuilder.Entity<ServicioEspecialColocaciónDriza>().Property(x => x.TipoLugar).HasColumnName("ServicioEspecialColocaciónDrizaTipoLugar");
+            modelBuilder.Entity<ServicioEspecialColocacionDriza>().Property(x => x.NombreEstablecimiento).HasColumnName("ServicioEspecialColocacionDrizaNombreEstablecimiento");
+            modelBuilder.Entity<ServicioEspecialColocacionDriza>().Property(x => x.TipoLugar).HasColumnName("ServicioEspecialColocacionDrizaTipoLugar");
             modelBuilder.Entity<ServicioEspecialFalsaAlarma>().Property(x => x.Detalles).HasColumnName("ServicioEspecialFalsaAlarmaDetalles");
 
             // Relaciónes 1:1
@@ -245,12 +245,20 @@ namespace FireForce.Data
             // --- Configuración para VehiculoAfectado ---
             modelBuilder.Entity<VehiculoAfectado>(entity =>
             {
-                // Relación Uno a Uno (Opcional): Un vehículo afectado PUEDE tener UN seguro.
+                // Uno a uno: un vehículo afectado puede tener un seguro, que apunta a él y se borra
+                // con él. Antes había además una clave del vehículo al seguro, con la que EF no
+                // podía guardar los dos juntos.
                 entity.HasOne(va => va.Seguro)
-                      .WithOne() // Asumiendo que SeguroVehiculo no tiene navegación inversa
-                      .HasForeignKey<VehiculoAfectado>(va => va.SeguroId)
-                      .IsRequired(false)
-                      .OnDelete(DeleteBehavior.SetNull);
+                      .WithOne(s => s.Vehiculo)
+                      .HasForeignKey<SeguroVehiculo>("VehiculoId")
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                // Muchos a uno: la salida en la que se registró. Se borra con la salida, como sus
+                // damnificados.
+                entity.HasOne(va => va.Salida)
+                      .WithMany(s => s.VehiculosAfectados)
+                      .HasForeignKey(va => va.SalidaId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
             // Relaciónes 1:N (uno a muchos)
@@ -268,6 +276,31 @@ namespace FireForce.Data
                 .WithMany(b => b.Licencias)           // Un bombero tiene muchas licencias
                 .HasForeignKey(l => l.BomberoId)      // Clave foránea en Licencia
                 .OnDelete(DeleteBehavior.Restrict);   // Esto evita borrado en cascada
+
+            // Índices únicos. Los servicios comprueban antes cada valor y devuelven un conflicto;
+            // el índice cubre lo que pasa entre la comprobación y el guardado.
+            modelBuilder.Entity<Salida>().HasIndex(s => new { s.AnioNumeroParte, s.NumeroParte }).IsUnique();
+            modelBuilder.Entity<Material>().HasIndex(m => m.Codigo).IsUnique();
+            modelBuilder.Entity<FuerzaInterviniente>().Property(f => f.NombreFuerza).HasMaxLength(255);
+            modelBuilder.Entity<FuerzaInterviniente>().HasIndex(f => f.NombreFuerza).IsUnique();
+
+            // Quién confirmó o rechazó un pago. Un usuario con pagos resueltos no se puede borrar:
+            // la autoría no se pierde.
+            modelBuilder.Entity<PagoSocio>()
+                .HasOne(p => p.ResueltoPor)
+                .WithMany()
+                .HasForeignKey(p => p.ResueltoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // El historial de un socio es una jerarquía de una sola tabla. El discriminador se
+            // llama Tipo, como en las demás; sus valores son los nombres de las clases.
+            modelBuilder.Entity<MovimientoSocio>().HasDiscriminator<string>("Tipo");
+
+            // El material de un movimiento del depósito, con su clave a la vista.
+            modelBuilder.Entity<MovimientoMaterial>()
+                .HasOne(m => m.Material)
+                .WithMany()
+                .HasForeignKey(m => m.MaterialId);
 
             // Relación uno a muchos entre Socio y HistorialSocio
             modelBuilder.Entity<MovimientoSocio>()
@@ -533,11 +566,11 @@ namespace FireForce.Data
                 .HasValue<Incendio>(TipoDeEmergencia.Incendio)
                 .HasValue<IncendioAeronaves>(TipoDeEmergencia.IncendioAeronaves)
                 .HasValue<ServicioEspecialCapacitacion>(TipoDeEmergencia.ServicioEspecialCapacitacion)
-                .HasValue<ServicioEspecialColocaciónDriza>(TipoDeEmergencia.ServicioEspecialColocacionDriza)
+                .HasValue<ServicioEspecialColocacionDriza>(TipoDeEmergencia.ServicioEspecialColocacionDriza)
                 .HasValue<ServicioEspecialSuministroAgua>(TipoDeEmergencia.ServicioEspecialSuministroAgua)
                 .HasValue<ServicioEspecialFalsaAlarma>(TipoDeEmergencia.ServicioEspecialFalsaAlarma)
                 .HasValue<ServicioEspecialRetiradoDeObito>(TipoDeEmergencia.ServicioEspecialRetiradoDeObito)
-                .HasValue<ServicioEspecialColaboraciónFuerzasSeguridad>(TipoDeEmergencia.ServicioEspecialColaboracionFuerzasSeguridad);
+                .HasValue<ServicioEspecialColaboracionFuerzasSeguridad>(TipoDeEmergencia.ServicioEspecialColaboracionFuerzasSeguridad);
 
             modelBuilder.Entity<Vehiculo>()
                 .HasDiscriminator(v => v.Discriminador)
@@ -630,7 +663,7 @@ namespace FireForce.Data
 
             modelBuilder
                 .Entity<Sancion>()
-                .Property(S => S.SacionArea)
+                .Property(S => S.SancionArea)
                 .HasConversion<int>();
 
             // Cobrador - Enum ZonasAsignadas

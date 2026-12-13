@@ -19,6 +19,7 @@ namespace FireForce.Shared.DTOs.Fuerzas
     public sealed class DatosDeFuerza
     {
         [Required(ErrorMessage = "El nombre de la fuerza es obligatorio.")]
+        [StringLength(255, ErrorMessage = "El nombre no puede superar los 255 caracteres.")]
         public string? Nombre { get; set; }
     }
 }
