@@ -92,7 +92,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
 | Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | Mediano |
 | Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Grande** |
-| Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Grande** |
+| Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Hecho** (tanda 3) |
 | Salidas e impresión | ~5.600 | En todo: seis code-behind casi iguales, mapper con dos `switch` gigantes, `ImprimirCC` con EF directo | Scoped | Solo alta, sobre la entidad | Parcial; `Form` anidados | **Grande** |
 | Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | Chico |
 | Legajo | 126 | Maqueta con datos fijos | — | — | — | Tanda 0: quitar los datos fijos. El resto espera la definición del PO |
@@ -123,7 +123,7 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService`, `MovimientoEquipoAutonomoService` |
 | | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
 | `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
-| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
+| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos. Son los tres métodos que le quedan a la interfaz vieja: el alta, la edición y el estado de las unidades pasaron a `IVehiculoService` |
 | `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
 | `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | `MovimientoEquipoAutonomoService`, `MovimientoCrearEquipoAutonomo`. Es lo único que queda del servicio anterior; Dependencias usa `IDependenciaAbmService` |
@@ -204,11 +204,13 @@ Todos están leídos en el código y verificados contra el archivo, salvo el de 
 | Incidentes | Si cambia el encargado de un móvil o de una dependencia, el anterior conserva la autoridad sobre los incidentes sin resolver y el nuevo no la tiene. **Regla decidida:** los pendientes pasan al encargado nuevo. Se resuelve al alinear Incidentes, al cierre de la tanda 1: la autoridad se comprueba contra el encargado actual del móvil o de la dependencia, sin cambio de esquema. Lo mismo vale para las tareas derivadas a una dependencia: las pendientes pasan a su encargado nuevo |
 | Incidentes | Se puede aprobar o rechazar un incidente con tareas derivadas sin terminar, y esas tareas quedan congeladas. **Regla decidida:** el servicio no deja resolver un incidente mientras tenga tareas abiertas; cada encargado cierra las suyas. Se resuelve al alinear Incidentes, al cierre de la tanda 1 |
 | Sanciones | Una sanción de tipo baja no cambia el estado del bombero. **Regla decidida:** al registrarla, el servicio pasa al bombero a estado `Baja` en la misma operación. La sanción no toca el acceso: deshabilitar al usuario queda a decisión del administrador en Usuarios, hasta que el PO defina otra cosa |
-| Vehículos (reportado, sin verificar) | Editar una embarcación intenta convertirla en móvil (`VehiculoEditar.razor:277`) |
+| Vehículos | Editar una embarcación la convertía en móvil (`VehiculoEditar.razor:277`): reproducido en la tanda 3. Además, cambiar el tipo borraba la unidad y la creaba de nuevo, lo que se llevaba sus salidas por el borrado en cascada |
 
 Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de persona no se puede guardar, la grilla de Pagos muestra el nombre crudo del enum, Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona.
 
 **Corregidos en la tanda 1:** Partes de vehículo (editar guarda), Ascensos (el grado no se edita desde Usuarios y un ascenso sube un grado por vez), Sanciones (una baja pasa al bombero a estado Baja) y las dos reglas de Incidentes (la autoridad es del encargado actual; no se resuelve con tareas abiertas, entendidas como las que están sin revisar o en proceso).
+
+**Corregidos en Vehículos (tanda 3):** editar una embarcación ya no la convierte en móvil, y el tipo de una unidad cambia en la misma fila, sin borrarla: conserva su id, su foto, su encargado y su historia. Un móvil que figura en salidas, movimientos de materiales o tiene un equipo de comunicación no pasa a ser embarcación. También se puede vaciar un campo y quitar el encargado, que antes se conservaban.
 
 **Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
 
@@ -228,6 +230,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Ascensos:** ¿la fecha de un ascenso puede ser anterior a la del ascenso anterior del mismo bombero? Mientras tanto, no se controla.
 - **Dependencias:** ¿el encargado tiene que ser un bombero en actividad, y puede haber dos dependencias con el mismo nombre? Mientras tanto, el encargado puede ser cualquier bombero y el nombre no se controla, como antes.
 - **Comunicaciones:** ¿un equipo que no está activo (en reparación, de baja o en stock) puede seguir asignado a un bombero o a un móvil? Hay equipos en reparación asignados. Mientras tanto, la pantalla ofrece asignar solo un equipo activo, pero conserva y muestra la asignación de los demás.
+- **Vehículos:** ¿una unidad puede cambiar de móvil a embarcación, o al revés? El formulario lo permitía. Mientras tanto se permite sin borrar la unidad, salvo un móvil que figura en salidas, movimientos de materiales o tiene un equipo de comunicación.
 - **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
