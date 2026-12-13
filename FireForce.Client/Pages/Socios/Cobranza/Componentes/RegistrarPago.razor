@@ -116,13 +116,15 @@
 
         try
         {
+            // El texto se arma antes de avisar al padre: al cerrar el modal, Socio queda en null.
+            var exito = $"Pago de ${_datos.Monto:N2} registrado correctamente para {Socio.NombreApellidoONombreEmpresa}";
             var resultado = await PagoService.RegistrarEnCobranzaAsync(_datos);
             _problema = resultado.Problema;
 
             if (resultado.Exitoso)
                 await OnPagoRegistrado.InvokeAsync(_datos.Monto ?? 0);
 
-            MessageService.Mostrar(resultado, $"Pago de ${_datos.Monto:N2} registrado correctamente para {Socio.NombreApellidoONombreEmpresa}");
+            MessageService.Mostrar(resultado, exito);
         }
         catch (Exception ex)
         {
