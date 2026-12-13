@@ -179,7 +179,10 @@ namespace FireForce.Client.Services
         [Range(1, int.MaxValue, ErrorMessage = "El número de legajo tiene que ser mayor que cero.")]
         public int? NumeroLegajo { get; set; }
 
-        [Required(ErrorMessage = "Elegí la jerarquía.")]
+        /// <summary>
+        /// Grado actual, solo para mostrar: al guardar la ficha no se toma en cuenta. Toda ficha nace
+        /// con el grado más bajo y el grado cambia únicamente con un ascenso (<c>IAscensoService</c>).
+        /// </summary>
         public EscalafonJerarquico? Grado { get; set; }
 
         [Required(ErrorMessage = "Elegí la dotación.")]
