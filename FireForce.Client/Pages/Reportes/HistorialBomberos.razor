@@ -1,20 +1,13 @@
-﻿@implements IDisposable
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IJSRuntime JSRuntime;
-
-@page "/fire-force/Reportes/HistorialBomberos"
-@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel
-@using AntDesign.TableModels
-@using System.Text.Json;
-@using FireForce.Client.Pages.Bomberos;
-@using FireForce.Data.Models.Grupos.Brigadas;
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-
+﻿@page "/fire-force/Reportes/HistorialBomberos"
+@using FireForce.Shared.DTOs.Reportes
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
+@inject IReporteService ReporteService
+@inject IMessageService Mensajes
+@inject IJSRuntime JSRuntime
+@inject ILogger<HistorialBomberos> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -34,19 +27,20 @@
                     HISTORIAL DE BOMBEROS
                 </h1>
                 <div class="actions-row">
-                    <Button Class="modern-button add-button" OnClick="@(async () => await GuardarEnExcel())" Icon="file-excel">Exportar en Excel</Button>
+                    <Button Class="modern-button add-button" OnClick="ExportarAsync" Icon="file-excel"
+                            Disabled="@(cargando || bomberos.Count == 0)">Exportar en Excel</Button>
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="BomberosVM" PageSize="6" Responsive Bordered Style="min-width: 400px;">
+                <Table DataSource="bomberos" PageSize="6" Responsive Bordered Style="min-width: 400px;" Loading="cargando">
                     <ColumnDefinitions>
-                        <PropertyColumn Property="c => c.NumeroLegajo!.Value" Title="N° Legajo" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.NombreYApellido" Title="Nombre Y Apellido" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.Grado.GetDisplayName()" Title="Grado" />
-                        <PropertyColumn Property="c => c.Direccion" Title="Dirección" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.TelefonoCel" Title="Telefono Cel" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.TelefonoLaboral" Title="Telefono Laboral" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.Email" Sortable></PropertyColumn>
+                        <PropertyColumn Property="c => c.NumeroLegajo" Title="N° Legajo" Sortable />
+                        <PropertyColumn Property="c => c.NombreYApellido" Title="Nombre Y Apellido" Sortable />
+                        <PropertyColumn Property="c => c.GradoParaMostrar" Title="Grado" />
+                        <PropertyColumn Property="c => c.Direccion" Title="Dirección" Sortable />
+                        <PropertyColumn Property="c => c.TelefonoCel" Title="Telefono Cel" Sortable />
+                        <PropertyColumn Property="c => c.TelefonoLaboral" Title="Telefono Laboral" Sortable />
+                        <PropertyColumn Property="c => c.Email" Sortable />
                     </ColumnDefinitions>
                 </Table>
             </div>
@@ -55,89 +49,47 @@
 </div>
 
 @code {
-
-    private Brigada[]? brigadas;
-
-    BomberosDbContext Context;
-
-    private TableFilter<EscalafonJerarquico>[] EscalafonJerarquicoFilter;
-
-    IEnumerable<Bombero> dataSource;
-    IEnumerable<Bombero> selectedRows;
-    ITable table;
-
-    static DateTime hasta = DateTime.Now;
-    static DateTime desde = hasta.AddMonths(-1);
-
-    List<BomberoViweModel>? BomberosVM = new();
-
-    int _pageIndex = 1;
-    int _pageSize = 6;
-    int _total = 0;
-
-    //Importar a Excel
-    private async Task GuardarEnExcel()
-    {
-        CrearExcel crear = new CrearExcel();
-        var datos = BomberosVM.Select(b => new
-        {
-            b.NumeroLegajo.Value,
-            b.Nombre,
-            b.Apellido,
-            b.Grado,
-            TelefonoCel = b.TelefonoCel,
-            b.TelefonoLaboral,
-            b.Email
-        });
-        string ExcNombre = "DatosBomberos.xlsx";
-        byte[] fileBytes = crear.ExportarEnExcel(datos);
-        await JSRuntime.InvokeVoidAsync("guardarExcel", ExcNombre, Convert.ToBase64String(fileBytes), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    }
-
-    private async Task cargarbomberosVM()
-    {
-        var bomberos = await Context.Bomberos.ToListAsync();
-        foreach (var a in bomberos)
-        {
-            var contacto = await Context.Contactos.Where(c => c.UsuarioId == a.UsuarioId).SingleOrDefaultAsync();
-            BomberoViweModel Bm = new()
-            {
-                NumeroLegajo = a.NumeroLegajo,
-                Nombre = a.Usuario.Nombre,
-                Apellido = a.Usuario.Apellido,
-                Grado = a.Grado,
-                TelefonoCel = contacto?.TelefonoCel,
-                TelefonoLaboral = contacto?.TelefonoLaboral,
-                Email = contacto?.Email
-            };
-            BomberosVM.Add(Bm);
-        }
-    }
-
-    private async Task Init()
-    {
-        Context = DbFactory.CreateDbContext();
-        await cargarbomberosVM();
-
-
-        EscalafonJerarquicoFilter = new TableFilter<EscalafonJerarquico>[Enum.GetValues(typeof(EscalafonJerarquico)).Length];
-        int i = 0;
-        foreach (EscalafonJerarquico value in Enum.GetValues(typeof(EscalafonJerarquico)))
-        {
-            EscalafonJerarquicoFilter[i] = new() { Text = Enum.GetName(typeof(EscalafonJerarquico), value), Value = value };
-            i++;
-        }
-
-    }
+    private IReadOnlyList<BomberoParaHistorial> bomberos = Array.Empty<BomberoParaHistorial>();
+    private bool cargando = true;
 
     protected override async Task OnInitializedAsync()
     {
-        await Init();
+        try
+        {
+            bomberos = await ReporteService.ObtenerHistorialDeBomberosAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el historial de bomberos");
+        }
+        finally
+        {
+            cargando = false;
+        }
     }
 
-    public void Dispose()
+    private async Task ExportarAsync()
     {
-        Context?.Dispose();
+        try
+        {
+            var datos = bomberos.Select(b => new
+            {
+                b.NumeroLegajo,
+                b.Nombre,
+                b.Apellido,
+                Grado = b.GradoParaMostrar,
+                b.Direccion,
+                b.TelefonoCel,
+                b.TelefonoLaboral,
+                b.Email
+            });
+            var archivo = new CrearExcel().ExportarEnExcel(datos);
+            await JSRuntime.InvokeVoidAsync("guardarExcel", "DatosBomberos.xlsx", Convert.ToBase64String(archivo),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo exportar el historial");
+        }
     }
-
 }

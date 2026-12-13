@@ -1,13 +1,11 @@
 ﻿@page "/fire-force/FuerzasIntervinientes"
-@using FireForce.Data.Models.Grupos.FuerzasIntervinientes
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
-@inject IMessageService MessageService
+@using FireForce.Client.Pages.Otros.Fuerzas.Componentes
+@using FireForce.Shared.DTOs.Fuerzas
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IFuerzaService FuerzaService
+@inject IMessageService Mensajes
+@inject ILogger<FuerzasIntervinientesABM> Logger
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -41,8 +39,9 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table TItem="SimpleFuerzaViewModel"
-                       DataSource="@FuerzaViewModels"
+                <Table TItem="FuerzaParaLista"
+                       DataSource="@_fuerzas"
+                       Loading="_cargando"
                        @bind-PageIndex="_pageIndex"
                        @bind-PageSize="_pageSize"
                        Responsive>
@@ -58,7 +57,7 @@
                             <Space>
                                 <SpaceItem>
                                     <Popconfirm Title="¿Eliminar esta fuerza?"
-                                                OnConfirm="() => BorrarFuerza(fuerza.Id)"
+                                                OnConfirm="() => BorrarAsync(fuerza.Id)"
                                                 OkText="Si"
                                                 CancelText="No">
                                         <Button Danger>
@@ -67,7 +66,7 @@
                                     </Popconfirm>
                                 </SpaceItem>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => VerEditarFuerza(fuerza.Id)" Ghost>
+                                    <Button Type="@ButtonType.Primary" OnClick="() => AbrirEdicion(fuerza.Id)" Ghost>
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -80,7 +79,7 @@
     </div>
 </div>
 
-@*Modal para Añadir Fuerzas con diseño de Licencias*@
+@*Modal para Añadir Fuerza*@
 <Modal @bind-Visible="_modalAñadirVisible"
        Title="Añadir Fuerza"
        Width="@("100%")"
@@ -90,24 +89,11 @@
        Centered
        WrapClassName="modal-abm modal-crear-fuerza">
     <div class="modal-content-abm">
-        <Form Model="nuevaFuerza" Layout="FormLayout.Vertical" OnFinish="AddFuerza">
-            <Row Gutter="16">
-                <AntDesign.Col Span="24">
-                    <FormItem Label="🏢 Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="nuevaFuerza.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large">
-                    Guardar
-                </Button>
-            </div>
-        </Form>
+        <FormularioDeFuerza AlTerminar="CerrarModalesAsync" />
     </div>
 </Modal>
 
-@*Modal para Editar Fuerza con diseño de Licencias*@
+@*Modal para Editar Fuerza*@
 <Modal @bind-Visible="_modalEditarVisible"
        Title="Editar Fuerza"
        Width="@("100%")"
@@ -117,135 +103,80 @@
        Centered
        WrapClassName="modal-abm modal-crear-fuerza">
     <div class="modal-content-abm">
-        <Form Model="selFuerza" Layout="FormLayout.Vertical">
-            <Row Gutter="16">
-                <AntDesign.Col Span="24">
-                    <FormItem Label="Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="selFuerza.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-        </Form>
-        <div class="modal-footer-abm">
-            <Button Type="ButtonType.Primary" HtmlType="ButtonHtmlType.Submit" OnClick="@EditarFuerza">
-                Editar
-            </Button>
-        </div>
+        <FormularioDeFuerza FuerzaId="_fuerzaSeleccionada" AlTerminar="CerrarModalesAsync" />
     </div>
 </Modal>
 
 @code {
-    // Variables
-    private SimpleFuerzaViewModel nuevaFuerza = new();
-    private SimpleFuerzaViewModel selFuerza = new();
+    private IReadOnlyList<FuerzaParaLista> _fuerzas = Array.Empty<FuerzaParaLista>();
+    private bool _cargando = true;
+    private bool _borrando;
 
     // Modals
     private bool _modalAñadirVisible = false;
     private bool _modalEditarVisible = false;
-
-    // Lista de Fuerzas
-    private List<FuerzaInterviniente> Fuerzas = new();
+    private int _fuerzaSeleccionada;
 
     // Variables de Tamaño de la Tabla
     int _pageIndex = 1;
     int _pageSize = 15;
 
-    // Lista de ViewModels de Dependencia
-    private List<SimpleFuerzaViewModel> FuerzaViewModels = new List<SimpleFuerzaViewModel>();
-
     protected override async Task OnInitializedAsync()
     {
-        Fuerzas = await FuerzaIntervinienteService.ObtenerTodasLasFuerzasAsync();
-        FuerzaViewModels = await MapearFuerzasAsync(Fuerzas);
-        StateHasChanged();
+        await CargarAsync();
     }
 
-    public async Task<List<SimpleFuerzaViewModel>> MapearFuerzasAsync(List<FuerzaInterviniente> fuerzas)
+    private async Task CargarAsync()
     {
-        return await Task.Run(() => fuerzas.Select(f => new SimpleFuerzaViewModel
+        _cargando = true;
+        try
         {
-            Id = f.Id,
-            Nombre = f.NombreFuerza ?? string.Empty
-        }).ToList());
-    }
-
-    private async Task AddFuerza()
-    {
-        if (string.IsNullOrWhiteSpace(nuevaFuerza.Nombre))
-        {
-            await MessageService.ErrorAsync("El campo 'Nombre' no puede estar vacío.");
-            return;
+            _fuerzas = await FuerzaService.ObtenerTodasAsync();
         }
-
-        var fuerza = new FuerzaInterviniente
+        catch (Exception ex)
         {
-            NombreFuerza = nuevaFuerza.Nombre,
-        };
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las fuerzas intervinientes");
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
 
-        await FuerzaIntervinienteService.AgregarFuerzaAsync(fuerza);
-        nuevaFuerza = new SimpleFuerzaViewModel();
+    private async Task CerrarModalesAsync()
+    {
         _modalAñadirVisible = false;
-        await OnInitializedAsync();
-        await MessageService.SuccessAsync("Fuerza añadida correctamente.");
-    }
-
-
-    private async Task EditarFuerza()
-    {
-        if (selFuerza.Id <= 0)
-        {
-            await MessageService.ErrorAsync("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(selFuerza.Nombre))
-        {
-            await MessageService.ErrorAsync("El campo 'Nombre' no puede estar vacío.");
-            return;
-        }
-
-        var fuerza = new FuerzaInterviniente
-        {
-            Id = selFuerza.Id,
-            NombreFuerza = selFuerza.Nombre
-        };
-
-        await FuerzaIntervinienteService.EditarFuerzaAsync(fuerza);
-        selFuerza = new SimpleFuerzaViewModel();
         _modalEditarVisible = false;
-        await OnInitializedAsync();
-        await MessageService.SuccessAsync("Fuerza editada correctamente.");
+        await CargarAsync();
     }
 
-    private async Task VerEditarFuerza(int id)
+    private void AbrirEdicion(int id)
     {
-        if (id <= 0)
-        {
-            await MessageService.ErrorAsync("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
-
-        var Fuerza = await FuerzaIntervinienteService.ObtenerFuerzaPorIdAsync(id);
-
-        if (Fuerza == null)
-        {
-            await MessageService.ErrorAsync("Error al intentar editar la fuerza: No se encontró.");
-            return;
-        }
-
-        selFuerza = new SimpleFuerzaViewModel
-        {
-            Id = Fuerza.Id,
-            Nombre = Fuerza.NombreFuerza ?? string.Empty
-        };
-
+        _fuerzaSeleccionada = id;
         _modalEditarVisible = true;
     }
 
-    private async Task BorrarFuerza(int id)
+    private async Task BorrarAsync(int id)
     {
-        await FuerzaIntervinienteService.EliminarFuerzaAsync(id);
-        await OnInitializedAsync();
-        await MessageService.SuccessAsync("Fuerza eliminada correctamente.");
+        if (_borrando)
+            return;
+        _borrando = true;
+
+        try
+        {
+            var resultado = await FuerzaService.EliminarAsync(id);
+            // También si falló: si otra persona ya la borró, la fila tiene que desaparecer.
+            await CargarAsync();
+
+            Mensajes.Mostrar(resultado, "Fuerza eliminada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo borrar la fuerza");
+        }
+        finally
+        {
+            _borrando = false;
+        }
     }
 }

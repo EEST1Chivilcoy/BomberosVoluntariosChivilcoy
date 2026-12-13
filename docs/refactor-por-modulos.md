@@ -77,16 +77,16 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Incidentes | 1.040 | Limpia | Factory | Sí | Sí | **Hecho** (cierre de la tanda 1) |
 | Usuarios | 771 | Limpia | Scope propio | Sí | Sí | Chico |
 | Partes de vehículo | 387 | Poca | Scoped; falta `Editar` | Solo alta, sobre la entidad | Sí | **Hecho** (tanda 1) |
-| Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Chico** |
+| Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Hecho** (tanda 2) |
 | Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Hecho** (tanda 1) |
 | Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Hecho** (tanda 1) |
-| Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Chico** |
-| Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | Mediano |
-| Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
-| Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | Mediano |
-| Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | Mediano |
+| Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Hecho** (tanda 2) |
+| Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | **Hecho** (tanda 2) |
+| Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | **Hecho** (tanda 2) |
+| Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | **Hecho** (tanda 2) |
+| Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | **Hecho** (tanda 2) |
 | Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
-| Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | Mediano |
+| Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
 | Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
 | Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
 | Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
@@ -124,11 +124,13 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
 | `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
 | | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
-| `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas |
+| `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
-| `IDependenciaService` | `ObtenerDependenciaPorIdAsync` | `MovimientoEquipoAutonomoService` |
+| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | `MovimientoEquipoAutonomoService`, `MovimientoCrearEquipoAutonomo`. Es lo único que queda del servicio anterior; Dependencias usa `IDependenciaAbmService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
 | | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
+
+**Nombre de la interfaz nueva.** Cuando el dueño de un servicio congelado lo lleva al patrón, la interfaz vieja queda en `FireForce.Client.Services` con los métodos congelados, porque devuelven entidades, y la nueva va en `FireForce.Shared.Services` **con otro nombre**: si se llaman igual, todo archivo que importa los dos namespaces deja de compilar por una referencia ambigua (CS0104). En Fuerzas, la nueva es `IFuerzaService`. La vieja se borra en la tanda 5.
 
 ### 4.3 Archivos que toca más de una sesión
 
@@ -166,6 +168,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 | 2 | Depósito | `deposito` | 5215 |
 | 2 | Reportes | `reportes` | 5216 |
 | 2 | Licencias | `licencias` | 5217 |
+| 2 | Cierre de la tanda 2 | `tanda2` | 5210 |
 | 3 | Socios (bloque completo) | `socios` | 5221 |
 | 3 | Vehículos | `vehiculos` | 5222 |
 | 3 | Equipos autónomos | `equipos` | 5223 |
@@ -178,7 +181,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 
 - `SancionService` y `AnimalService`: sin registrar y sin referencias.
 - `Salidas/Components/Seguro.razor` y `Deposito/MaterialesVista.razor` (ruta que nadie enlaza).
-- `Data/ViewModels/Personal/ComunicacionViewModel.cs`.
+- `Data/ViewModels/Personal/ComunicacionViewModel.cs` (borrado en la tanda 2).
 - `IImagenService` inyectado sin uso en `BomberoService`, `CobradorService` y `ComisionDirectivaService`.
 - Métodos sin llamadores en `PagoService`, `SaldoSocioService`, `EquipoAutonomoService` y `BomberoService` (`CambiarEstado`, `BorrarBombero`).
 
@@ -207,6 +210,12 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en la tanda 1:** Partes de vehículo (editar guarda), Ascensos (el grado no se edita desde Usuarios y un ascenso sube un grado por vez), Sanciones (una baja pasa al bombero a estado Baja) y las dos reglas de Incidentes (la autoridad es del encargado actual; no se resuelve con tareas abiertas, entendidas como las que están sin revisar o en proceso).
 
+**Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
+
+**Corregidos en Brigadas (tanda 2):** un alta con nombre repetido mostraba el error crudo de EF y después ninguna brigada se podía guardar, ni con un nombre válido, hasta recargar la página (el contexto compartido conservaba la entidad que falló). Ahora el servicio lo rechaza con un mensaje y cada operación usa su propio contexto.
+
+**Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
+
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
@@ -217,11 +226,20 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Sanciones y Ascensos:** ¿se puede sancionar o ascender a un bombero que está de baja, en reserva o fallecido? Mientras tanto, los formularios muestran a todos los bomberos.
 - **Sanciones:** ¿una sanción de tipo Baja sobre un bombero fallecido tiene sentido, o se rechaza? Mientras tanto, se registra sin cambiar su estado.
 - **Ascensos:** ¿la fecha de un ascenso puede ser anterior a la del ascenso anterior del mismo bombero? Mientras tanto, no se controla.
+- **Dependencias:** ¿el encargado tiene que ser un bombero en actividad, y puede haber dos dependencias con el mismo nombre? Mientras tanto, el encargado puede ser cualquier bombero y el nombre no se controla, como antes.
+- **Comunicaciones:** ¿un equipo que no está activo (en reparación, de baja o en stock) puede seguir asignado a un bombero o a un móvil? Hay equipos en reparación asignados. Mientras tanto, la pantalla ofrece asignar solo un equipo activo, pero conserva y muestra la asignación de los demás.
 - **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
 - **Incidentes:** si un móvil se queda sin encargado, ¿quién resuelve sus incidentes pendientes? Mientras tanto, conserva la autoridad el encargado que tenía el incidente.
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
+- **Brigadas:** ¿el encargado de una brigada puede figurar también como integrante? La pantalla nunca lo ofreció como candidato, y el servicio ahora rechaza agregarlo, pero cambiar el encargado a alguien que ya la integra se permite, como antes. Mientras tanto, queda así.
+- **Brigadas:** ¿un bombero de baja, en reserva o fallecido puede ser encargado o integrante? Mientras tanto, los selectores muestran a todos los bomberos, como antes.
+- **Licencias:** ¿hay que adjuntar un certificado médico a una licencia por razones de salud, y es obligatorio? El formulario mostraba un adjunto que no guardaba nada y se quitó. Mientras tanto, no se adjunta nada.
+- **Licencias:** ¿una licencia pendiente que no se aprobó antes de su primer día se rechaza sola, y con qué motivo? Mientras tanto, se rechaza sin motivo, como hacía el servicio anterior.
+- **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
+- **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
+- **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
 
 ### 6.2 Fuera de este plan
 

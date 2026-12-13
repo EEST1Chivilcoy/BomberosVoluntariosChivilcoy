@@ -1,0 +1,171 @@
+@using FireForce.Shared.DTOs.Brigadas
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<IntegrantesDeBrigada> Logger
+@inject IBrigadaService BrigadaService
+
+@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+@* Alta inline: elegir bomberos y agregarlos sin abrir otro modal encima. *@
+<div class="agregar-bomberos-row">
+    <Select Mode="SelectMode.Multiple"
+            Placeholder="Elige los bomberos a agregar a la brigada"
+            DataSource="@_candidatos"
+            Values="@_seleccionados"
+            TItem="IntegranteDeBrigada"
+            TItemValue="int"
+            LabelName="@nameof(IntegranteDeBrigada.ApellidoYNombre)"
+            ValueName="@nameof(IntegranteDeBrigada.BomberoId)"
+            EnableSearch="true"
+            ValuesChanged="@((IEnumerable<int> valores) => _seleccionados = valores.ToList())" />
+    <Button Type="@ButtonType.Primary" OnClick="@AgregarAsync" Loading="_guardando" Disabled="@(!_seleccionados.Any())">
+        <Icon Type="plus" /> Agregar
+    </Button>
+</div>
+
+<Table TItem="IntegranteDeBrigada"
+       DataSource="@_integrantes"
+       Loading="_cargando"
+       @bind-PageIndex="_pageIndex"
+       @bind-PageSize="_pageSize"
+       Title="Bomberos de la Brigada"
+       Responsive>
+    <ColumnDefinitions>
+        <PropertyColumn Title="N° Legajo" Property="d => d.NumeroLegajo" Sortable />
+        <PropertyColumn Title="Apellido y Nombre" Property="d => d.ApellidoYNombre" Sortable />
+        <ActionColumn Title="Acciones" Align=ColumnAlign.Center>
+            <Space>
+                <SpaceItem>
+                    <Popconfirm Title="¿Deseas remover a este bombero de la brigada?"
+                                OnConfirm="() => QuitarAsync(context.BomberoId)"
+                                OkText="Si"
+                                CancelText="No">
+                        <Button Danger>
+                            <Icon Type="close" />
+                        </Button>
+                    </Popconfirm>
+                </SpaceItem>
+            </Space>
+        </ActionColumn>
+    </ColumnDefinitions>
+</Table>
+
+@code {
+    /// <summary>La brigada cuyos integrantes se muestran.</summary>
+    [Parameter] public int BrigadaId { get; set; }
+
+    /// <summary>
+    /// Se llama si la brigada ya no existe (otra persona la borró), para cerrar el modal y
+    /// recargar la lista de brigadas.
+    /// </summary>
+    [Parameter] public EventCallback AlNoEncontrarla { get; set; }
+
+    private IReadOnlyList<IntegranteDeBrigada> _integrantes = Array.Empty<IntegranteDeBrigada>();
+    private IReadOnlyList<IntegranteDeBrigada> _candidatos = Array.Empty<IntegranteDeBrigada>();
+    private List<int> _seleccionados = new();
+    private bool _cargando = true;
+    private bool _guardando;
+
+    // Variables de Tamaño de la Tabla
+    int _pageIndex = 1;
+    int _pageSize = 5;
+
+    // La brigada que ya se cargó: el padre se vuelve a dibujar (por ejemplo, al cerrar el modal)
+    // y eso no tiene que volver a consultar ni repetir los avisos.
+    private int? _brigadaCargada;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_brigadaCargada == BrigadaId)
+            return;
+        _brigadaCargada = BrigadaId;
+        await CargarAsync();
+    }
+
+    /// <summary>
+    /// Carga los integrantes y los candidatos. Devuelve <c>false</c> solo si la brigada ya no
+    /// existe: en ese caso avisa y cierra el modal. Un error inesperado se avisa y devuelve
+    /// <c>true</c>, para que quien llamó igual muestre el resultado de su operación.
+    /// </summary>
+    private async Task<bool> CargarAsync()
+    {
+        _cargando = true;
+        try
+        {
+            var resultado = await BrigadaService.ObtenerIntegrantesAsync(BrigadaId);
+            _seleccionados = new();
+            if (resultado.Valor is { } brigada)
+            {
+                _integrantes = brigada.Integrantes;
+                _candidatos = brigada.Candidatos;
+                return true;
+            }
+
+            var noEncontrada = resultado.Problema?.Codigo == CodigosDeBrigadas.NoEncontrada;
+            _integrantes = Array.Empty<IntegranteDeBrigada>();
+            _candidatos = Array.Empty<IntegranteDeBrigada>();
+            Mensajes.Mostrar(resultado);
+            if (noEncontrada && AlNoEncontrarla.HasDelegate)
+                await AlNoEncontrarla.InvokeAsync();
+            return !noEncontrada;
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los integrantes de la brigada");
+            return true;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task AgregarAsync()
+    {
+        if (_guardando || _seleccionados.Count == 0)
+            return;
+        _guardando = true;
+
+        try
+        {
+            var cantidad = _seleccionados.Count;
+            var resultado = await BrigadaService.AgregarIntegrantesAsync(BrigadaId, _seleccionados);
+            // Si la brigada ya no existe, la recarga avisa y cierra el modal: no hace falta otro aviso.
+            if (!await CargarAsync())
+                return;
+            Mensajes.Mostrar(resultado, cantidad == 1 ? "Se agregó 1 bombero a la brigada." : $"Se agregaron {cantidad} bomberos a la brigada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron agregar los bomberos a la brigada");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task QuitarAsync(int bomberoId)
+    {
+        if (_guardando)
+            return;
+        _guardando = true;
+
+        try
+        {
+            var resultado = await BrigadaService.QuitarIntegranteAsync(BrigadaId, bomberoId);
+            if (!await CargarAsync())
+                return;
+            Mensajes.Mostrar(resultado, "Bombero quitado de la brigada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo quitar al bombero de la brigada");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

@@ -1,16 +1,12 @@
-﻿@inject NavigationManager navigationManager
-@page "/fire-force/Dependencias/Deposito"
-@inject IMessageService message
-@inject IDepositoService DepositoService
-@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel
-@using AntDesign.TableModels
-@using System.Text.Json;
-@using FireForce.Data.Models.Objetos
-@using FireForce.Client.Services
-
+﻿@page "/fire-force/Dependencias/Deposito"
+@using FireForce.Shared.DTOs.Deposito
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
+@inject IDepositoService DepositoService
+@inject IMessageService Mensajes
+@inject ILogger<DepositoVista> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -32,27 +28,27 @@
                     </h1>
                 </div>
                 <div class="actions-row">
-                    <Button Class="modern-button add-button" OnClick="() => ShowModalAgregar()" Icon="plus" Size="ButtonSize.Small">
+                    <Button Class="modern-button add-button" OnClick="AbrirAlta" Icon="plus" Size="ButtonSize.Small">
                         Nuevo
                     </Button>
-                    <Button Class="modern-button notification-button" @onclick="_ => visibleDrawer = true" Size="ButtonSize.Small">
+                    <Button Class="modern-button notification-button" OnClick="() => movimientosVisible = true" Size="ButtonSize.Small">
                         <Icon Type="switcher" />
                     </Button>
                 </div>
             </div>
 
             <div class="abm-table-container">
-                <Table DataSource="MaterialesVM" Bordered Responsive Style="min-width: 320px!important;" PageSize="6" Loading="isLoading">
-                    <ColumnDefinitions Context="muestra">
+                <Table DataSource="materiales" Bordered Responsive Style="min-width: 320px!important;" PageSize="6" Loading="cargando">
+                    <ColumnDefinitions Context="material">
                         <PropertyColumn Property="c => c.FechaAlta" Title="Fecha de Alta" Format="dd/MM/yyyy" Sortable />
                         <PropertyColumn Property="c => c.Descripcion" Title="Descripción" Sortable />
-                        <PropertyColumn Property="c => c.Rubro.GetDisplayName()" Title="Rubro" Sortable />
+                        <PropertyColumn Property="c => c.RubroParaMostrar" Title="Rubro" Sortable />
                         <PropertyColumn Property="c => c.Stock" Title="Stock" Sortable />
                         <PropertyColumn Property="c => c.Codigo" Title="Código" Sortable />
                         <ActionColumn Title="Acciones">
                             <Space>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => ShowModalEditar(muestra.MaterialId)">
+                                    <Button Type="@ButtonType.Primary" OnClick="() => AbrirEdicion(material.Id)">
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -65,128 +61,94 @@
     </div>
 </div>
 
-<div>
-    @if (visibleDrawer == true)
-    {
-        <Modal Visible="visibleDrawer"
-               Width="1300"
-               Title='Movimientos'
-               OnCancel="close"
-               Footer="null"
-               WrapClassName="modal-abm modal-deposito"
-               Centered="true">
-            <MovimientoMaterialesVista />
-        </Modal>
-    }
-</div>
+@if (movimientosVisible)
+{
+    <Modal Visible="movimientosVisible"
+           Width="1300"
+           Title="@("Movimientos")"
+           OnCancel="CerrarMovimientosAsync"
+           Footer="null"
+           WrapClassName="modal-abm modal-deposito"
+           Centered="true">
+        <MovimientoMaterialesVista OnMovimientoRegistrado="CargarAsync" />
+    </Modal>
+}
 
 <Modal Footer="null" Title="@("Cargar Material")"
-       Visible="@_visibleAgregar"
+       Visible="@altaVisible"
        Width="800"
        Centered
+       DestroyOnClose
        WrapClassName="modal-abm modal-deposito"
-       OnCancel="@(() => _visibleAgregar = false)">
-    <AgregarMaterial MaterialesExistentes="Materiales" OnFinishCallback="OnFinish" />
+       OnCancel="@(() => altaVisible = false)">
+    <AgregarMaterial OnGuardado="AlGuardarAsync" />
 </Modal>
+
 <Modal Footer="null" Title="@("Editar Material")"
-       Visible="@_visibleEditar"
+       Visible="@edicionVisible"
        Width="800"
        Centered
+       DestroyOnClose
        WrapClassName="modal-abm modal-deposito"
-       OnCancel="@(() => _visibleEditar = false)">
-    <EditarMaterial Material="MaterialSeleccionado" MaterialesExistentes="Materiales" OnFinishCallback="OnFinish" />
+       OnCancel="CancelarEdicion">
+    @if (materialEnEdicion is int id)
+    {
+        <EditarMaterial @key="id" MaterialId="id" OnGuardado="AlGuardarAsync" OnNoEncontrado="AlGuardarAsync" />
+    }
 </Modal>
 
 @code {
-    bool visibleDrawer = false;
-    bool isLoading = true;
+    private IReadOnlyList<MaterialParaLista> materiales = Array.Empty<MaterialParaLista>();
+    private bool cargando = true;
+    private bool movimientosVisible;
+    private bool altaVisible;
+    private bool edicionVisible;
+    private int? materialEnEdicion;
 
-    public class MaterialVM
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
     {
-        public int MaterialId { get; set; }
-        [Required]
-        public DateTime FechaAlta { get; set; }
-        public string? Descripcion { get; set; }
-        public string? Codigo { get; set; }
-        public int Stock { get; set; }
-        public TipoRubro Rubro { get; set; }
-    }
-
-    // variables locales
-    public bool _visibleAgregar = false;
-    public bool _visibleEditar = false;
-    List<MaterialVM> MaterialesVM = new();
-    private Material? MaterialSeleccionado;
-    List<Material> Materiales = new();
-
-    private async void ShowModalAgregar()
-    {
-        _visibleAgregar = true;
-        await Init();
-    }
-
-    public async Task ShowModalEditar(int materialId)
-    {
+        cargando = true;
         try
         {
-            MaterialSeleccionado = await DepositoService.ObtenerMaterialAsync(materialId);
-            if (MaterialSeleccionado == null)
-            {
-                message.Error("No se encontró el Material seleccionado");
-                return;
-            }
+            materiales = await DepositoService.ObtenerMaterialesAsync();
         }
         catch (Exception ex)
         {
-            message.Error($"Error al cargar el material {ex.Message}");
-            return;
-        }
-        _visibleEditar = true;
-    }
-
-    private async Task OnFinish()
-    {
-        _visibleEditar = false;
-        _visibleAgregar = false;
-        await Init();
-    }
-
-    private async Task close()
-    {
-        visibleDrawer = false;
-        await Init();
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        await Init();
-    }
-
-    // Aca agregamos los metodos creados orientado a vista
-    private async Task Init()
-    {
-        try
-        {
-            isLoading = true;
-            MaterialesVM = new();
-            Materiales = await DepositoService.ObtenerMaterialesAsync();
-            MaterialesVM = Materiales.Select(material => new MaterialVM
-            {
-                MaterialId = material.MaterialId,
-                FechaAlta = material.FechaAlta,
-                Descripcion = material.Descripcion,
-                Rubro = material.Rubro,
-                Codigo = material.Codigo,
-                Stock = material.Stock
-            }).ToList();
-        }
-        catch (Exception e)
-        {
-            message.Error(e.Message, 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los materiales");
         }
         finally
         {
-            isLoading = false;
+            cargando = false;
         }
+    }
+
+    private void AbrirAlta() => altaVisible = true;
+
+    private void AbrirEdicion(int materialId)
+    {
+        materialEnEdicion = materialId;
+        edicionVisible = true;
+    }
+
+    private void CancelarEdicion()
+    {
+        edicionVisible = false;
+        materialEnEdicion = null;
+    }
+
+    private async Task AlGuardarAsync()
+    {
+        altaVisible = false;
+        edicionVisible = false;
+        materialEnEdicion = null;
+        await CargarAsync();
+    }
+
+    private async Task CerrarMovimientosAsync()
+    {
+        movimientosVisible = false;
+        await CargarAsync();
     }
 }

@@ -1,63 +1,63 @@
-﻿@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IDependenciaService DependenciaService
-@inject IBomberoService BomberoService
-@inject IMessageService MessageService
+﻿@using FireForce.Shared.DTOs.Dependencias
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IDependenciaAbmService DependenciaService
+@inject IMessageService Mensajes
+@inject ILogger<BomberosDependencia> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-<Modal @bind-Visible="ExternalVisible"
-	   Title="@DependenciaNombre"
+<Modal Visible="true"
+	   Title="@(_detalle?.Nombre ?? "Dependencia")"
 	   Footer="null"
 	   Maximizable="@true"
 	   Centered
 	   Width="800"
 	   WrapClassName="modal-abm modal-crear-dependencia"
-	   OnCancel="@HandleClose">
+	   OnCancel="CerrarAsync">
 	<div class="modal-content-abm">
+		@if (_detalle is not null)
+		{
+			<p>Encargado: <strong>@_detalle.EncargadoApellidoYNombre</strong></p>
+		}
+
 		@* Alta inline: elegir bomberos y agregarlos sin abrir otro modal encima. *@
 		<div class="agregar-bomberos-row">
 			<Select Mode="SelectMode.Multiple"
 					Placeholder="Elige los bomberos a agregar a la dependencia"
-					DataSource="@BomberosParaAgregarViewModel"
-					Values="@BomberosSeleccionados"
-					TItem="BomberoViweModel"
+					DataSource="@_candidatos"
+					@bind-Values="@_seleccionados"
+					TItem="BomberoParaSelector"
 					TItemValue="int"
-					LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
-					ValueName="@nameof(BomberoViweModel.Id)"
-					EnableSearch="true"
-					ValuesChanged="@(async (values) => await HandleValuesChange(values))" />
-			<Button Type="@ButtonType.Primary" OnClick="@AddFirefighterToDepartmentAsync" Disabled="@(!BomberosSeleccionados.Any())">
+					LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+					ValueName="@nameof(BomberoParaSelector.Id)"
+					EnableSearch="true" />
+			<Button Type="@ButtonType.Primary" OnClick="AgregarAsync" Loading="_guardando" Disabled="@(!_seleccionados.Any())">
 				<Icon Type="plus" /> Agregar
 			</Button>
 		</div>
 
-		<Table DataSource="@BomberosViewModel"
-			   PageSize="@_pageSize"
+		<Table DataSource="@(_detalle?.Integrantes ?? Array.Empty<IntegranteDeDependencia>())"
+			   TItem="IntegranteDeDependencia"
+			   PageSize="10"
 			   Responsive
-			   TItem="BomberoDependenciaViewModel"
+			   Loading="_cargando"
 			   Title="Bomberos de la Dependencia">
-
-			<ColumnDefinitions Context="bombero">
+			<ColumnDefinitions Context="integrante">
 				<PropertyColumn Title="N° Legajo"
-								Property="d => d.NroLeg"
+								Property="i => i.NumeroLegajo"
 								Sortable />
 
 				<PropertyColumn Title="Apellido y Nombre"
-								Property="d => d.ApellidoYNombre"
+								Property="i => i.ApellidoYNombre"
 								Sortable />
 
 				<ActionColumn Title="Acciones" Align=ColumnAlign.Center>
 					<Space>
 						<SpaceItem>
 							<Popconfirm Title="¿Deseas remover a este bombero de la dependencia?"
-										OnConfirm="() => RemoveFirefighterFromDepartment(bombero.Id, DependenciaId)"
+										OnConfirm="() => QuitarAsync(integrante.BomberoId)"
 										OkText="Si"
 										CancelText="No">
 								<Button Danger>
@@ -73,149 +73,119 @@
 </Modal>
 
 @code {
-	[Parameter] public int DependenciaId { get; set; } // ID de la Dependencia que se está editando
-	[Parameter] public string DependenciaNombre { get; set; } = string.Empty; // Nombre de la Dependencia
-	[Parameter] public EventCallback OnClose { get; set; } // Callback para cerrar la vista
-	[Parameter] public bool ExternalVisible { get; set; } // Controlador de visibilidad externo
-	private List<Bombero?> DependenciaBomberos = new(); // Lista de Bomberos de la Dependencia
-	public List<BomberoDependenciaViewModel> BomberosViewModel { get; set; } = new(); // Lista de Bomberos en formato ViewModel para la Dependencia
-	private List<int> BomberosSeleccionados = new List<int>(); // Lista de IDs de Bomberos seleccionados para agregar a la Dependencia
-	public List<BomberoViweModel> BomberosParaAgregarViewModel { get; set; } = new(); // Lista de Bomberos en formato ViewModel para los Bomberos disponibles para agregar
+	[Parameter, EditorRequired] public int DependenciaId { get; set; }
 
-	// Variables de Tamaño de la Tabla
-	int _pageIndex = 1;
-	int _pageSize = 10; // Aumentamos el tamaño de página para mejor visualización
+	/// <summary>Se llama al cerrar la ventana, o si la dependencia ya no existe.</summary>
+	[Parameter] public EventCallback OnClose { get; set; }
 
-	public class BomberoDependenciaViewModel
+	private DependenciaDetalle? _detalle;
+	private IReadOnlyList<BomberoParaSelector> _candidatos = Array.Empty<BomberoParaSelector>();
+	private IEnumerable<int> _seleccionados = Array.Empty<int>();
+	private bool _cargando = true;
+	private bool _guardando;
+
+	protected override async Task OnInitializedAsync() => await CargarAsync();
+
+	private async Task CargarAsync()
 	{
-		public int Id { get; set; }
-		public int NroLeg { get; set; }
-		public string ApellidoYNombre { get; set; } = null!;
-	}
-
-	protected override async Task OnInitializedAsync()
-	{
-		await OnInit();
-	}
-
-	public async Task OnInit()
-	{
-		if (DependenciaId <= 0)
-		{
-			MessageService.Error("ID de Dependencia inválido.");
-			return;
-		}
-
-		var dependencia = await DependenciaService.ObtenerDependenciaPorIdAsync(DependenciaId);
-		if (dependencia == null)
-		{
-			MessageService.Error("No se encontró la dependencia.");
-			return;
-		}
-
-		DependenciaNombre = dependencia.NombreDependencia;
-
-		var bomberosTodos = await BomberoService.ObtenerTodosLosBomberosAsync() ?? new();
-
-		// Candidatos: todos menos el encargado (si lo hay) y los que ya
-		// están en la dependencia.
-		var encargadoId = await DependenciaService.ObtenerEncargadoDeDependenciaIdAsync(DependenciaId);
-		DependenciaBomberos = await DependenciaService.ObtenerBomberosDeDependenciaAsync(DependenciaId);
-		var bomberosParaAgregar = bomberosTodos.Where(b =>
-			b.FichaId != encargadoId &&
-			!DependenciaBomberos.Any(db => db?.FichaId == b.FichaId)).ToList();
-		BomberosParaAgregarViewModel = bomberosParaAgregar.ToBomberoViewModelList();
-
-		BomberosViewModel = MapFirefightersToDepartmentViewModels(DependenciaBomberos)!;
-		BomberosSeleccionados = new();
-		StateHasChanged();
-	}
-
-	public List<BomberoDependenciaViewModel> MapFirefightersToDepartmentViewModels(List<Bombero?> bomberos)
-	{
-		if (bomberos != null && bomberos.Any())
-		{
-			List<BomberoDependenciaViewModel> viewModels = new List<BomberoDependenciaViewModel>();
-
-			foreach (var bombero in bomberos)
-			{
-				if (bombero is null) continue;
-				viewModels.Add(new BomberoDependenciaViewModel
-				{
-					Id = bombero.FichaId,
-					NroLeg = bombero.NumeroLegajo,
-					ApellidoYNombre = $"{bombero.Usuario.Apellido}, {bombero.Usuario.Nombre}"
-				});
-			}
-			return viewModels;
-		}
-		return new();
-	}
-
-	public async Task RemoveFirefighterFromDepartment(int BomberoID, int DependenciaID)
-	{
-		if (BomberoID == 0 || DependenciaID == 0)
-		{
-			MessageService.Error("No se puede eliminar el bombero de la dependencia");
-			return;
-		}
-
+		_cargando = true;
 		try
 		{
-			bool isBomberoInDependencia = await DependenciaService.ComprobarBomberoEnDependenciaAsync(DependenciaID, BomberoID);
-			if (!isBomberoInDependencia)
+			var detalle = await DependenciaService.ObtenerDetalleAsync(DependenciaId);
+			if (!detalle.Exitoso)
 			{
-				MessageService.Error("El bombero no pertenece a la dependencia");
+				await CerrarPorqueNoExisteAsync(detalle);
 				return;
 			}
 
-			await DependenciaService.QuitarBomberoDeDependenciaAsync(DependenciaID, BomberoID);
+			var candidatos = await DependenciaService.ObtenerCandidatosAsync(DependenciaId);
+			if (!candidatos.Exitoso)
+			{
+				await CerrarPorqueNoExisteAsync(candidatos);
+				return;
+			}
+
+			_detalle = detalle.Valor;
+			_candidatos = candidatos.Valor!;
+			_seleccionados = Array.Empty<int>();
 		}
 		catch (Exception ex)
 		{
-			MessageService.Error(ex.Message);
-			return;
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los integrantes de la dependencia");
 		}
-
-		await OnInit();
+		finally
+		{
+			_cargando = false;
+		}
 	}
 
-	public async Task AddFirefighterToDepartmentAsync()
+	private async Task AgregarAsync()
 	{
-		if (!BomberosSeleccionados.Any())
+		if (_guardando || !_seleccionados.Any())
 			return;
+		_guardando = true;
 
-		int agregados = 0;
 		try
 		{
-			foreach (int BomberoSelId in BomberosSeleccionados.Where(id => id > 0))
+			var cantidad = _seleccionados.Count();
+			var resultado = await DependenciaService.AgregarIntegrantesAsync(DependenciaId, _seleccionados.ToList());
+			if (resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
 			{
-				await DependenciaService.AgregarBomberoADependenciaAsync(DependenciaId, BomberoSelId);
-				agregados++;
+				await CerrarPorqueNoExisteAsync(resultado);
+				return;
 			}
+
+			await CargarAsync();
+			Mensajes.Mostrar(resultado, cantidad == 1 ? "Se sumó un bombero a la dependencia." : $"Se sumaron {cantidad} bomberos a la dependencia.");
 		}
 		catch (Exception ex)
 		{
-			// Sin este catch, la excepción del servicio (p. ej. "El bombero
-			// ya pertenece a la dependencia") tumbaba el circuito de Blazor.
-			MessageService.Error(ex.Message);
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudieron sumar los bomberos a la dependencia");
 		}
-
-		await OnInit();
-		if (agregados > 0)
-			MessageService.Success($"Se añadieron {agregados} bomberos a la dependencia.");
+		finally
+		{
+			_guardando = false;
+		}
 	}
 
-	private async Task HandleValuesChange(IEnumerable<int> values)
+	private async Task QuitarAsync(int bomberoId)
 	{
-		BomberosSeleccionados = values.ToList();
+		if (_guardando)
+			return;
+		_guardando = true;
+
+		try
+		{
+			var resultado = await DependenciaService.QuitarIntegranteAsync(DependenciaId, bomberoId);
+			if (resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
+			{
+				await CerrarPorqueNoExisteAsync(resultado);
+				return;
+			}
+
+			await CargarAsync();
+			Mensajes.Mostrar(resultado, "Bombero quitado de la dependencia.");
+		}
+		catch (Exception ex)
+		{
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudo quitar al bombero de la dependencia");
+		}
+		finally
+		{
+			_guardando = false;
+		}
 	}
 
-	private async Task HandleClose()
+	// La dependencia se borró mientras la ventana estaba abierta: un solo aviso y se cierra.
+	private async Task CerrarPorqueNoExisteAsync(FireForce.Shared.Resultados.IResultado resultado)
+	{
+		Mensajes.Mostrar(resultado);
+		await CerrarAsync();
+	}
+
+	private async Task CerrarAsync()
 	{
 		if (OnClose.HasDelegate)
-		{
 			await OnClose.InvokeAsync();
-		}
 	}
 }
