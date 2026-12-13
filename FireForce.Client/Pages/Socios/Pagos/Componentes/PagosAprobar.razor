@@ -1,12 +1,11 @@
-﻿@using FireForce.Data.Models.Socios.Componentes.Pagos
-@using FireForce.Client.Data.ViewModels.Socios
-@using FireForce.Data.Models.Socios
-@using FireForce.Shared.Enums.Socios
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IPagoService PagoService
 @inject IMessageService message
+@inject ILogger<PagosAprobar> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -49,7 +48,8 @@
                 Responsive
                 Size="TableSize.Small"
                 PageSize="5"
-                HidePagination="@(PagosPendientes.Count > 5)"
+                @bind-PageIndex="_paginaActual"
+                HidePagination="@(PagosPendientes.Count <= 5)"
                 ScrollX="600px">
 
                     <ColumnDefinitions Context="pago">
@@ -93,7 +93,7 @@
                         Width="120px">
                             <Template>
                                 <div style="font-size: 0.85rem; color: #333;">
-                                    @pago.Tipo.ToString()
+                                    @pago.TipoParaMostrar
                                 </div>
                             </Template>
                         </PropertyColumn>
@@ -177,7 +177,7 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
                     <AntDesign.Col Xs="24" Sm="12" Md="8">
                         <div class="rechazo-info-item">
                             <span class="rechazo-info-label">🏷️ Tipo</span>
-                            <div class="rechazo-info-value">@_pagoParaRechazar.Tipo.ToString()</div>
+                            <div class="rechazo-info-value">@_pagoParaRechazar.TipoParaMostrar</div>
                         </div>
                     </AntDesign.Col>
 
@@ -197,9 +197,10 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
                 </Row>
             </div>
 
-            <Form Model="_pagoParaRechazar" Layout="FormLayout.Vertical">
-                <FormItem Label="📝 Motivo del Rechazo" Required Class="reason-form-item">
-                    <TextArea @bind-Value="_pagoParaRechazar.RazonRechazo"
+            <Form Model="_rechazo" Layout="FormLayout.Vertical" ValidateOnChange OnFinish="ConfirmarRechazo">
+                <ErroresDelServicio Problema="@_problemaDeRechazo" />
+                <FormItem Label="📝 Motivo del Rechazo" Class="reason-form-item">
+                    <TextArea @bind-Value="_rechazo.Razon"
                     Placeholder="Ingrese el motivo detallado por el cual se rechaza este pago..."
                     Rows="4"
                     ShowCounts
@@ -209,13 +210,11 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
                         💡 Proporcione una explicación clara para que el socio comprenda la razón del rechazo de su pago.
                     </div>
                 </FormItem>
-            </Form>
 
             <Row Gutter="12" Class="button-row-right">
                 <div class="button-container-right">
                     <Button Class="btn-confirm-reject"
-                    OnClick="ConfirmarRechazo"
-                    Disabled="@(string.IsNullOrWhiteSpace(_pagoParaRechazar.RazonRechazo))"
+                    HtmlType="submit"
                     Loading="_procesandoRechazo">
                         ✅ Confirmar Rechazo
                     </Button>
@@ -226,6 +225,7 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
                     </Button>
                 </div>
             </Row>
+            </Form>
         }
     </div>
 </Modal>
@@ -233,11 +233,15 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
 @code {
     [Parameter, EditorRequired] public EventCallback OnCompleted { get; set; }
 
-    private List<PagoViewModel> PagosPendientes = new();
+    private IReadOnlyList<PagoParaLista> PagosPendientes = Array.Empty<PagoParaLista>();
 
     private bool _loading = false;
+    private int _paginaActual = 1;
+    private bool _aprobando = false;
     private bool _modalRechazoVisible = false;
-    private PagoViewModel? _pagoParaRechazar;
+    private PagoParaLista? _pagoParaRechazar;
+    private DatosDeRechazo _rechazo = new();
+    private Problema? _problemaDeRechazo;
     private bool _procesandoRechazo = false;
 
     protected override async Task OnInitializedAsync()
@@ -248,47 +252,50 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
     private async Task Init()
     {
         _loading = true;
-        StateHasChanged();
-
         try
         {
-            // incluirSocio: sin esto el panel y el modal de rechazo muestran "Sin Socio" y Nro 0.
-            var pagos = await PagoService.ObtenerPagosPorEstadoAsync(EstadoPago.PendienteAConfirmar, incluirSocio: true);
-            PagosPendientes = pagos
-                .OrderBy(p => p.Fecha)
-                .Select(MapToViewModel)
-                .ToList();
+            PagosPendientes = await PagoService.ObtenerPendientesAsync();
+            _paginaActual = 1;
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"Error al cargar los pagos: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudieron cargar los pagos pendientes");
         }
         finally
         {
             _loading = false;
-            StateHasChanged();
         }
     }
 
     private async Task AprobarPago(int IdPago)
     {
+        if (_aprobando)
+            return;
+        _aprobando = true;
+
         try
         {
-            await PagoService.CambiarEstadoPago(IdPago, EstadoPago.Confirmado, null);
+            var resultado = await PagoService.ConfirmarAsync(IdPago);
+            // También si falló: otra persona pudo haberlo resuelto, y la lista se actualiza.
             await Init();
-            await message.SuccessAsync("✅ ¡Pago aprobado exitosamente!");
+            message.Mostrar(resultado, "Pago aprobado.");
             await OnCompleted.InvokeAsync();
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"❌ Error al aprobar el pago: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudo aprobar el pago");
+        }
+        finally
+        {
+            _aprobando = false;
         }
     }
 
-    private void MostrarModalRechazo(PagoViewModel pago)
+    private void MostrarModalRechazo(PagoParaLista pago)
     {
         _pagoParaRechazar = pago;
-        _pagoParaRechazar.RazonRechazo = ""; // Limpiar motivo previo si hubiese
+        _rechazo = new DatosDeRechazo();
+        _problemaDeRechazo = null;
         _modalRechazoVisible = true;
     }
 
@@ -300,54 +307,33 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
 
     private async Task ConfirmarRechazo()
     {
-        if (_pagoParaRechazar == null || string.IsNullOrWhiteSpace(_pagoParaRechazar.RazonRechazo))
-        {
-            await message.ErrorAsync("⚠️ Debe ingresar un motivo para rechazar el pago.");
+        if (_pagoParaRechazar == null || _procesandoRechazo)
             return;
-        }
-
         _procesandoRechazo = true;
-        StateHasChanged();
 
         try
         {
-            await PagoService.CambiarEstadoPago(_pagoParaRechazar.Id, EstadoPago.Rechazado, _pagoParaRechazar.RazonRechazo);
-            await message.WarningAsync($"⚠️ Pago rechazado correctamente.");
-            
-            CerrarModalRechazo();
-            await Init();
-            await OnCompleted.InvokeAsync();
+            var resultado = await PagoService.RechazarAsync(_pagoParaRechazar.Id, _rechazo);
+            _problemaDeRechazo = resultado.Problema;
+
+            // Si el motivo falta, el formulario lo marca y el modal sigue abierto. Si el pago ya no
+            // estaba pendiente, se cierra igual y la lista se actualiza.
+            if (resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeSocios.PagoYaResuelto or CodigosDeSocios.PagoNoEncontrado)
+            {
+                CerrarModalRechazo();
+                await Init();
+                await OnCompleted.InvokeAsync();
+            }
+
+            message.Mostrar(resultado, "Pago rechazado.");
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"❌ Error al rechazar el pago: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudo rechazar el pago");
         }
         finally
         {
             _procesandoRechazo = false;
-            StateHasChanged();
         }
     }
-
-    private static PagoViewModel MapToViewModel(PagoSocio pago)
-    {
-        return new PagoViewModel
-        {
-            Id = pago.Id,
-            SocioId = pago.SocioId,
-            NombreSocio = pago.Socio is null ? "Sin Socio" : $"{pago.Socio.Nombre} {pago.Socio.Apellido}".Trim(),
-            NumeroSocio = pago.Socio?.NroSocio ?? 0,
-            Fecha = pago.Fecha,
-            FechaConfirmadoORechazado = pago.FechaConfirmadoORechazado,
-            RazonRechazo = pago.RazonRechazo,
-            Monto = pago.Monto,
-            Tipo = pago.Tipo,
-            Estado = pago.Estado,
-            CobradorId = pago is PagoEfectivo pe ? pe.CobradorId : 0,
-            NombreCobrador = pago is PagoEfectivo pe2 && pe2.Cobrador is not null
-                ? $"{pe2.Cobrador.Usuario.Nombre} {pe2.Cobrador.Usuario.Apellido}".Trim()
-                : null,
-            Observaciones = pago is PagoEfectivo pe3 ? pe3.Observaciones : null
-        };
-    }
-}}
+}

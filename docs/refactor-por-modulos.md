@@ -88,10 +88,10 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
 | Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
 | Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
-| Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
-| Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
-| Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | Mediano |
-| Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Grande** |
+| Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | **Hecho** (tanda 3) |
+| Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | **Hecho** (tanda 3) |
+| Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | **Hecho** (tanda 3) |
+| Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Hecho** (tanda 3) |
 | Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Grande** |
 | Salidas e impresión | ~5.600 | En todo: seis code-behind casi iguales, mapper con dos `switch` gigantes, `ImprimirCC` con EF directo | Scoped | Solo alta, sobre la entidad | Parcial; `Form` anidados | **Grande** |
 | Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | Chico |
@@ -216,6 +216,8 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
 
+**Corregidos en Socios (tanda 3):** registrar un pago en Cobranza fallaba siempre (salía sin cobrador); ahora el pago es de la ficha de cobrador de quien tiene la sesión, y las observaciones se guardan. La grilla de Pagos muestra el estado y el tipo en español (`EstadoPago` y `TipoPagoSocio` no tenían `Display`). Los imprimibles ya no muestran un documento vacío sin aviso si falla la carga. Editar un socio muestra la dirección guardada, que antes se veía vacía, y la tabla de pagos pendientes pagina cuando hay más de cinco: antes escondía el paginador y no se llegaba a los demás. El cálculo del saldo se movió sin cambios: el de los 1100 socios de la copia de trabajo dio igual antes y después. Para la revisión del saldo: el primer movimiento de cuota y de estado de un alta usa la hora local (`DateTime.Now`) y los siguientes, UTC (`DateTime.UtcNow`), como antes; de los dos métodos con el signo opuesto de la fila de Socios, el de `ObtenerResumenSaldoAsync` no tenía llamadores y se borró (sección 5).
+
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
@@ -235,6 +237,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
 - **Brigadas:** ¿el encargado de una brigada puede figurar también como integrante? La pantalla nunca lo ofreció como candidato, y el servicio ahora rechaza agregarlo, pero cambiar el encargado a alguien que ya la integra se permite, como antes. Mientras tanto, queda así.
 - **Brigadas:** ¿un bombero de baja, en reserva o fallecido puede ser encargado o integrante? Mientras tanto, los selectores muestran a todos los bomberos, como antes.
+- **Cobranza:** ¿quién usa la pantalla y a qué cobrador se le atribuye el pago? La pantalla es solo para administradores, pero un pago en efectivo necesita un cobrador. Mientras tanto, el pago es de la ficha de cobrador de quien tiene la sesión, y si no tiene una, el servicio lo rechaza con un aviso.
 - **Licencias:** ¿hay que adjuntar un certificado médico a una licencia por razones de salud, y es obligatorio? El formulario mostraba un adjunto que no guardaba nada y se quitó. Mientras tanto, no se adjunta nada.
 - **Licencias:** ¿una licencia pendiente que no se aprobó antes de su primer día se rechaza sola, y con qué motivo? Mientras tanto, se rechaza sin motivo, como hacía el servicio anterior.
 - **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.

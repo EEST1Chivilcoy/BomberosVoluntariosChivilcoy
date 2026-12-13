@@ -1,9 +1,11 @@
-@using FireForce.Data.Models.Socios.Componentes.Pagos
-@using FireForce.Shared.Enums.Discriminadores
-@using FireForce.Shared.Enums.Socios
-@using FireForce.Client.Pages.Socios.Cobranza
-
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IPagoService PagoService
 @inject IMessageService MessageService
+@inject ILogger<RegistrarPago> Logger
 
 <div class="registrar-pago-content">
     @if (Socio != null)
@@ -17,69 +19,75 @@
             </div>
         </div>
 
-        <div class="registrar-pago-form-item">
-            <label><Icon Type="dollar" /> Monto a pagar</label>
-            <AntDesign.InputNumber TValue="double"
-                                   @bind-Value="@MontoAPagar"
-                                   Min="0.01"
-                                   Step="100"
-                                   Style="width: 100%;"
-                                   Placeholder="Ingrese el monto" />
-        </div>
+        <Form Model="@_datos" Layout="FormLayout.Vertical" ValidateOnChange OnFinish="ConfirmarPago">
+            <ErroresDelServicio Problema="@_problema" />
 
-        <div class="registrar-pago-form-item">
-            <label><Icon Type="calendar" /> Fecha de cobro</label>
-            <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
-                        @bind-Value="@FechaCobro"
-                        Style="width: 100%;"
-                        Format="dd/MM/yyyy" />
-        </div>
+            <FormItem Label="Monto a pagar" Class="registrar-pago-form-item">
+                <AntDesign.InputNumber TValue="double?"
+                                       @bind-Value="@_datos.Monto"
+                                       Min="0.01"
+                                       Step="100"
+                                       Style="width: 100%;"
+                                       Placeholder="Ingrese el monto" />
+            </FormItem>
 
-        <div class="registrar-pago-form-item">
-            <label><Icon Type="edit" /> Observaciones (opcional)</label>
-            <TextArea @bind-Value="@Observaciones"
-                      Rows="3"
-                      MaxLength="500"
-                      ShowCount />
-        </div>
+            <FormItem Label="Fecha de cobro" Class="registrar-pago-form-item">
+                <DatePicker Mask="dd/MM/yyyy" TValue="DateTime?"
+                            @bind-Value="@_datos.Fecha"
+                            Style="width: 100%;"
+                            Format="dd/MM/yyyy" />
+            </FormItem>
 
-        <div class="registrar-pago-footer">
-            <Button OnClick="@OnCancelar">
-                Cancelar
-            </Button>
-            <Button Type="@ButtonType.Primary"
-                    OnClick="@ConfirmarPago"
-                    Loading="@Guardando"
-                    Disabled="@(MontoAPagar <= 0)"
-                    Class="registrar-pago-btn-confirmar">
-                <Icon Type="check" /> Confirmar Pago
-            </Button>
-        </div>
+            <FormItem Label="Observaciones (opcional)" Class="registrar-pago-form-item">
+                <TextArea @bind-Value="@_datos.Observaciones"
+                          Rows="3"
+                          MaxLength="500"
+                          ShowCount />
+            </FormItem>
+
+            <div class="registrar-pago-footer">
+                <Button OnClick="@OnCancelar">
+                    Cancelar
+                </Button>
+                <Button Type="@ButtonType.Primary"
+                        HtmlType="submit"
+                        Loading="@Guardando"
+                        Class="registrar-pago-btn-confirmar">
+                    <Icon Type="check" /> Confirmar Pago
+                </Button>
+            </div>
+        </Form>
     }
 </div>
 
 @code {
     [Parameter]
-    public CobranzaViewModel? Socio { get; set; }
+    public SocioParaCobranza? Socio { get; set; }
 
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
+    /// <summary>Se llama con el monto cuando el pago qued√≥ registrado.</summary>
     [Parameter]
-    public EventCallback<PagoEfectivo> OnPagoConfirmado { get; set; }
+    public EventCallback<double> OnPagoRegistrado { get; set; }
 
-    private double MontoAPagar { get; set; }
-    private DateTime FechaCobro { get; set; } = DateTime.Now;
-    private string? Observaciones { get; set; }
+    private DatosDePagoDeCobranza _datos = new();
+    private Problema? _problema;
     private bool Guardando { get; set; } = false;
 
     protected override void OnParametersSet()
     {
-        if (Socio != null)
+        if (Socio != null && _datos.SocioId != Socio.SocioId)
         {
-            MontoAPagar = Socio.Saldo < 0 ? (double)Math.Abs(Socio.Saldo) : (double)Socio.MontoCuota;
-            FechaCobro = DateTime.Now;
-            Observaciones = string.Empty;
+            // Monto sugerido: lo que debe, o una cuota si no debe nada.
+            _datos = new DatosDePagoDeCobranza
+            {
+                SocioId = Socio.SocioId,
+                Monto = Socio.Saldo < 0 ? (double)Math.Abs(Socio.Saldo) : (double)Socio.MontoCuota,
+                Fecha = DateTime.Now,
+                Observaciones = string.Empty,
+            };
+            _problema = null;
         }
     }
 
@@ -100,34 +108,31 @@
         await OnCancel.InvokeAsync();
     }
 
-    private async Task ConfirmarPago()
+    private async Task ConfirmarPago(EditContext editContext)
     {
-        if (Socio == null || MontoAPagar <= 0)
-        {
-            MessageService.Warning("Por favor, ingrese un monto v·lido.");
+        if (Socio == null || Guardando)
             return;
-        }
-
         Guardando = true;
-        StateHasChanged();
 
         try
         {
-            var pago = new PagoEfectivo
-            {
-                SocioId = Socio.SocioId,
-                Monto = MontoAPagar,
-                Fecha = FechaCobro,
-                Estado = EstadoPago.PendienteAConfirmar,
-                Tipo = TipoPagoSocio.Efectivo
-            };
+            // El texto se arma antes de avisar al padre: al cerrar el modal, Socio queda en null.
+            var exito = $"Pago de ${_datos.Monto:N2} registrado correctamente para {Socio.NombreApellidoONombreEmpresa}";
+            var resultado = await PagoService.RegistrarEnCobranzaAsync(_datos);
+            _problema = resultado.Problema;
 
-            await OnPagoConfirmado.InvokeAsync(pago);
+            if (resultado.Exitoso)
+                await OnPagoRegistrado.InvokeAsync(_datos.Monto ?? 0);
+
+            MessageService.Mostrar(resultado, exito);
+        }
+        catch (Exception ex)
+        {
+            MessageService.ErrorInesperado(Logger, ex, "No se pudo registrar el pago");
         }
         finally
         {
             Guardando = false;
-            StateHasChanged();
         }
     }
 }

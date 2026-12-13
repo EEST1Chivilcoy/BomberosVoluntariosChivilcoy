@@ -3,13 +3,16 @@
 @page "/fire-force/socios/imprimibles/lista-cobranza-anual/{Anio:int}/{ZonaParam:int}"
 @attribute [Authorize]
 
-@using FireForce.Client.Services
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Socios
-@using FireForce.Data.Models.Socios
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Services
 @using Microsoft.JSInterop
 
 @inject ISocioService SocioService
+@inject IMessageService Mensajes
+@inject ILogger<ListaCobranzaAnualSocios> Logger
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JSRuntime
 
 <PageTitle>Lista de Cobranza Anual - Bomberos Voluntarios de Chivilcoy</PageTitle>
@@ -313,13 +316,7 @@ else
             var zonaFiltro = ConvertirZonaParametro(ZonaParam);
             ZonaTexto = ObtenerZonaTexto(zonaFiltro);
 
-            var socios = await SocioService.ObtenerSociosAsync() ?? new List<Socio>();
-            var sociosZona = zonaFiltro == Zona.Ninguna
-                ? new List<Socio>()
-                : socios
-                    .Where(s => s.Zona.HasValue && s.Zona.Value.HasFlag(zonaFiltro))
-                    .OrderBy(s => s.NroSocio)
-                    .ToList();
+            var sociosZona = await SocioService.ObtenerParaCobranzaAnualAsync(zonaFiltro);
 
             Filas = new List<FilaCobranzaImprimible>(sociosZona.Count);
 
@@ -338,15 +335,16 @@ else
 
                 for (var mes = 1; mes <= 12; mes++)
                 {
-                    fila.CeldasMes[mes - 1] = DebeMostrarCasilla(socio.FrecuenciaDePago, mes) ? "☐" : string.Empty;
+                    fila.CeldasMes[mes - 1] = socio.MesesDeCobro.Contains(mes) ? "☐" : string.Empty;
                 }
 
                 Filas.Add(fila);
             }
         }
-        catch
+        catch (Exception ex)
         {
             Filas = new List<FilaCobranzaImprimible>();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la lista de cobranza");
         }
         finally
         {
@@ -366,19 +364,7 @@ else
         };
     }
 
-    private static bool DebeMostrarCasilla(FrecuenciaPago? frecuenciaPago, int mes)
-    {
-        return frecuenciaPago switch
-        {
-            FrecuenciaPago.Mensual => true,
-            FrecuenciaPago.Trimestral => mes is 1 or 4 or 7 or 10,
-            FrecuenciaPago.Semestral => mes is 1 or 7,
-            FrecuenciaPago.Anual => mes == 1,
-            _ => false
-        };
-    }
-
-    private static string ObtenerNombreSocio(Socio socio)
+    private static string ObtenerNombreSocio(SocioParaImprimir socio)
     {
         if (socio.Tipo == TipoSocio.Persona)
         {
@@ -490,6 +476,10 @@ else
             var nombreArchivo = $"ListaCobranza_{Anio}_Zona{ZonaTexto.Replace(", ", "-")}_{FechaHoraArgentina:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("pdfExport.generatePdfFast", "pdf-content", nombreArchivo, "landscape");
         }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo generar el PDF");
+        }
         finally
         {
             IsGenerating = false;
@@ -509,6 +499,10 @@ else
         {
             var nombreArchivo = $"ListaCobranza_{Anio}_Zona{ZonaTexto.Replace(", ", "-")}_{FechaHoraArgentina:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("pdfExport.generatePdfPreviewFast", "pdf-content", nombreArchivo, "landscape");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo generar la vista previa");
         }
         finally
         {
