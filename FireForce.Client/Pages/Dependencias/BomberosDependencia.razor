@@ -92,11 +92,16 @@
 		try
 		{
 			var detalle = await DependenciaService.ObtenerDetalleAsync(DependenciaId);
-			var candidatos = await DependenciaService.ObtenerCandidatosAsync(DependenciaId);
-			if (!detalle.Exitoso || !candidatos.Exitoso)
+			if (!detalle.Exitoso)
 			{
-				Mensajes.Mostrar(detalle.Exitoso ? candidatos : detalle);
-				await CerrarAsync();
+				await CerrarPorqueNoExisteAsync(detalle);
+				return;
+			}
+
+			var candidatos = await DependenciaService.ObtenerCandidatosAsync(DependenciaId);
+			if (!candidatos.Exitoso)
+			{
+				await CerrarPorqueNoExisteAsync(candidatos);
 				return;
 			}
 
@@ -124,6 +129,12 @@
 		{
 			var cantidad = _seleccionados.Count();
 			var resultado = await DependenciaService.AgregarIntegrantesAsync(DependenciaId, _seleccionados.ToList());
+			if (resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
+			{
+				await CerrarPorqueNoExisteAsync(resultado);
+				return;
+			}
+
 			await CargarAsync();
 			Mensajes.Mostrar(resultado, cantidad == 1 ? "Se sumó un bombero a la dependencia." : $"Se sumaron {cantidad} bomberos a la dependencia.");
 		}
@@ -139,9 +150,19 @@
 
 	private async Task QuitarAsync(int bomberoId)
 	{
+		if (_guardando)
+			return;
+		_guardando = true;
+
 		try
 		{
 			var resultado = await DependenciaService.QuitarIntegranteAsync(DependenciaId, bomberoId);
+			if (resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
+			{
+				await CerrarPorqueNoExisteAsync(resultado);
+				return;
+			}
+
 			await CargarAsync();
 			Mensajes.Mostrar(resultado, "Bombero quitado de la dependencia.");
 		}
@@ -149,6 +170,17 @@
 		{
 			Mensajes.ErrorInesperado(Logger, ex, "No se pudo quitar al bombero de la dependencia");
 		}
+		finally
+		{
+			_guardando = false;
+		}
+	}
+
+	// La dependencia se borró mientras la ventana estaba abierta: un solo aviso y se cierra.
+	private async Task CerrarPorqueNoExisteAsync(FireForce.Shared.Resultados.IResultado resultado)
+	{
+		Mensajes.Mostrar(resultado);
+		await CerrarAsync();
 	}
 
 	private async Task CerrarAsync()

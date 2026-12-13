@@ -32,7 +32,7 @@
                 </div>
                 <div class="actions-row">
                     <Button Class="modern-button add-button"
-                            OnClick="AbrirAlta"
+                            OnClick="AbrirAltaAsync"
                             Icon="plus"
                             Size="ButtonSize.Large">
                         Nueva Dependencia
@@ -168,7 +168,13 @@
     // Ventana de integrantes: abierta mientras tiene el id de la dependencia.
     private int? _idIntegrantes;
 
-    protected override async Task OnInitializedAsync()
+    private bool _eliminando;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    // Se piden al abrir el formulario, así incluyen a los bomberos cargados mientras la página
+    // estaba abierta.
+    private async Task CargarBomberosAsync()
     {
         try
         {
@@ -178,8 +184,6 @@
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bomberos");
         }
-
-        await CargarAsync();
     }
 
     private async Task CargarAsync()
@@ -199,8 +203,9 @@
         }
     }
 
-    private void AbrirAlta()
+    private async Task AbrirAltaAsync()
     {
+        await CargarBomberosAsync();
         _idEnEdicion = null;
         _problema = null;
         _datos = new DatosDeDependencia();
@@ -210,6 +215,7 @@
     {
         try
         {
+            await CargarBomberosAsync();
             var resultado = await DependenciaService.ObtenerParaEditarAsync(id);
             if (!resultado.Exitoso)
             {
@@ -230,6 +236,9 @@
 
     private void CerrarFormulario()
     {
+        // Mientras guarda no se cierra: la respuesta tiene que llegar al formulario que la pidió.
+        if (_guardando)
+            return;
         _datos = null;
         _idEnEdicion = null;
     }
@@ -242,17 +251,22 @@
 
         try
         {
+            var exito = _idEnEdicion is null ? "Dependencia añadida." : "Dependencia editada.";
             IResultado resultado = _idEnEdicion is int id
                 ? await DependenciaService.EditarAsync(id, _datos)
                 : await DependenciaService.AgregarAsync(_datos);
             _problema = resultado.Problema;
 
-            var exito = _idEnEdicion is null ? "Dependencia añadida." : "Dependencia editada.";
             // Si la dependencia se borró mientras el formulario estaba abierto, no hay nada que corregir.
             if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
             {
-                CerrarFormulario();
+                _datos = null;
+                _idEnEdicion = null;
                 await CargarAsync();
+            }
+            else if (resultado.Problema?.Codigo == CodigosDeDependencias.EncargadoInexistente)
+            {
+                await CargarBomberosAsync();
             }
             Mensajes.Mostrar(resultado, exito);
         }
@@ -268,16 +282,25 @@
 
     private async Task EliminarAsync(int id)
     {
+        if (_eliminando)
+            return;
+        _eliminando = true;
+
         try
         {
             var resultado = await DependenciaService.EliminarAsync(id);
-            if (resultado.Exitoso)
+            // También si ya no existía: la fila que se ve es vieja.
+            if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeDependencias.NoEncontrada)
                 await CargarAsync();
             Mensajes.Mostrar(resultado, "Dependencia eliminada.");
         }
         catch (Exception ex)
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo eliminar la dependencia");
+        }
+        finally
+        {
+            _eliminando = false;
         }
     }
 

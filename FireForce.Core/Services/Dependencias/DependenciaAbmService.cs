@@ -144,25 +144,26 @@ namespace FireForce.Core.Services.Dependencias
                 return invalido;
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var dependencia = await context.Dependencias.FirstOrDefaultAsync(d => d.DependenciaId == id);
-            if (dependencia is null)
+            if (!await BloquearDependenciaAsync(context, id))
                 return NoEncontrada();
 
             var encargadoId = datos.EncargadoId!.Value;
             if (!await context.Bomberos.AnyAsync(b => b.FichaId == encargadoId))
                 return EncargadoInexistente();
 
+            var dependencia = await context.Dependencias.FirstAsync(d => d.DependenciaId == id);
             dependencia.NombreDependencia = datos.Nombre!.Trim();
             dependencia.EncargadoId = encargadoId;
+            await context.SaveChangesAsync();
 
             // El encargado no figura además como integrante: si lo era, deja de serlo.
-            var comoIntegrante = await context.BomberosPorDependencia
-                .FirstOrDefaultAsync(bd => bd.DependenciaId == id && bd.BomberoId == encargadoId);
-            if (comoIntegrante is not null)
-                context.BomberosPorDependencia.Remove(comoIntegrante);
+            await context.BomberosPorDependencia
+                .Where(bd => bd.DependenciaId == id && bd.BomberoId == encargadoId)
+                .ExecuteDeleteAsync();
 
-            await context.SaveChangesAsync();
+            await transaccion.CommitAsync();
 
             await RegistrarAutoriaAsync("editó", id);
             return Resultado.Ok();
@@ -171,9 +172,9 @@ namespace FireForce.Core.Services.Dependencias
         public async Task<Resultado> EliminarAsync(int id)
         {
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var dependencia = await context.Dependencias.FirstOrDefaultAsync(d => d.DependenciaId == id);
-            if (dependencia is null)
+            if (!await BloquearDependenciaAsync(context, id))
                 return NoEncontrada();
 
             // Los incidentes, las tareas y los movimientos de equipos conservan su dependencia.
@@ -183,15 +184,18 @@ namespace FireForce.Core.Services.Dependencias
             if (enUso)
                 return EnUso();
 
-            context.Dependencias.Remove(dependencia);
             try
             {
+                // Con la fila bloqueada no puede desaparecer antes de este borrado.
+                context.Dependencias.Remove(await context.Dependencias.FirstAsync(d => d.DependenciaId == id));
                 await context.SaveChangesAsync();
             }
             catch (DbUpdateException ex) when (ErroresDeBase.EsRegistroEnUso(ex))
             {
                 return EnUso();
             }
+
+            await transaccion.CommitAsync();
 
             await RegistrarAutoriaAsync("eliminó", id);
             return Resultado.Ok();
@@ -207,15 +211,19 @@ namespace FireForce.Core.Services.Dependencias
                     new Dictionary<string, string[]> { [string.Empty] = new[] { "Elegí al menos un bombero." } });
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
+
+            // Bloquea la dependencia: así no se suma como integrante a quien otra operación está
+            // poniendo de encargado en ese momento.
+            if (!await BloquearDependenciaAsync(context, id))
+                return NoEncontrada();
 
             var encargadoId = await context.Dependencias
                 .Where(d => d.DependenciaId == id)
-                .Select(d => (int?)d.EncargadoId)
-                .FirstOrDefaultAsync();
-            if (encargadoId is null)
-                return NoEncontrada();
+                .Select(d => d.EncargadoId)
+                .FirstAsync();
 
-            if (ids.Contains(encargadoId.Value))
+            if (ids.Contains(encargadoId))
                 return Problema.ReglaDeNegocio(CodigosDeDependencias.EncargadoComoIntegrante,
                     "El encargado de la dependencia no se suma además como integrante.");
 
@@ -237,6 +245,8 @@ namespace FireForce.Core.Services.Dependencias
                 return YaEsIntegrante();
             }
 
+            await transaccion.CommitAsync();
+
             var actor = await _usuarioActual.ObtenerAsync();
             _logger.LogInformation("El usuario {Actor} sumó a los bomberos {BomberoIds} a la dependencia {DependenciaId}.",
                 actor?.UsuarioId, ids, id);
@@ -247,18 +257,31 @@ namespace FireForce.Core.Services.Dependencias
         {
             await using var context = await _fabrica.CreateDbContextAsync();
 
-            var integrante = await context.BomberosPorDependencia
-                .FirstOrDefaultAsync(bd => bd.DependenciaId == id && bd.BomberoId == bomberoId);
-            if (integrante is null)
-                return Problema.NoEncontrado(CodigosDeDependencias.NoEsIntegrante, "El bombero ya no integra la dependencia.");
+            if (!await context.Dependencias.AnyAsync(d => d.DependenciaId == id))
+                return NoEncontrada();
 
-            context.BomberosPorDependencia.Remove(integrante);
-            await context.SaveChangesAsync();
+            var quitados = await context.BomberosPorDependencia
+                .Where(bd => bd.DependenciaId == id && bd.BomberoId == bomberoId)
+                .ExecuteDeleteAsync();
+            if (quitados == 0)
+                return Problema.NoEncontrado(CodigosDeDependencias.NoEsIntegrante, "El bombero ya no integra la dependencia.");
 
             var actor = await _usuarioActual.ObtenerAsync();
             _logger.LogInformation("El usuario {Actor} quitó al bombero {BomberoId} de la dependencia {DependenciaId}.",
                 actor?.UsuarioId, bomberoId, id);
             return Resultado.Ok();
+        }
+
+        /// <summary>
+        /// Bloquea la fila de la dependencia hasta el fin de la transacción, así las operaciones
+        /// sobre la misma dependencia se hacen de a una. Devuelve <c>false</c> si no existe.
+        /// </summary>
+        private static async Task<bool> BloquearDependenciaAsync(BomberosDbContext context, int id)
+        {
+            var filas = await context.Database
+                .SqlQuery<int>($"SELECT DependenciaId AS Value FROM Dependencias WHERE DependenciaId = {id} FOR UPDATE")
+                .ToListAsync();
+            return filas.Count > 0;
         }
 
         // La entidad no tiene columna de autor: quién hizo el cambio queda en el registro.
