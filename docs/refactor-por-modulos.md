@@ -232,6 +232,11 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
 - **Brigadas:** ¿el encargado de una brigada puede figurar también como integrante? La pantalla nunca lo ofreció como candidato, y el servicio ahora rechaza agregarlo, pero cambiar el encargado a alguien que ya la integra se permite, como antes. Mientras tanto, queda así.
 - **Brigadas:** ¿un bombero de baja, en reserva o fallecido puede ser encargado o integrante? Mientras tanto, los selectores muestran a todos los bomberos, como antes.
+- **Licencias:** ¿hay que adjuntar un certificado médico a una licencia por razones de salud, y es obligatorio? El formulario mostraba un adjunto que no guardaba nada y se quitó. Mientras tanto, no se adjunta nada.
+- **Licencias:** ¿una licencia pendiente que no se aprobó antes de su primer día se rechaza sola, y con qué motivo? Mientras tanto, se rechaza sin motivo, como hacía el servicio anterior.
+- **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
+- **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
+- **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
 
 ### 6.2 Fuera de este plan
 

@@ -20,6 +20,7 @@ using FireForce.Core.Services.Ascensos;
 using FireForce.Core.Services.Incidentes;
 using FireForce.Core.Services.Dependencias;
 using FireForce.Core.Services.Comunicaciones;
+using FireForce.Core.Services.Licencias;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
 using FireForce.Shared.Services;
