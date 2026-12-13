@@ -51,7 +51,7 @@
                         Placeholder="Seleccione el material" AllowClear EnableSearch Style="min-width: 240px;" />
             }
 
-            <Button OnClick="CargarMovimientosAsync" Class="primary-button">
+            <Button OnClick="FiltrarAsync" Class="primary-button">
                 <Icon Type="search" Theme="IconThemeType.Outline" /> Filtrar
             </Button>
         </div>
@@ -59,7 +59,9 @@
         <div class="movimientos-tabla" style="margin-top: 16px;">
             <Table DataSource="movimientos" Bordered Responsive PageSize="5" Size="TableSize.Small" Loading="cargando">
                 <ColumnDefinitions Context="movimiento">
-                    <PropertyColumn Property="c => c.TipoParaMostrar" Title="Tipo de Movimiento" Sortable />
+                    <PropertyColumn Property="c => c.TipoParaMostrar" Title="Tipo de Movimiento" Sortable
+                                    Filters="filtrosDeTipo"
+                                    OnFilter="((valor, tipo) => tipo == valor)" />
                     <PropertyColumn Property="c => c.Material" Title="Material" Sortable />
                     <PropertyColumn Property="c => c.Cantidad" Title="Cantidad" Sortable />
                     <PropertyColumn Property="c => c.Destino" Title="Bombero/Móvil" Sortable />
@@ -181,6 +183,11 @@
     private IReadOnlyList<BomberoParaSelector> bomberos = Array.Empty<BomberoParaSelector>();
     private IReadOnlyList<MovilParaSelector> moviles = Array.Empty<MovilParaSelector>();
 
+    // Filtro de la columna de tipo, con los nombres para mostrar.
+    private static readonly TableFilter<string>[] filtrosDeTipo = Enum.GetValues<TipoMovimiento>()
+        .Select(t => new TableFilter<string> { Text = t.GetDisplayName(), Value = t.GetDisplayName() })
+        .ToArray();
+
     private string filtrarPor = SinFiltro;
     private int? filtroBombero;
     private int? filtroMovil;
@@ -196,16 +203,24 @@
 
     protected override async Task OnInitializedAsync()
     {
-        try
+        // Un movimiento va a un móvil; las embarcaciones de la flota no reciben materiales.
+        await RecargarListasAsync();
+        await CargarMovimientosAsync();
+    }
+
+    private async Task FiltrarAsync()
+    {
+        var faltaElegir = filtrarPor switch
         {
-            materiales = await DepositoService.ObtenerMaterialesAsync();
-            bomberos = await Selectores.ObtenerBomberosAsync();
-            // Un movimiento va a un móvil; las embarcaciones de la flota no reciben materiales.
-            moviles = (await Selectores.ObtenerMovilesAsync()).Where(m => m.Tipo == TipoVehiculo.Movil).ToList();
-        }
-        catch (Exception ex)
+            PorBombero => filtroBombero is null,
+            PorMovil => filtroMovil is null,
+            PorMaterial => filtroMaterial is null,
+            _ => false
+        };
+        if (faltaElegir)
         {
-            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los datos de los movimientos");
+            Mensajes.Info("Elegí qué filtrar.");
+            return;
         }
         await CargarMovimientosAsync();
     }
@@ -264,31 +279,67 @@
             return;
 
         guardando = true;
+        IResultado resultado;
         try
         {
-            var resultado = await DepositoService.RegistrarMovimientoAsync(datos);
+            resultado = await DepositoService.RegistrarMovimientoAsync(datos);
             problema = resultado.Problema;
             Mensajes.Mostrar(resultado, "Movimiento cargado.");
-            if (resultado.Exitoso)
-            {
-                altaVisible = false;
-                materiales = await DepositoService.ObtenerMaterialesAsync();
-                await CargarMovimientosAsync();
-                await OnMovimientoRegistrado.InvokeAsync();
-            }
-            else if (resultado.Problema?.Codigo is CodigosDeDeposito.MaterialNoEncontrado or CodigosDeDeposito.StockInsuficiente)
-            {
-                // La lista de materiales es de antes de otro cambio: se recarga.
-                materiales = await DepositoService.ObtenerMaterialesAsync();
-            }
         }
         catch (Exception ex)
         {
+            problema = null;
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el movimiento");
+            return;
         }
         finally
         {
             guardando = false;
+        }
+
+        // Lo que sigue solo refresca las listas: si falla, el resultado de arriba ya se informó.
+        if (resultado.Exitoso)
+        {
+            altaVisible = false;
+            await RecargarListasAsync();
+            await CargarMovimientosAsync();
+            await OnMovimientoRegistrado.InvokeAsync();
+            return;
+        }
+
+        // Problemas que se deben a una lista cargada antes de otro cambio: se recarga y se borra
+        // lo elegido que ya no existe.
+        switch (resultado.Problema?.Codigo)
+        {
+            case CodigosDeDeposito.MaterialNoEncontrado:
+                datos.MaterialId = null;
+                await RecargarListasAsync();
+                break;
+            case CodigosDeDeposito.BomberoInexistente:
+                datos.BomberoId = null;
+                await RecargarListasAsync();
+                break;
+            case CodigosDeDeposito.MovilInexistente:
+                datos.MovilId = null;
+                await RecargarListasAsync();
+                break;
+            case CodigosDeDeposito.StockInsuficiente:
+                await RecargarListasAsync();
+                break;
+        }
+    }
+
+    private async Task RecargarListasAsync()
+    {
+        try
+        {
+            materiales = await DepositoService.ObtenerMaterialesAsync();
+            bomberos = await Selectores.ObtenerBomberosAsync();
+            moviles = (await Selectores.ObtenerMovilesAsync()).Where(m => m.Tipo == TipoVehiculo.Movil).ToList();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron actualizar las listas");
         }
     }
 }

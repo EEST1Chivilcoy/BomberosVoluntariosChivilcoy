@@ -90,10 +90,10 @@
        Centered
        DestroyOnClose
        WrapClassName="modal-abm modal-deposito"
-       OnCancel="@(() => edicionVisible = false)">
+       OnCancel="CancelarEdicion">
     @if (materialEnEdicion is int id)
     {
-        <EditarMaterial MaterialId="id" OnGuardado="AlGuardarAsync" OnNoEncontrado="AlGuardarAsync" />
+        <EditarMaterial @key="id" MaterialId="id" OnGuardado="AlGuardarAsync" OnNoEncontrado="AlGuardarAsync" />
     }
 </Modal>
 
@@ -130,6 +130,12 @@
     {
         materialEnEdicion = materialId;
         edicionVisible = true;
+    }
+
+    private void CancelarEdicion()
+    {
+        edicionVisible = false;
+        materialEnEdicion = null;
     }
 
     private async Task AlGuardarAsync()
