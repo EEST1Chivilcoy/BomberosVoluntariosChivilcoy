@@ -1,28 +1,22 @@
-﻿@implements IDisposable
-
-@page "/fire-force/PlanillasIntervencion/Imprimir/{AnioSalida:int?}/{NumeroParte:int?}/{ConCroquis:bool?}"
+﻿@page "/fire-force/PlanillasIntervencion/Imprimir/{AnioSalida:int?}/{NumeroParte:int?}/{ConCroquis:bool?}"
 @attribute [Authorize]
 
 @*Layout Vacio*@
 @layout EmptyLayout
 
-@using System
-@using System.Globalization
-@using System.Text.RegularExpressions
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Personas
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 
 @*Servicios Utilizados*@
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject NavigationManager navigationManager
+@inject ISalidaService SalidaService
+@inject IMessageService Mensajes
+@inject ILogger<ImprimirCC> Logger
 @inject IJSRuntime JSRuntime
 
 @*Componentes Utilizados - HTML Puro*@
 @using FireForce.Client.Components
 @using FireForce.Client.Components.PlanillaSalida
-@using FireForce.Data.Models.Salidas.Planillas.Incendios
 
 <!DOCTYPE html>
 <html lang="es-ES">
@@ -280,15 +274,15 @@
             <p>
                 LISTADO DE BOMBEROS EN MOVILES
             </p>
-            @if (IntervencionVM.movilesSalida != null && IntervencionVM.movilesSalida.Any() && IntervencionVM.CuerpoSalida != null && IntervencionVM.CuerpoSalida.Any())
+            @if (IntervencionVM.Moviles.Any() && IntervencionVM.Bomberos.Any())
             {
-                <BomberosMovil BomberosSalidas="@IntervencionVM.CuerpoSalida" MovilesQueSalieron="@IntervencionVM.movilesSalida"></BomberosMovil>
+                <BomberosMovil BomberosSalidas="@IntervencionVM.Bomberos" MovilesQueSalieron="@IntervencionVM.Moviles"></BomberosMovil>
             }
         </div>
         <div>
-            @if (IntervencionVM.movilesSalida != null && IntervencionVM.movilesSalida.Any())
+            @if (IntervencionVM.Moviles.Any())
             {
-                <TablaMoviles movilesSalida="@IntervencionVM.movilesSalida"></TablaMoviles>
+                <TablaMoviles movilesSalida="@IntervencionVM.Moviles"></TablaMoviles>
             }
         </div>
     </div>
@@ -353,7 +347,7 @@
                 C) Heridos Y Fallecidos
             </p>
         </div>
-        @if (IntervencionVM.Damnificados != null && IntervencionVM.Damnificados.Any())
+        @if (IntervencionVM.Damnificados.Any())
         {
             <div class="sec3-contenedor">
                 <TablaDamnificados Damnificados="@IntervencionVM.Damnificados"></TablaDamnificados>
@@ -419,227 +413,20 @@
     [Parameter]
     public bool? ConCroquis { get; set; }
 
-    public class IntervencionViewModel
-    {
-        public DateTime Fecha { get; set; }
-        public string FechaImprimir => Fecha.ToString("d");
-
-        public string DiaDeLaSemana
-        {
-            get
-            {
-                var diaSemana = Fecha.ToString("dddd", new CultureInfo("es-ES"));
-                return char.ToUpper(diaSemana[0]) + diaSemana.Substring(1);
-            }
-        }
-
-        public string? DetallesSalida { get; set; }
-
-        public string? AvisadoPor { get; set; }
-
-        public string? TipoServicio { get; set; }
-
-        public string? HoraSalida { get; set; }
-
-        public string? HoraLlegada { get; set; }
-
-        public string? NombreConfecciono { get; set; }
-
-        public string? ApellidoConfecciono { get; set; }
-
-        public string Confecciono
-        {
-            get { return ApellidoConfecciono + ", " + NombreConfecciono; }
-        }
-
-        public string GraduadoCargo
-        {
-            get { return ApellidoConfecciono + ", " + GraduadoNombre; }
-        }
-
-        //Rangos Graduado - Confecciono (Modificar luego)
-        public string? ConfeccionoRango { get; set; }
-        public string? GraduadoRango { get; set; }
-
-        public string? GraduadoNombre { get; set; }
-
-        public string? GraduadoApellido { get; set; }
-
-        public int NumeroParte { get; set; }
-        public int AnioSalida { get; set; }
-
-        public string? Recepcionista { get; set; }
-
-        public TipoCausaIncendio? Causa { get; set; }
-
-        public TipoZona Zona { get; set; }
-
-        public string? Lugar { get; set; }
-
-        public List<MovilSalida>? movilesSalida { get; set; }
-
-        public string? Direccion { get; set; }
-
-        public List<BomberoSalida>? CuerpoSalida { get; set; }
-
-        public List<DamnificadoSalida>? Damnificados { get; set; }
-
-        public string? TipoSalida { get; set; }
-
-        public TipoIncendioTecho? TipoTecho { get; set; }
-
-        public TipoIncendioAbertura? TipoAbertura { get; set; }
-
-        public string? CantidadPisos { get; set; }
-        public string? CantidadPisosAfectados { get; set; }
-
-        //Datos del Seguro
-        public string? SeguroPoliza { get; set; }
-        public string? SeguroCompania { get; set; }
-
-        // Superficie Afectada
-        public string? CantidadDeSuperficie { get; set; } // Cantidad de la superficie afectada
-        public string? UnidadDeSuperficie { get; set; } // Unidad de medida (km, hectárea, etc.)
-
-        // Variable que suma ambas
-        public string? SuperficieTotal
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(CantidadDeSuperficie) || string.IsNullOrEmpty(UnidadDeSuperficie))
-                {
-                    return null;
-                }
-                return $"{CantidadDeSuperficie} {UnidadDeSuperficie}";
-            }
-        }
-    }
-
-    BomberosDbContext Context { get; set; }
-
-    IntervencionViewModel IntervencionVM { get; set; } = new();
-
-    private Task Init()
-    {
-        Context = DbFactory.CreateDbContext();
-        IntervencionVM = new();
-        return Task.CompletedTask;
-    }
-
-    private async Task<Salida?> CargarSalida()
-    {
-        var salida = await Context.Set<Salida>()
-        .Include(s => s.Moviles)  // Incluye la relación con MovilesSalida
-          .ThenInclude(ms => ms.Movil)  // Incluye los detalles de cada Movil en MovilesSalida
-        .Include(s => s.Moviles)  // Incluye nuevamente la relación con MovilesSalida
-          .ThenInclude(ms => ms.Chofer)  // Incluye los detalles del Bombero en MovilesSalida
-        .Include(s => s.CuerpoParticipante)  // Incluye la relación con BomberosSalida
-          .ThenInclude(bs => bs.Bombero)  // Incluye los detalles de Bombero en BomberosSalida
-        .Include(s => s.CuerpoParticipante)  // Incluye nuevamente la relación con BomberosSalida
-          .ThenInclude(bs => bs.MovilAsignado)  // Incluye los detalles del MovilAsignado en BomberosSalida
-        .Include(s => s.Damnificados)
-        .Include(s => s.Seguro)
-        .SingleOrDefaultAsync(s => s.NumeroParte == NumeroParte && s.AnioNumeroParte == AnioSalida);
-
-        return salida;
-    }
+    SalidaParaImprimir IntervencionVM { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
-        await Init();
-        await CargarIntervencion();
-    }
-
-    public async Task CargarIntervencion()
-    {
-        Salida? salida = await CargarSalida();
-
-        if (salida != null)
+        try
         {
-            var quienlleno = await Context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == salida.QuienLlenoId);
-            var encargado = await Context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == salida.EncargadoId);
-
-            string nombreObjeto = salida.GetType().Name;
-            IntervencionVM.TipoSalida = Regex.Replace(nombreObjeto, "(?<!^)([A-Z])", " $1");
-
-            IntervencionVM.Fecha = salida.HoraSalida.Date;
-            IntervencionVM.HoraSalida = salida.HoraSalida.ToString(@"HH\:mm\:ss");
-            IntervencionVM.HoraLlegada = salida.HoraLlegada.ToString(@"HH\:mm\:ss");
-            IntervencionVM.AvisadoPor = salida.NombreSolicitante + "," + salida.ApellidoSolicitante;
-            IntervencionVM.NombreConfecciono = quienlleno.Usuario.Nombre;
-            IntervencionVM.ApellidoConfecciono = quienlleno.Usuario.Apellido;
-            IntervencionVM.ConfeccionoRango = quienlleno.Grado.ToString();
-            IntervencionVM.GraduadoNombre = encargado.Usuario.Nombre;
-            IntervencionVM.GraduadoApellido = encargado.Usuario.Apellido;
-            IntervencionVM.GraduadoRango = quienlleno.Grado.ToString();
-            IntervencionVM.NumeroParte = salida.NumeroParte;
-            IntervencionVM.AnioSalida = salida.AnioNumeroParte;
-            IntervencionVM.Recepcionista = salida.NombreYApellidoReceptor ?? "No se registro recepcionista.";
-            IntervencionVM.TipoServicio = "" + salida.TipoServicio;
-            IntervencionVM.Direccion = salida.Direccion ?? "Dirección Desconocida";
-            IntervencionVM.DetallesSalida = salida.Descripcion;
-
-            if (salida.Seguro != null)
-            {
-                IntervencionVM.SeguroCompania = salida.Seguro.CompañiaAseguradora;
-            }
-
-            if (salida is Incendio incendio)
-            {
-                IntervencionVM.Causa = incendio.SuperficieAfectadaCausa;
-                IntervencionVM.TipoAbertura = incendio.TipoAbertura;
-                IntervencionVM.TipoTecho = incendio.TipoTecho;
-                IntervencionVM.CantidadPisos = incendio.CantidadPisos != null ? incendio.CantidadPisos.ToString() : null;
-                IntervencionVM.CantidadPisosAfectados = incendio.PisoAfectado != null ? incendio.PisoAfectado.ToString() : null;
-
-                //Superficie
-                int superficie;
-                if (int.TryParse(incendio.DetalleSuperficieAfectadaIncendio, out superficie))
-                {
-                    IntervencionVM.CantidadDeSuperficie = superficie.ToString();
-                }
-                else
-                {
-                    IntervencionVM.CantidadDeSuperficie = null; // O deja el valor actual sin cambiar
-                }
-                IntervencionVM.UnidadDeSuperficie = incendio.TipoSuperficieAfectada.ToString();
-            }
-
-            if (salida.GetType().GetProperty("TipoLugar") != null)
-            {
-                IntervencionVM.Lugar = "" + (salida as dynamic).TipoLugar;
-            }
-
-            IntervencionVM.Zona = salida.TipoZona;
-
-            if (salida.Moviles != null && salida.Moviles.Any())
-            {
-                IntervencionVM.movilesSalida = salida.Moviles.ToList();
-            }
-            else
-            {
-                IntervencionVM.movilesSalida = new List<MovilSalida>(); // Asignar una lista vacía si no hay elementos
-            }
-
-            if (salida.CuerpoParticipante != null && salida.CuerpoParticipante.Any())
-            {
-                IntervencionVM.CuerpoSalida = salida.CuerpoParticipante.ToList();
-            }
-            else
-            {
-                IntervencionVM.CuerpoSalida = new List<BomberoSalida>(); // Asignar una lista vacía si no hay elementos
-            }
-
-            if (salida.Damnificados != null && salida.Damnificados.Any())
-            {
-                IntervencionVM.Damnificados = salida.Damnificados.ToList();
-            }
+            var resultado = await SalidaService.ObtenerParaImprimirAsync(AnioSalida ?? 0, NumeroParte ?? 0);
+            if (resultado.Valor is { } salida)
+                IntervencionVM = salida;
         }
-    }
-
-    public void Dispose()
-    {
-        Context?.Dispose();
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la planilla de la salida");
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

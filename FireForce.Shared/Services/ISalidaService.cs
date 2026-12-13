@@ -22,6 +22,9 @@ namespace FireForce.Shared.Services
         /// <summary>Los datos de una salida para editarla, con la clase de su tipo de emergencia.</summary>
         Task<Resultado<DatosDeSalida>> ObtenerParaEditarAsync(int anio, int numeroParte);
 
+        /// <summary>Lo que muestra la planilla de intervención impresa.</summary>
+        Task<Resultado<SalidaParaImprimir>> ObtenerParaImprimirAsync(int anio, int numeroParte);
+
         /// <summary>Da de alta una salida. Devuelve su año y número de parte.</summary>
         Task<Resultado<NumeroDeParte>> AgregarAsync(DatosDeSalida datos);
 

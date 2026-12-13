@@ -8,6 +8,8 @@ using FireForce.Shared.Enums;
 using FireForce.Shared.Resultados;
 using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
+using System.Text.RegularExpressions;
+using FireForce.Data.Models.Salidas.Planillas.Incendios;
 using Microsoft.EntityFrameworkCore;
 
 namespace FireForce.Core.Services.Salidas
@@ -90,6 +92,70 @@ namespace FireForce.Core.Services.Salidas
             if (salida is null)
                 return NoEncontrada();
             return Resultado.ConValor(MapeoDeSalidas.ADatos(salida));
+        }
+
+        public async Task<Resultado<SalidaParaImprimir>> ObtenerParaImprimirAsync(int anio, int numeroParte)
+        {
+            await using var context = await _fabrica.CreateDbContextAsync();
+            var salida = await context.Salidas
+                .AsNoTracking()
+                .Include(s => s.Moviles).ThenInclude(m => m.Movil)
+                .Include(s => s.Moviles).ThenInclude(m => m.Chofer)
+                .Include(s => s.CuerpoParticipante).ThenInclude(c => c.Bombero)
+                .Include(s => s.Damnificados)
+                .Include(s => s.Seguro)
+                .SingleOrDefaultAsync(s => s.NumeroParte == numeroParte && s.AnioNumeroParte == anio);
+            if (salida is null)
+                return NoEncontrada();
+
+            var quienLleno = await context.Bomberos.AsNoTracking().SingleOrDefaultAsync(b => b.FichaId == salida.QuienLlenoId);
+            var encargado = await context.Bomberos.AsNoTracking().SingleOrDefaultAsync(b => b.FichaId == salida.EncargadoId);
+            var incendio = salida as Incendio;
+
+            // La superficie se imprime solo si el detalle es un número, como antes.
+            string? cantidadDeSuperficie = incendio is not null && int.TryParse(incendio.DetalleSuperficieAfectadaIncendio, out var superficie)
+                ? superficie.ToString()
+                : null;
+
+            return Resultado.ConValor(new SalidaParaImprimir
+            {
+                NumeroParte = salida.NumeroParte,
+                AnioSalida = salida.AnioNumeroParte,
+                TipoSalida = Regex.Replace(salida.GetType().Name, "(?<!^)([A-Z])", " $1"),
+                Fecha = salida.HoraSalida.Date,
+                HoraSalida = salida.HoraSalida.ToString(@"HH\:mm\:ss"),
+                HoraLlegada = salida.HoraLlegada.ToString(@"HH\:mm\:ss"),
+                AvisadoPor = salida.NombreSolicitante + "," + salida.ApellidoSolicitante,
+                NombreConfecciono = quienLleno?.Usuario.Nombre,
+                ApellidoConfecciono = quienLleno?.Usuario.Apellido,
+                ConfeccionoRango = quienLleno?.Grado.ToString(),
+                GraduadoNombre = encargado?.Usuario.Nombre,
+                GraduadoApellido = encargado?.Usuario.Apellido,
+                GraduadoRango = quienLleno?.Grado.ToString(),
+                Recepcionista = salida.NombreYApellidoReceptor ?? "No se registro recepcionista.",
+                TipoServicio = "" + salida.TipoServicio,
+                Direccion = salida.Direccion ?? "Dirección Desconocida",
+                DetallesSalida = salida.Descripcion,
+                SeguroCompania = salida.Seguro?.CompañiaAseguradora,
+                Causa = incendio?.SuperficieAfectadaCausa,
+                TipoAbertura = incendio?.TipoAbertura,
+                TipoTecho = incendio?.TipoTecho,
+                CantidadPisos = incendio?.CantidadPisos?.ToString(),
+                CantidadPisosAfectados = incendio?.PisoAfectado?.ToString(),
+                CantidadDeSuperficie = cantidadDeSuperficie,
+                UnidadDeSuperficie = incendio?.TipoSuperficieAfectada.ToString(),
+                Lugar = salida.GetType().GetProperty("TipoLugar") is { } tipoLugar ? "" + tipoLugar.GetValue(salida) : null,
+                Zona = salida.TipoZona,
+                Moviles = salida.Moviles
+                    .Select(m => new MovilParaImprimir(m.MovilId, m.Movil?.NumeroMovil, m.KmLlegada, $"{m.Chofer?.Usuario.Apellido}, {m.Chofer?.Usuario.Nombre}"))
+                    .ToList(),
+                Bomberos = salida.CuerpoParticipante
+                    .Select(c => new BomberoParaImprimir(c.Grado, c.Bombero?.Usuario.Apellido, c.Bombero?.Usuario.Nombre, c.MovilId))
+                    .ToList(),
+                Damnificados = salida.Damnificados
+                    .Select(d => new DamnificadoParaImprimir(d.Apellido, d.Nombre, d.Documento, d.Sexo, d.Edad, d.Estado))
+                    .ToList()
+            });
         }
 
         public async Task<Resultado<NumeroDeParte>> AgregarAsync(DatosDeSalida datos)
