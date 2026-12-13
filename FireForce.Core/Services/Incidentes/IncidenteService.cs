@@ -265,6 +265,9 @@ namespace FireForce.Core.Services.Incidentes
                 return invalido;
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            // Quién actúa se averigua antes de bloquear: esa consulta usa otra conexión, y la fila del
+            // incidente no tiene que quedar bloqueada mientras tanto.
+            var actuante = await ObtenerActuanteAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
             // Con la fila del incidente bloqueada, nadie lo resuelve, lo deriva ni le cambia una
@@ -281,7 +284,7 @@ namespace FireForce.Core.Services.Incidentes
                 .FirstAsync();
 
             var encargadoId = incidente.EncargadoVigente;
-            if (await ExigirEncargadoAsync(encargadoId, aprobar ? "aprobar el incidente" : "rechazar el incidente") is { } sinPermiso)
+            if (ExigirEncargado(actuante, encargadoId, aprobar ? "aprobar el incidente" : "rechazar el incidente") is { } sinPermiso)
                 return sinPermiso;
 
             var abiertas = await context.Tareas.CountAsync(t => t.IncidenteId == incidenteId
@@ -339,6 +342,9 @@ namespace FireForce.Core.Services.Incidentes
                 return invalido;
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            // Quién actúa se averigua antes de bloquear: esa consulta usa otra conexión, y la fila del
+            // incidente no tiene que quedar bloqueada mientras tanto.
+            var actuante = await ObtenerActuanteAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
             var estado = await BloquearIncidenteAsync(context, incidenteId);
@@ -371,7 +377,7 @@ namespace FireForce.Core.Services.Incidentes
                         "La tarea que se quiere derivar no pertenece a este incidente.");
 
                 autorId = encargadoDeLaTarea.Value;
-                if (await ExigirEncargadoAsync(autorId, "derivar esta tarea") is { } sinPermiso)
+                if (ExigirEncargado(actuante, autorId, "derivar esta tarea") is { } sinPermiso)
                     return sinPermiso;
             }
             else
@@ -379,7 +385,7 @@ namespace FireForce.Core.Services.Incidentes
                 autorId = await ConsultarCabeceras(context.Incidentes.AsNoTracking().Where(i => i.Id == incidenteId))
                     .Select(c => c.EncargadoVigente)
                     .FirstAsync();
-                if (await ExigirEncargadoAsync(autorId, "derivar el incidente") is { } sinPermiso)
+                if (ExigirEncargado(actuante, autorId, "derivar el incidente") is { } sinPermiso)
                     return sinPermiso;
             }
 
@@ -440,6 +446,9 @@ namespace FireForce.Core.Services.Incidentes
             if (incidenteId is null)
                 return TareaNoEncontrada();
 
+            // Quién actúa se averigua antes de bloquear: esa consulta usa otra conexión, y la fila del
+            // incidente no tiene que quedar bloqueada mientras tanto.
+            var actuante = await ObtenerActuanteAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
             // Primero el incidente y después la tarea, en el mismo orden que aprobar y derivar.
@@ -457,7 +466,7 @@ namespace FireForce.Core.Services.Incidentes
             if (tarea is null)
                 return TareaNoEncontrada();
 
-            if (await ExigirEncargadoAsync(tarea.EncargadoActual, "cambiar el estado de esta tarea") is { } sinPermiso)
+            if (ExigirEncargado(actuante, tarea.EncargadoActual, "cambiar el estado de esta tarea") is { } sinPermiso)
                 return sinPermiso;
 
             if (tarea.Estado == datos.Estado)
@@ -570,9 +579,8 @@ namespace FireForce.Core.Services.Incidentes
         /// corta la operación. La pantalla oculta las acciones a quien no corresponde, pero la
         /// autoridad es este servicio.
         /// </summary>
-        private async Task<Problema?> ExigirEncargadoAsync(int encargadoId, string accion)
+        private static Problema? ExigirEncargado(Actuante? actuante, int encargadoId, string accion)
         {
-            var actuante = await ObtenerActuanteAsync();
             return actuante is not null && actuante.Fichas.Contains(encargadoId)
                 ? null
                 : Problema.SinPermiso(CodigosDeIncidentes.NoEsEncargado, $"Solo el encargado puede {accion}.");
