@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Entorno de desarrollo por sesión: cada worktree levanta la app en su puerto y contra su propia
 copia de la base de trabajo.
@@ -13,6 +13,10 @@ Comandos:
   crear <nombre>                 Copia bomberos2 en bomberos2_<nombre>.
   levantar <nombre> -Puerto <n>  Levanta la app de este worktree en http://localhost:<n> contra
                                  bomberos2_<nombre>. Queda en primer plano hasta que se detiene.
+                                 En el navegador se entra por http://<nombre>.localhost:<n>, para
+                                 que la sesión de una instancia no pise la de otra.
+  pendientes <nombre>            Corre `dotnet ef migrations has-pending-model-changes` contra
+                                 bomberos2_<nombre>.
   borrar <nombre>                Borra bomberos2_<nombre>.
   listar                         Muestra las bases bomberos2 y sus copias.
   restaurar -Archivo <dump.sql>  Crea bomberos2 desde un dump de mysqldump. Con -Reemplazar,
@@ -25,7 +29,7 @@ Comandos:
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('crear', 'levantar', 'borrar', 'listar', 'restaurar')]
+    [ValidateSet('crear', 'levantar', 'pendientes', 'borrar', 'listar', 'restaurar')]
     [string]$Comando,
 
     [Parameter(Position = 1)]
@@ -200,5 +204,18 @@ switch ($Comando) {
         $env:ASPNETCORE_URLS = "http://localhost:$Puerto"
         Write-Host "Levantando $Raiz contra $base en http://$Nombre.localhost:$Puerto"
         dotnet run --project $ProyectoHost --no-launch-profile
+    }
+
+    'pendientes' {
+        $base = Get-BaseDeSesion $Nombre
+        if (-not (Test-Base $base)) { throw "No existe $base. Creala con: sesion.ps1 crear $Nombre" }
+        $env:ConnectionString = Set-BaseEnCadena (Get-CadenaDeConexion) $base
+        $env:ASPNETCORE_ENVIRONMENT = 'Development'
+        Push-Location $Raiz
+        try {
+            dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core
+            if ($LASTEXITCODE -ne 0) { throw "El modelo tiene cambios sin migración, o el comando falló (código $LASTEXITCODE)." }
+        }
+        finally { Pop-Location }
     }
 }
