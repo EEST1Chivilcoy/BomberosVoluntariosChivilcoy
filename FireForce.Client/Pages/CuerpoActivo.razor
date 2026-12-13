@@ -124,6 +124,20 @@
     private const string ClaveDeEstado = "cuerpo-activo";
     private PersistingComponentStateSubscription suscripcion;
 
+    /// <summary>
+    /// Lo que viaja del primer render al circuito. Los aspirantes también están en el cuerpo
+    /// activo: viajan como posiciones en esa lista, para no mandar dos veces a las mismas personas.
+    /// </summary>
+    public sealed record EstadoDeLaPagina(PersonalDelSitioPublico Personal, int[] Aspirantes);
+
+    /// <summary>
+    /// Largo máximo, en caracteres de JSON, del estado que viaja con la página. El navegador lo
+    /// devuelve al conectar el circuito, protegido y en base64 (casi el doble de largo), dentro de
+    /// un mensaje que no puede pasar de 32 KB: si lo pasa, el circuito se cae y la página deja de
+    /// responder. Con más datos no se manda, y el circuito vuelve a consultar la base.
+    /// </summary>
+    private const int LargoMaximoDelEstado = 14_000;
+
     protected override async Task OnInitializedAsync()
     {
         // La página se renderiza dos veces: una en el servidor, para mandar el HTML, y otra al
@@ -131,14 +145,15 @@
         // vuelve a consultar la base ni reemplaza la lista por "Cargando…" durante un instante.
         suscripcion = EstadoPersistido.RegisterOnPersisting(() =>
         {
-            if (!error)
-                EstadoPersistido.PersistAsJson(ClaveDeEstado, personal);
+            if (!error && EstadoParaGuardar() is { } estado)
+                EstadoPersistido.PersistAsJson(ClaveDeEstado, estado);
             return Task.CompletedTask;
         });
 
-        if (EstadoPersistido.TryTakeFromJson<PersonalDelSitioPublico>(ClaveDeEstado, out var guardado) && guardado is not null)
+        if (EstadoPersistido.TryTakeFromJson<EstadoDeLaPagina>(ClaveDeEstado, out var guardado) && guardado is not null)
         {
-            personal = guardado;
+            var activos = guardado.Personal.CuerpoActivo;
+            personal = guardado.Personal with { Aspirantes = guardado.Aspirantes.Select(i => activos[i]).ToList() };
             cargando = false;
             return;
         }
@@ -160,6 +175,33 @@
     }
 
     public void Dispose() => suscripcion.Dispose();
+
+    /// <summary>El estado que viaja con la página, o <c>null</c> si es demasiado largo.</summary>
+    private EstadoDeLaPagina? EstadoParaGuardar()
+    {
+        // Cada aspirante toma la primera posición igual que todavía no usó otro: dos personas
+        // con los mismos datos visibles no terminan en la misma.
+        var activos = personal.CuerpoActivo;
+        var usadas = new bool[activos.Count];
+        var posiciones = new int[personal.Aspirantes.Count];
+        for (var a = 0; a < posiciones.Length; a++)
+        {
+            posiciones[a] = -1;
+            for (var i = 0; i < activos.Count && posiciones[a] < 0; i++)
+            {
+                if (!usadas[i] && activos[i] == personal.Aspirantes[a])
+                {
+                    usadas[i] = true;
+                    posiciones[a] = i;
+                }
+            }
+            if (posiciones[a] < 0)
+                return null;
+        }
+
+        var estado = new EstadoDeLaPagina(personal with { Aspirantes = Array.Empty<PersonaDelSitioPublico>() }, posiciones);
+        return System.Text.Json.JsonSerializer.Serialize(estado).Length <= LargoMaximoDelEstado ? estado : null;
+    }
 
     private IReadOnlyList<PersonaDelSitioPublico> Lista(Categoria categoria) => categoria switch
     {
