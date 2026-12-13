@@ -48,7 +48,8 @@
                 Responsive
                 Size="TableSize.Small"
                 PageSize="5"
-                HidePagination="@(PagosPendientes.Count > 5)"
+                @bind-PageIndex="_paginaActual"
+                HidePagination="@(PagosPendientes.Count <= 5)"
                 ScrollX="600px">
 
                     <ColumnDefinitions Context="pago">
@@ -235,6 +236,7 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
     private IReadOnlyList<PagoParaLista> PagosPendientes = Array.Empty<PagoParaLista>();
 
     private bool _loading = false;
+    private int _paginaActual = 1;
     private bool _aprobando = false;
     private bool _modalRechazoVisible = false;
     private PagoParaLista? _pagoParaRechazar;
@@ -253,6 +255,7 @@ WrapClassName="modal-abm modal-rechazo modal-rechazar-pago">
         try
         {
             PagosPendientes = await PagoService.ObtenerPendientesAsync();
+            _paginaActual = 1;
         }
         catch (Exception ex)
         {

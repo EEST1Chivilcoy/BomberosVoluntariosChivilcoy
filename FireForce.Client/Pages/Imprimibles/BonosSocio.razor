@@ -547,6 +547,10 @@ else
             var nombreArchivo = $"BonosSocios_Zona{ZonaTexto.Replace(", ", "-")}_{MesTexto}_{AnioSeleccionado}_{FechaHoraArgentina:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("pdfExport.generatePdfFast", "pdf-content", nombreArchivo, "portrait");
         }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo generar el PDF");
+        }
         finally
         {
             IsGenerating = false;
@@ -566,6 +570,10 @@ else
         {
             var nombreArchivo = $"BonosSocios_Zona{ZonaTexto.Replace(", ", "-")}_{MesTexto}_{AnioSeleccionado}_{FechaHoraArgentina:yyyyMMdd_HHmmss}.pdf";
             await JSRuntime.InvokeVoidAsync("pdfExport.generatePdfPreviewFast", "pdf-content", nombreArchivo, "portrait");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo generar la vista previa");
         }
         finally
         {

@@ -67,7 +67,7 @@
                         </div>
 
                         <Button Class="modern-button add-button"
-                                OnClick="@(() => _modalAñadirVisible = true)"
+                                OnClick="AbrirNuevoPago"
                                 Icon="plus"
                                 Size="ButtonSize.Large">
                             Nuevo Pago
@@ -583,6 +583,14 @@
         }
     }
 
+    // Cada pago nuevo arranca de cero: sin los datos ni el error de un intento que se cerró.
+    private void AbrirNuevoPago()
+    {
+        nuevoPago = new DatosDePago();
+        _problema = null;
+        _modalAñadirVisible = true;
+    }
+
     private async Task AddPago()
     {
         if (isLoadingComponent)
@@ -599,6 +607,12 @@
                 _modalAñadirVisible = false;
                 nuevoPago = new DatosDePago();
                 await CargarPagosAsync();
+            }
+            else if (resultado.Problema?.Codigo is CodigosDeSocios.NoEncontrado or CodigosDeSocios.CobradorInexistente)
+            {
+                // El socio o el cobrador se borró mientras tanto: los selectores se recargan sin él.
+                SociosList = await SocioService.ObtenerParaSelectorAsync();
+                CobradoresList = await PagoService.ObtenerCobradoresAsync();
             }
 
             MessageService.Mostrar(resultado, "Pago registrado y enviado para confirmación.");

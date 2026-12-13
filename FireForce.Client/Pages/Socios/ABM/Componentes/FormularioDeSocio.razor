@@ -290,6 +290,25 @@
     private CancellationTokenSource? _searchSecundariaCancellationTokenSource;
     private bool isApiAvailable;
 
+    // La dirección que ya tenía el socio, como opción de cada Select: sin ella, el Select no
+    // encuentra el valor entre sus opciones y se muestra vacío al editar.
+    private Direccion? _direccionGuardada;
+    private Direccion? _direccionSecundariaGuardada;
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrWhiteSpace(Datos.Direccion))
+        {
+            _direccionGuardada = new Direccion { Descripcion = Datos.Direccion };
+            direcciones = new() { _direccionGuardada };
+        }
+        if (!string.IsNullOrWhiteSpace(Datos.DireccionSecundaria))
+        {
+            _direccionSecundariaGuardada = new Direccion { Descripcion = Datos.DireccionSecundaria };
+            direccionesSecundarias = new() { _direccionSecundariaGuardada };
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -336,15 +355,28 @@
 
     private void OnStreetSelected(Direccion selectedStreet)
     {
+        // La dirección guardada no trae coordenadas: elegirla conserva las que ya tenía el socio.
+        if (ReferenceEquals(selectedStreet, _direccionGuardada))
+            return;
+
         if (selectedStreet != null)
         {
             Datos.Latitud = selectedStreet.Lat;
             Datos.Longitud = selectedStreet.Lon;
         }
+        else
+        {
+            Datos.Direccion = null;
+            Datos.Latitud = null;
+            Datos.Longitud = null;
+        }
     }
 
     private void OnStreetSecundariaSelected(Direccion selectedStreet)
     {
+        if (ReferenceEquals(selectedStreet, _direccionSecundariaGuardada))
+            return;
+
         if (selectedStreet != null)
         {
             Datos.LatitudSecundaria = selectedStreet.Lat;
