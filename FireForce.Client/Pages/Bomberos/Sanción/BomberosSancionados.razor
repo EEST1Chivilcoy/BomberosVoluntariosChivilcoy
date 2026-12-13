@@ -1,13 +1,8 @@
-﻿@implements IDisposable
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService message
-@page "/fire-force/bomberos/sancionados"
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-
-@using Microsoft.AspNetCore.Authorization
+﻿@page "/fire-force/bomberos/sancionados"
 @attribute [Authorize(Policy = "AdminOnly")]
+@using FireForce.Shared.DTOs.Sanciones
+@using FireForce.Shared.Services
+@inject ISancionService SancionService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -30,7 +25,7 @@
                 </div>
                 <div class="actions-row">
                     <Button Class="modern-button add-button"
-                            OnClick="() => _visibleCargar = true"
+                            OnClick="() => modalVisible = true"
                             Icon="plus"
                             Size="ButtonSize.Large">
                         Nueva Sanción
@@ -38,57 +33,66 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="sancionesVM"
+                <Table DataSource="sanciones"
+                       TItem="SancionResumen"
                        PageSize="10"
                        Responsive
-                       TItem="SancionViewModel"
-                       Loading="false"
+                       Loading="cargando"
                        ScrollX="800px">
                     <ColumnDefinitions Context="sancion">
                         <PropertyColumn Title="👤 Sancionado"
-                                        Property="s => s.Sancionado"
+                                        Property="s => s.ApellidoYNombre"
                                         Sortable
                                         Width="200px"
-                                        Fixed="ColumnFixPlacement.Left">
-                        </PropertyColumn>
+                                        Fixed="ColumnFixPlacement.Left" />
+                        <PropertyColumn Title="🆔 Legajo"
+                                        Property="s => s.NumeroLegajo"
+                                        Sortable
+                                        Width="100px" />
                         <PropertyColumn Title="📅 Desde"
                                         Property="s => s.FechaDesde"
                                         Sortable
                                         Width="120px">
+                            @sancion.FechaDesde.ToString("dd/MM/yyyy")
                         </PropertyColumn>
                         <PropertyColumn Title="📅 Hasta"
                                         Property="s => s.FechaHasta"
                                         Sortable
                                         Width="120px">
+                            @(sancion.FechaHasta?.ToString("dd/MM/yyyy") ?? "—")
                         </PropertyColumn>
                         <PropertyColumn Title="⏱️ Duración"
-                                        Property="s => s.DiasSancion"
+                                        Property="s => s.Dias"
                                         Sortable
                                         Width="120px">
-                            <Template>
+                            @if (sancion.Dias is int dias)
+                            {
                                 <Tag Color="TagColor.Processing" Style="font-weight:600;">
-                                    <Icon Type="clock-circle" /> @sancion.DiasSancion días
+                                    <Icon Type="clock-circle" /> @dias @(dias == 1 ? "día" : "días")
                                 </Tag>
-                            </Template>
+                            }
+                            else
+                            {
+                                <span>—</span>
+                            }
                         </PropertyColumn>
                         <PropertyColumn Title="🏷️ Tipo"
-                                        Property="s => s.TipoSancion"
+                                        Property="s => s.Tipo"
                                         Sortable
                                         Width="160px">
+                            @sancion.Tipo.GetDisplayName()
                         </PropertyColumn>
                         <PropertyColumn Title="📊 Área"
-                                        Property="s => s.SancionArea"
+                                        Property="s => s.Area"
                                         Sortable
                                         Width="160px">
-
+                            @sancion.Area.GetDisplayName()
                         </PropertyColumn>
                         <PropertyColumn Title="📝 Observaciones"
-                                        Property="s => s.Observaciones"
+                                        Property="s => s.Descripcion"
                                         Sortable
                                         Width="220px"
-                                        Fixed="ColumnFixPlacement.Right">
-
-                        </PropertyColumn>
+                                        Fixed="ColumnFixPlacement.Right" />
                     </ColumnDefinitions>
                 </Table>
             </div>
@@ -96,85 +100,46 @@
     </div>
 </div>
 
-@if (_visibleCargar == true)
+@if (modalVisible)
 {
     <Modal Title="Nueva Sanción"
            Width="@("100%")"
            Style="max-width: 800px;"
            Footer="null"
-           OnCancel="()=> _visibleCargar = false"
-           Visible="@_visibleCargar"
+           OnCancel="() => modalVisible = false"
+           Visible="@modalVisible"
            DestroyOnClose
            Centered
            WrapClassName="modal-abm modal-crear-sancion">
         <div class="modal-content-abm">
-            <AgregarSancion OnClose="OnClose" />
+            <AgregarSancion OnGuardada="AlGuardar" />
         </div>
     </Modal>
 }
 
 @code {
-    List<SancionViewModel> sancionesVM = new();
+    private IReadOnlyList<SancionResumen> sanciones = Array.Empty<SancionResumen>();
+    private bool cargando = true;
+    private bool modalVisible;
 
-    BomberosDbContext Context { get; set; }
-    bool _visibleCargar = false;
+    protected override async Task OnInitializedAsync() => await CargarAsync();
 
-    public class SancionViewModel
+    private async Task CargarAsync()
     {
-        public DateOnly FechaDesde { get; set; }
-        public DateOnly FechaHasta { get; set; }
-        public TipoSancion TipoSancion { get; set; }
-        public AreaSancion SancionArea { get; set; }
-        public Bombero? PersonalSancionado { get; set; }
-        public Bombero? EncargadoArea { get; set; }
-        public int NumeroLegajoEncargado { get; set; }
-        public int NumeroLegajoSancionado { get; set; }
-        public string? Sancionado { get; set; }
-        public string? Observaciones { get; set; }
-
-        public int DiasSancion => (FechaHasta.ToDateTime(TimeOnly.MinValue) - FechaDesde.ToDateTime(TimeOnly.MinValue)).Days + 1;
-    }
-
-
-    public async void OnClose()
-    {
-        _visibleCargar = false;
-        await Init();
-        StateHasChanged();
-    }
-
-    public async Task CargarSanciones()
-    {
-        var sanciones = await Context.Sanciones.ToListAsync();
-        foreach (Sancion s in sanciones)
+        cargando = true;
+        try
         {
-            var bombero = await Context.Bomberos.Where(B => B.FichaId == s.BomberoId).SingleOrDefaultAsync();
-
-            SancionViewModel san = new()
-            {
-                FechaDesde = s.FechaDesde,
-                FechaHasta = s.FechaHasta,
-                PersonalSancionado = bombero,
-                Sancionado = bombero.Usuario.Nombre + " " + bombero.Usuario.Apellido,
-                TipoSancion = s.TipoSancion,
-                SancionArea = s.SacionArea,
-                Observaciones = s.DescripcionSancion
-            };
-            sancionesVM.Add(san);
+            sanciones = await SancionService.ObtenerTodasAsync();
+        }
+        finally
+        {
+            cargando = false;
         }
     }
 
-    protected override async Task OnInitializedAsync()
+    private async Task AlGuardar()
     {
-        await Init();
-    }
-    private async Task Init()
-    {
-        Context = DbFactory.CreateDbContext();
-        await CargarSanciones();
-    }
-    public void Dispose()
-    {
-        Context?.Dispose();
+        modalVisible = false;
+        await CargarAsync();
     }
 }

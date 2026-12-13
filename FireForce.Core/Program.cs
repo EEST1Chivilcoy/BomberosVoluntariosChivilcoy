@@ -12,6 +12,7 @@ using System.Security.Claims;
 using FireForce.Core.Services;
 using FireForce.Core.Services.Cuentas;
 using FireForce.Core.Services.Selectores;
+using FireForce.Core.Services.Sanciones;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
 using FireForce.Shared.Services;
@@ -188,6 +189,7 @@ builder.Services.AddScoped<ISaldoSocioService, SaldoSocioService>();
 builder.Services.AddScoped<IImagenService, ImagenService>();
 builder.Services.AddScoped<IIncidenteService, IncidenteService>();
 builder.Services.AddScoped<ISelectorService, SelectorService>();
+builder.Services.AddScoped<ISancionService, SancionService>();
 builder.Services.AddSingleton<IVersionadorEstaticos, VersionadorEstaticos>();
 
 // Configuración de Nominatim (externalizada para poder cambiar de proveedor)
