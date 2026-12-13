@@ -83,7 +83,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Chico** |
 | Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | Mediano |
 | Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
-| Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | Mediano |
+| Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | **Hecho** (tanda 2) |
 | Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | Mediano |
 | Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
 | Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | Mediano |
@@ -178,7 +178,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 
 - `SancionService` y `AnimalService`: sin registrar y sin referencias.
 - `Salidas/Components/Seguro.razor` y `Deposito/MaterialesVista.razor` (ruta que nadie enlaza).
-- `Data/ViewModels/Personal/ComunicacionViewModel.cs`.
+- `Data/ViewModels/Personal/ComunicacionViewModel.cs` (borrado en la tanda 2).
 - `IImagenService` inyectado sin uso en `BomberoService`, `CobradorService` y `ComisionDirectivaService`.
 - Métodos sin llamadores en `PagoService`, `SaldoSocioService`, `EquipoAutonomoService` y `BomberoService` (`CambiarEstado`, `BorrarBombero`).
 
@@ -217,6 +217,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Sanciones y Ascensos:** ¿se puede sancionar o ascender a un bombero que está de baja, en reserva o fallecido? Mientras tanto, los formularios muestran a todos los bomberos.
 - **Sanciones:** ¿una sanción de tipo Baja sobre un bombero fallecido tiene sentido, o se rechaza? Mientras tanto, se registra sin cambiar su estado.
 - **Ascensos:** ¿la fecha de un ascenso puede ser anterior a la del ascenso anterior del mismo bombero? Mientras tanto, no se controla.
+- **Comunicaciones:** ¿un equipo que no está activo (en reparación, de baja o en stock) puede seguir asignado a un bombero o a un móvil? Hay equipos en reparación asignados. Mientras tanto, la pantalla ofrece asignar solo un equipo activo, pero conserva y muestra la asignación de los demás.
 - **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
