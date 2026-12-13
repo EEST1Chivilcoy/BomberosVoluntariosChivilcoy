@@ -26,12 +26,12 @@ namespace FireForce.Core.Services.Ascensos
         }
 
         /// <summary>
-        /// El grado inmediatamente superior, o <c>null</c> si ya es el más alto. En
-        /// <see cref="EscalafonJerarquico"/> el número más chico es el grado más alto y los valores
-        /// son consecutivos.
+        /// El grado inmediatamente superior, o <c>null</c> si ya es el más alto o si el grado no
+        /// existe en el escalafón. En <see cref="EscalafonJerarquico"/> el número más chico es el
+        /// grado más alto y los valores son consecutivos.
         /// </summary>
         private static EscalafonJerarquico? GradoSiguiente(EscalafonJerarquico grado) =>
-            grado == EscalafonJerarquico.Jefe ? null : grado - 1;
+            grado is > EscalafonJerarquico.Jefe and <= EscalafonJerarquico.Aspirante ? grado - 1 : null;
 
         public async Task<IReadOnlyList<AscensoResumen>> ObtenerTodosAsync()
         {
@@ -85,12 +85,17 @@ namespace FireForce.Core.Services.Ascensos
                 .IgnoreAutoIncludes()
                 .SingleOrDefaultAsync(b => b.FichaId == datos.BomberoId);
             if (bombero is null)
-                return Problema.ReglaDeNegocio("ascensos.bombero-inexistente", "El bombero elegido ya no existe.", nameof(NuevoAscenso.BomberoId));
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.BomberoInexistente, "El bombero elegido ya no existe.", nameof(NuevoAscenso.BomberoId));
 
             // El grado se lee de la base: el de la pantalla puede ser de antes de otro ascenso.
             var gradoAnterior = bombero.Grado;
+            if (!Enum.IsDefined(gradoAnterior))
+                return Problema.ReglaDeNegocio("ascensos.grado-invalido",
+                    "El bombero tiene cargado un grado que no existe en el escalafón: no se puede calcular su ascenso.",
+                    nameof(NuevoAscenso.BomberoId));
+
             if (GradoSiguiente(gradoAnterior) is not { } gradoSiguiente)
-                return Problema.ReglaDeNegocio("ascensos.grado-maximo", "El bombero ya tiene el grado más alto.", nameof(NuevoAscenso.BomberoId));
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.GradoMaximo, "El bombero ya tiene el grado más alto.", nameof(NuevoAscenso.BomberoId));
 
             if (datos.GradoNuevo != gradoSiguiente)
                 return Problema.Conflicto(CodigosDeAscensos.GradoCambiado,
@@ -112,6 +117,7 @@ namespace FireForce.Core.Services.Ascensos
             // siendo el que se leyó: si otro ascenso lo cambió mientras tanto, no se guarda nada.
             await using var transaccion = await context.Database.BeginTransactionAsync();
             var actualizados = await context.Bomberos
+                .IgnoreAutoIncludes()
                 .Where(b => b.FichaId == bombero.FichaId && b.Grado == gradoAnterior)
                 .ExecuteUpdateAsync(s => s.SetProperty(b => b.Grado, gradoSiguiente));
             if (actualizados == 0)

@@ -117,7 +117,7 @@
             problema = resultado.Problema;
             if (resultado.Exitoso)
                 await OnGuardado.InvokeAsync();
-            else if (resultado.Problema?.Codigo == CodigosDeAscensos.GradoCambiado)
+            else if (CodigosDeAscensos.PorDatosViejos(resultado.Problema?.Codigo))
                 await ActualizarGradosAsync();
             Mensajes.Mostrar(resultado, "Ascenso registrado.");
         }

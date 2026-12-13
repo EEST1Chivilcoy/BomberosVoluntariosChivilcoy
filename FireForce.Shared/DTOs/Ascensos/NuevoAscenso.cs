@@ -11,6 +11,16 @@ namespace FireForce.Shared.DTOs.Ascensos
         /// registrado mientras tanto).
         /// </summary>
         public const string GradoCambiado = "ascensos.grado-cambiado";
+
+        /// <summary>El bombero ya tiene el grado más alto: pudo ascender mientras el formulario estaba abierto.</summary>
+        public const string GradoMaximo = "ascensos.grado-maximo";
+
+        /// <summary>El bombero elegido ya no existe: pudo borrarse mientras el formulario estaba abierto.</summary>
+        public const string BomberoInexistente = "ascensos.bombero-inexistente";
+
+        /// <summary>Los problemas que se deben a una lista de bomberos cargada antes de un cambio.</summary>
+        public static bool PorDatosViejos(string? codigo) =>
+            codigo is GradoCambiado or GradoMaximo or BomberoInexistente;
     }
 
     /// <summary>
@@ -29,6 +39,7 @@ namespace FireForce.Shared.DTOs.Ascensos
         /// formulario abierto desde antes no asciende dos veces.
         /// </summary>
         [Required(ErrorMessage = "Elegí un bombero que pueda ascender.")]
+        [EnumDataType(typeof(EscalafonJerarquico), ErrorMessage = "El grado no existe en el escalafón.")]
         public EscalafonJerarquico? GradoNuevo { get; set; }
 
         [Required(ErrorMessage = "Ingresá la fecha del ascenso.")]
