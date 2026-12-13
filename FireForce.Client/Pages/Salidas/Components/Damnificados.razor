@@ -481,7 +481,7 @@
         }
 
         // El selector del conductor trabaja con el número, que acaba de cambiar.
-        foreach (var vehiculo in Model.VehiculosDamnificados)
+        foreach (var vehiculo in Model.VehiculosDamnificados ?? new())
             vehiculo.ConductorId = vehiculo.Conductor?.Numero;
 
         MessageService.Success("Damnificado eliminado correctamente");
