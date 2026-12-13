@@ -1,4 +1,4 @@
-﻿@page "/fire-force/licencias"
+@page "/fire-force/licencias"
 
 @using AntDesign.TableModels
 @using FireForce.Client.Components
@@ -73,10 +73,12 @@
 
                         <Dropdown Trigger="@(new Trigger[] { Trigger.Click })"
                                   Placement="Placement.BottomRight"
+                                  Visible="pendientesVisibles"
+                                  VisibleChanged="@(visible => pendientesVisibles = visible)"
                                   Arrow>
                             <Overlay>
                                 <div style="min-width: 520px; max-width: 90vw;">
-                                    <LicenciasAprobar Pendientes="@pendientes" Cargando="@cargando" OnCambio="CargarAsync" />
+                                    <LicenciasAprobar Pendientes="@pendientes" Cargando="@cargando" OnCambio="CargarAsync" OnRechazar="AbrirRechazo" />
                                 </div>
                             </Overlay>
                             <ChildContent>
@@ -255,6 +257,8 @@
     </div>
 </Modal>
 
+<RechazarLicencia Licencia="@licenciaParaRechazar" @bind-Visible="rechazoVisible" OnCambio="CargarAsync" />
+
 @* Detalle de una licencia *@
 <Modal @bind-Visible="modalDetalleVisible"
        Title="@($"📋 Detalle de Licencia - {licenciaSeleccionada?.ApellidoYNombre}")"
@@ -365,6 +369,9 @@
     private Problema? problema;
     private bool guardando;
     private LicenciaParaLista? licenciaSeleccionada;
+    private bool pendientesVisibles;
+    private bool rechazoVisible;
+    private LicenciaParaLista? licenciaParaRechazar;
 
     private string? LegajoElegido => bomberos.FirstOrDefault(b => b.Id == nuevaLicencia.BomberoId)?.NumeroLegajo.ToString();
 
@@ -427,6 +434,14 @@
         nuevaLicencia = new();
         problema = null;
         modalAltaVisible = true;
+    }
+
+    private void AbrirRechazo(LicenciaParaLista licencia)
+    {
+        // El desplegable de pendientes se cierra: si no, queda por encima del modal.
+        pendientesVisibles = false;
+        licenciaParaRechazar = licencia;
+        rechazoVisible = true;
     }
 
     private async Task GuardarAsync(EditContext _)

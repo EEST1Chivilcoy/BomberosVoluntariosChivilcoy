@@ -1,6 +1,4 @@
-﻿@using FireForce.Client.Components
 @using FireForce.Shared.DTOs.Licencias
-@using FireForce.Shared.Resultados
 @using FireForce.Shared.Services
 @using Microsoft.Extensions.Logging
 @inject ILicenciaService LicenciaService
@@ -134,105 +132,6 @@
     </div>
 </div>
 
-@* Rechazo de una licencia, con su motivo *@
-<Modal @bind-Visible="modalRechazoVisible"
-       Title="❌ Rechazar Licencia"
-       Width="@("90%")"
-       Style="max-width: 900px;"
-       Footer="null"
-       DestroyOnClose
-       Centered
-       WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
-    <div class="modal-rechazo-content">
-        @if (licenciaParaRechazar is { } licencia)
-        {
-            <div class="rechazo-info-card">
-                <div class="rechazo-info-title">
-                    📋 Información de la Licencia a Rechazar
-                </div>
-
-                <Row Gutter="12">
-                    <AntDesign.Col Xs="24" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">👤 Bombero</span>
-                            <div class="rechazo-info-value">@licencia.ApellidoYNombre</div>
-                        </div>
-                    </AntDesign.Col>
-
-                    <AntDesign.Col Xs="12" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">📋 Legajo</span>
-                            <div class="rechazo-info-value">@licencia.NumeroLegajo</div>
-                        </div>
-                    </AntDesign.Col>
-
-                    <AntDesign.Col Xs="24" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">🏷️ Tipo</span>
-                            <div class="rechazo-info-value">@licencia.TipoParaMostrar</div>
-                        </div>
-                    </AntDesign.Col>
-
-                    <AntDesign.Col Xs="12" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">⏱️ Duración</span>
-                            <div class="rechazo-info-value">@licencia.Dias días</div>
-                        </div>
-                    </AntDesign.Col>
-
-                    <AntDesign.Col Xs="12" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">📅 Desde</span>
-                            <div class="rechazo-info-value">@licencia.Desde.ToString("dd/MM/yyyy")</div>
-                        </div>
-                    </AntDesign.Col>
-
-                    <AntDesign.Col Xs="12" Sm="12" Md="8">
-                        <div class="rechazo-info-item">
-                            <span class="rechazo-info-label">📅 Hasta</span>
-                            <div class="rechazo-info-value">@licencia.Hasta.ToString("dd/MM/yyyy")</div>
-                        </div>
-                    </AntDesign.Col>
-                </Row>
-            </div>
-
-            <Form Model="rechazo"
-                  Layout="FormLayout.Vertical"
-                  ValidateOnChange
-                  OnFinish="RechazarAsync"
-                  Loading="procesando">
-                <ErroresDelServicio Problema="@problema" />
-                <FormItem Label="📝 Motivo del rechazo" Class="reason-form-item">
-                    <TextArea @bind-Value="context.Motivo"
-                              Placeholder="Ingresá el motivo detallado por el cual se rechaza esta licencia..."
-                              Rows="4"
-                              ShowCount
-                              MaxLength="DatosDeLicencia.LargoMaximoDescripcion"
-                              Class="reason-textarea" />
-                </FormItem>
-                <div style="margin-top: -8px; margin-bottom: 16px; color: #666; font-size: 0.9rem;">
-                    💡 Proporcioná una explicación clara y detallada para que el bombero comprenda la razón del rechazo.
-                </div>
-
-                <Row Gutter="12" Class="button-row-right">
-                    <div class="button-container-right">
-                        <Button Class="btn-confirm-reject"
-                                HtmlType="submit"
-                                Loading="procesando">
-                            ✅ Confirmar Rechazo
-                        </Button>
-
-                        <Button Class="btn-cancel-reject"
-                                OnClick="CerrarRechazo">
-                            ↩️ Cancelar
-                        </Button>
-                    </div>
-                </Row>
-            </Form>
-        }
-    </div>
-</Modal>
-
 @code {
     /// <summary>Las licencias pendientes de aprobación, de la que empieza antes a la que empieza más tarde.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<LicenciaParaLista> Pendientes { get; set; } = Array.Empty<LicenciaParaLista>();
@@ -240,14 +139,15 @@
     /// <summary>Si la pantalla está cargando las licencias.</summary>
     [Parameter] public bool Cargando { get; set; }
 
-    /// <summary>Se invoca cuando se aprobó o se rechazó una licencia, o cuando la lista quedó vieja.</summary>
+    /// <summary>Se invoca cuando se aprobó una licencia, o cuando la lista quedó vieja.</summary>
     [Parameter, EditorRequired] public EventCallback OnCambio { get; set; }
 
-    private bool modalRechazoVisible;
-    private LicenciaParaLista? licenciaParaRechazar;
-    private DatosDeRechazoDeLicencia rechazo = new();
-    private Problema? problema;
+    /// <summary>Se invoca al elegir rechazar una licencia: el motivo lo pide la pantalla.</summary>
+    [Parameter, EditorRequired] public EventCallback<LicenciaParaLista> OnRechazar { get; set; }
+
     private bool procesando;
+
+    private Task AbrirRechazo(LicenciaParaLista licencia) => OnRechazar.InvokeAsync(licencia);
 
     private async Task AprobarAsync(LicenciaParaLista licencia)
     {
@@ -259,7 +159,8 @@
         {
             var resultado = await LicenciaService.AprobarAsync(licencia.Id);
             Mensajes.Mostrar(resultado, $"Se aprobó la licencia de {licencia.ApellidoYNombre}.");
-            if (CambioLaLista(resultado))
+            // Se recarga también si otra persona la resolvió mientras tanto o si ya no existe.
+            if (resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeLicencias.YaResuelta or CodigosDeLicencias.NoEncontrada)
                 await OnCambio.InvokeAsync();
         }
         catch (Exception ex)
@@ -271,52 +172,4 @@
             procesando = false;
         }
     }
-
-    private void AbrirRechazo(LicenciaParaLista licencia)
-    {
-        licenciaParaRechazar = licencia;
-        rechazo = new();
-        problema = null;
-        modalRechazoVisible = true;
-    }
-
-    private void CerrarRechazo()
-    {
-        modalRechazoVisible = false;
-        licenciaParaRechazar = null;
-    }
-
-    private async Task RechazarAsync(EditContext _)
-    {
-        if (procesando || licenciaParaRechazar is not { } licencia)
-            return;
-
-        procesando = true;
-        try
-        {
-            var resultado = await LicenciaService.RechazarAsync(licencia.Id, rechazo);
-            problema = resultado.Problema;
-            Mensajes.Mostrar(resultado, $"Se rechazó la licencia de {licencia.ApellidoYNombre}.");
-            if (CambioLaLista(resultado))
-            {
-                CerrarRechazo();
-                await OnCambio.InvokeAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Mensajes.ErrorInesperado(Logger, ex, "No se pudo rechazar la licencia");
-        }
-        finally
-        {
-            procesando = false;
-        }
-    }
-
-    /// <summary>
-    /// Si hay que recargar la lista: la licencia se resolvió, la resolvió otra persona mientras
-    /// tanto o ya no existe.
-    /// </summary>
-    private static bool CambioLaLista(IResultado resultado) =>
-        resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeLicencias.YaResuelta or CodigosDeLicencias.NoEncontrada;
 }
