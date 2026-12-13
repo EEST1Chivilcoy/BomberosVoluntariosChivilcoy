@@ -46,6 +46,8 @@ namespace FireForce.Core.Services.Imagenes
 
         public async Task GuardarFotoDeUsuarioAsync(int usuarioId, string nombreImagen, string tipoImagen, string base64)
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(usuarioId);
+
             await using var context = await _fabrica.CreateDbContextAsync();
             var foto = await context.Imagen
                 .OfType<ImagenPersonal>()
