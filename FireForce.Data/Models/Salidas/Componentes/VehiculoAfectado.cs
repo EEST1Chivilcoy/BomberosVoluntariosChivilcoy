@@ -7,14 +7,16 @@ namespace FireForce.Data.Models.Salidas.Componentes
     public class VehiculoAfectado  : Vehiculo
     {
         /// <summary>
-        /// Identificador único del seguro asociado al vehículo.
+        /// Salida en la que se registró el vehículo. Es nulable porque la columna la comparten
+        /// todos los vehículos (una sola tabla), pero un vehículo afectado siempre tiene su salida.
         /// </summary>
-        public int? SeguroId { get; set; }
+        public int? SalidaId { get; set; }
+
+        public Planillas.Salida? Salida { get; set; }
 
         /// <summary>
-        /// Objeto que representa el seguro del vehículo.
+        /// Seguro del vehículo, si se conoce. Es el seguro el que apunta al vehículo.
         /// </summary>
-        [ForeignKey(nameof(SeguroId))]
         public SeguroVehiculo? Seguro { get; set; }
 
         /// <summary>

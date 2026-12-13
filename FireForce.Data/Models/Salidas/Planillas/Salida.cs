@@ -115,6 +115,9 @@ namespace FireForce.Data.Models.Salidas.Planillas
 
         public List<DamnificadoSalida> Damnificados { get; set; } = new();
 
+        /// <summary>Vehículos afectados por la emergencia, con o sin ocupantes.</summary>
+        public List<VehiculoAfectado> VehiculosAfectados { get; set; } = new();
+
         public List<AnimalSalida> Animales { get; set; } = new();
 
         public int? SeguroId { get; set; }

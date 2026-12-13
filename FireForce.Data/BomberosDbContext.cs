@@ -245,12 +245,20 @@ namespace FireForce.Data
             // --- Configuración para VehiculoAfectado ---
             modelBuilder.Entity<VehiculoAfectado>(entity =>
             {
-                // Relación Uno a Uno (Opcional): Un vehículo afectado PUEDE tener UN seguro.
+                // Uno a uno: un vehículo afectado puede tener un seguro, que apunta a él y se borra
+                // con él. Antes había además una clave del vehículo al seguro, con la que EF no
+                // podía guardar los dos juntos.
                 entity.HasOne(va => va.Seguro)
-                      .WithOne() // Asumiendo que SeguroVehiculo no tiene navegación inversa
-                      .HasForeignKey<VehiculoAfectado>(va => va.SeguroId)
-                      .IsRequired(false)
-                      .OnDelete(DeleteBehavior.SetNull);
+                      .WithOne(s => s.Vehiculo)
+                      .HasForeignKey<SeguroVehiculo>("VehiculoId")
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                // Muchos a uno: la salida en la que se registró. Se borra con la salida, como sus
+                // damnificados.
+                entity.HasOne(va => va.Salida)
+                      .WithMany(s => s.VehiculosAfectados)
+                      .HasForeignKey(va => va.SalidaId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
             // Relaciónes 1:N (uno a muchos)

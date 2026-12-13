@@ -1,5 +1,6 @@
 using FireForce.Core.Services.Comun;
 using FireForce.Data;
+using FireForce.Data.Models.Personas;
 using FireForce.Data.Models.Salidas.Componentes;
 using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Shared.DTOs.Salidas;
@@ -327,6 +328,8 @@ namespace FireForce.Core.Services.Salidas
                     ?? existente.FuerzasIntervinientes.FirstOrDefault(f => f.Id == dato.FuerzaIntervinienteId && context.Entry(f).State != EntityState.Deleted);
                 fila.FuerzaIntervinienteId = fila.FuerzaInterviniente is { Id: not 0 } enlazada ? enlazada.Id : null;
             });
+            SincronizarVehiculos(context, existente, nueva);
+
             Sincronizar(context, existente.Animales, nueva.Animales, a => a.AnimalSalidaId, (fila, dato) =>
             {
                 fila.Tipo = dato.Tipo;
@@ -382,6 +385,104 @@ namespace FireForce.Core.Services.Salidas
             }
         }
 
+        /// <summary>
+        /// Sincroniza los vehículos afectados y sus ocupantes. Va después de los damnificados: un
+        /// ocupante apunta a la fila de su damnificado, que puede ser nueva.
+        /// </summary>
+        /// <remarks>
+        /// Un ocupante es único por damnificado, así que no se borra y se vuelve a crear: el que ya
+        /// estaba se mueve de vehículo o cambia de rol. Los vehículos que se quitan se borran al
+        /// final, cuando ya no tienen a los ocupantes que pasaron a otro.
+        /// </remarks>
+        private static void SincronizarVehiculos(BomberosDbContext context, Salida existente, Salida nueva)
+        {
+            // Lo que pide el formulario, con las filas de la base: el vehículo, el damnificado y el rol.
+            DamnificadoSalida FilaDelDamnificado(DamnificadoSalida dato) => dato.DamnificadoSalidaId == 0
+                ? dato
+                : existente.Damnificados.First(d => d.DamnificadoSalidaId == dato.DamnificadoSalidaId);
+
+            var pedidos = new List<(VehiculoAfectado Vehiculo, DamnificadoSalida Damnificado, TipoOcupante Rol)>();
+            foreach (var dato in nueva.VehiculosAfectados)
+            {
+                var ocupantes = dato.Ocupantes.ToList();
+                dato.Ocupantes.Clear();
+
+                var fila = dato.VehiculoId == 0 ? null : existente.VehiculosAfectados.FirstOrDefault(v => v.VehiculoId == dato.VehiculoId);
+                if (fila is null)
+                {
+                    dato.VehiculoId = 0;
+                    existente.VehiculosAfectados.Add(dato);
+                    fila = dato;
+                }
+                else
+                {
+                    fila.Marca = dato.Marca;
+                    fila.Modelo = dato.Modelo;
+                    fila.Año = dato.Año;
+                    fila.Patente = dato.Patente;
+                    fila.Tipo = dato.Tipo;
+                    fila.Color = dato.Color;
+                    fila.Airbag = dato.Airbag;
+                    fila.Observaciones = dato.Observaciones;
+                    fila.SeConoceConductor = dato.SeConoceConductor;
+                    fila.NombreYApellidoDuenio = dato.NombreYApellidoDuenio;
+                    if (dato.Seguro is null)
+                    {
+                        if (fila.Seguro is { } sobrante)
+                            context.Remove(sobrante);
+                        fila.Seguro = null;
+                    }
+                    else if (fila.Seguro is null)
+                        fila.Seguro = dato.Seguro;
+                    else
+                    {
+                        fila.Seguro.CompañiaAseguradora = dato.Seguro.CompañiaAseguradora;
+                        fila.Seguro.NumeroDePoliza = dato.Seguro.NumeroDePoliza;
+                        fila.Seguro.FechaDeVencimiento = dato.Seguro.FechaDeVencimiento;
+                    }
+                }
+
+                foreach (var ocupante in ocupantes)
+                    pedidos.Add((fila, FilaDelDamnificado(ocupante.Damnificado), ocupante.Rol));
+            }
+
+            // Los ocupantes que ya estaban: siguen (quizás en otro vehículo o con otro rol) o se van.
+            // Uno cuyo damnificado se quitó ya quedó marcado para borrar con él.
+            var enLaBase = existente.VehiculosAfectados
+                .SelectMany(v => v.Ocupantes)
+                .Where(o => o.OcupanteVehiculoId != 0 && context.Entry(o).State != EntityState.Deleted)
+                .ToList();
+            foreach (var ocupante in enLaBase)
+            {
+                var pedido = pedidos.FirstOrDefault(p => p.Damnificado.DamnificadoSalidaId == ocupante.DamnificadoSalidaId && ocupante.DamnificadoSalidaId != 0);
+                if (pedido.Vehiculo is null)
+                {
+                    context.Remove(ocupante);
+                    continue;
+                }
+                if (!ReferenceEquals(ocupante.VehiculoAfectado, pedido.Vehiculo))
+                {
+                    ocupante.VehiculoAfectado.Ocupantes.Remove(ocupante);
+                    pedido.Vehiculo.Ocupantes.Add(ocupante);
+                    ocupante.VehiculoAfectado = pedido.Vehiculo;
+                }
+                ocupante.Rol = pedido.Rol;
+                pedidos.Remove(pedido);
+            }
+            foreach (var (vehiculo, damnificado, rol) in pedidos)
+                vehiculo.Ocupantes.Add(new OcupanteVehiculo { Damnificado = damnificado, Rol = rol });
+
+            // Por último, los vehículos que ya no vienen, con lo que les quedó.
+            context.ChangeTracker.DetectChanges();
+            var recibidos = nueva.VehiculosAfectados.Select(v => v.VehiculoId).Where(id => id != 0).ToHashSet();
+            foreach (var vehiculo in existente.VehiculosAfectados.Where(v => v.VehiculoId != 0 && !recibidos.Contains(v.VehiculoId)).ToList())
+            {
+                if (vehiculo.Seguro is { } seguro)
+                    context.Remove(seguro);
+                context.Remove(vehiculo);
+            }
+        }
+
         private static IQueryable<Salida> ConSusListas(IQueryable<Salida> salidas) => salidas
             .AsSplitQuery()
             .Include(s => s.Moviles).ThenInclude(m => m.Chofer)
@@ -390,6 +491,8 @@ namespace FireForce.Core.Services.Salidas
             .Include(s => s.CuerpoParticipante).ThenInclude(c => c.MovilAsignado)
             .Include(s => s.FuerzasIntervinientes).ThenInclude(f => f.Fuerzainterviniente)
             .Include(s => s.Damnificados)
+            .Include(s => s.VehiculosAfectados).ThenInclude(v => v.Ocupantes)
+            .Include(s => s.VehiculosAfectados).ThenInclude(v => v.Seguro)
             .Include(s => s.Animales);
 
         private static async Task<int> UltimoNumeroAsync(BomberosDbContext context, int anio) =>
@@ -485,6 +588,7 @@ namespace FireForce.Core.Services.Salidas
                 || Falta(nueva.CuerpoParticipante, existente.CuerpoParticipante, b => b.BomberoSalidaId)
                 || Falta(nueva.FuerzasIntervinientes, existente.FuerzasIntervinientes, f => f.Id)
                 || Falta(nueva.Damnificados, existente.Damnificados, d => d.DamnificadoSalidaId)
+                || Falta(nueva.VehiculosAfectados, existente.VehiculosAfectados, v => v.VehiculoId)
                 || Falta(nueva.Animales, existente.Animales, a => a.AnimalSalidaId))
                 return Problema.Conflicto(CodigosDeSalidas.SalidaCambiada,
                     "La salida cambió mientras la editabas: volvé a abrirla para ver los cambios.");
@@ -506,6 +610,7 @@ namespace FireForce.Core.Services.Salidas
                 .Concat(datos.FuerzasIntervinientes.Select(f => (nameof(DatosDeSalida.FuerzasIntervinientes), (object)f)))
                 .Concat(datos.Damnificados.Select(d => (nameof(DatosDeSalida.Damnificados), (object)d)))
                 .Concat(datos.AnimalesDamnificados.Select(a => (nameof(DatosDeSalida.AnimalesDamnificados), (object)a)))
+                .Concat(datos.VehiculosDamnificados.Select(v => (nameof(DatosDeSalida.VehiculosDamnificados), (object)v)))
                 .Concat(datos.Departamentos.Select(d => (nameof(DatosDeSalida.Departamentos), (object)d)));
             foreach (var (lista, elemento) in elementos)
             {
@@ -521,6 +626,16 @@ namespace FireForce.Core.Services.Salidas
                 return Error(nameof(DatosDeSalida.Moviles), "Un chofer figura en dos móviles.");
             if (Repetido(datos.FuerzasIntervinientes.Select(f => $"{f.FuerzaIntervinienteId}|{f.NumeroUnidad?.Trim().ToUpperInvariant()}")))
                 return Error(nameof(DatosDeSalida.FuerzasIntervinientes), "Una unidad de una fuerza figura dos veces.");
+            // Cada ocupante de un vehículo es un damnificado de la salida, y va en un solo vehículo.
+            var ocupantes = datos.VehiculosDamnificados
+                .SelectMany(v => v.Pasajeros.Prepend(v.Conductor).OfType<DamnificadoEnSalida>())
+                .Select(d => MapeoDeSalidas.IndiceDelDamnificado(datos, d))
+                .ToList();
+            if (ocupantes.Any(i => i < 0))
+                return Error(nameof(DatosDeSalida.VehiculosDamnificados), "Un ocupante de un vehículo no figura entre los damnificados.");
+            if (Repetido(ocupantes))
+                return Error(nameof(DatosDeSalida.VehiculosDamnificados), "Un damnificado figura dos veces entre los ocupantes de los vehículos.");
+
             var moviles = datos.Moviles.Select(m => m.MovilId).ToHashSet();
             if (datos.CuerpoParticipante.Any(b => b.MovilId is int movil && !moviles.Contains(movil)))
                 return Error(nameof(DatosDeSalida.CuerpoParticipante), "Un bombero está asignado a un móvil que no figura en la salida.");

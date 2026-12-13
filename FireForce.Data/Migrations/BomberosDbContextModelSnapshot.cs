@@ -1721,7 +1721,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<int>("VehiculoId")
                         .HasColumnType("int");
 
-                    b.HasIndex("VehiculoId");
+                    b.HasIndex("VehiculoId")
+                        .IsUnique();
 
                     b.HasDiscriminator().HasValue(2);
                 });
@@ -2024,14 +2025,13 @@ namespace FireForce.Core.Data.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("VehiculoAfectadoObservaciones");
 
+                    b.Property<int?>("SalidaId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("SeConoceConductor")
                         .HasColumnType("tinyint(1)");
 
-                    b.Property<int?>("SeguroId")
-                        .HasColumnType("int");
-
-                    b.HasIndex("SeguroId")
-                        .IsUnique();
+                    b.HasIndex("SalidaId");
 
                     b.HasDiscriminator().HasValue(6);
                 });
@@ -2928,8 +2928,8 @@ namespace FireForce.Core.Data.Migrations
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.SeguroVehiculo", b =>
                 {
                     b.HasOne("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", "Vehiculo")
-                        .WithMany()
-                        .HasForeignKey("VehiculoId")
+                        .WithOne("Seguro")
+                        .HasForeignKey("FireForce.Data.Models.Salidas.Componentes.SeguroVehiculo", "VehiculoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -2949,12 +2949,12 @@ namespace FireForce.Core.Data.Migrations
 
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", b =>
                 {
-                    b.HasOne("FireForce.Data.Models.Salidas.Componentes.SeguroVehiculo", "Seguro")
-                        .WithOne()
-                        .HasForeignKey("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", "SeguroId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                    b.HasOne("FireForce.Data.Models.Salidas.Planillas.Salida", "Salida")
+                        .WithMany("VehiculosAfectados")
+                        .HasForeignKey("SalidaId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
-                    b.Navigation("Seguro");
+                    b.Navigation("Salida");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Flota.VehiculoSalida", b =>
@@ -3050,6 +3050,8 @@ namespace FireForce.Core.Data.Migrations
                     b.Navigation("FuerzasIntervinientes");
 
                     b.Navigation("Moviles");
+
+                    b.Navigation("VehiculosAfectados");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Socios.Socio", b =>
@@ -3104,6 +3106,8 @@ namespace FireForce.Core.Data.Migrations
             modelBuilder.Entity("FireForce.Data.Models.Salidas.Componentes.VehiculoAfectado", b =>
                 {
                     b.Navigation("Ocupantes");
+
+                    b.Navigation("Seguro");
                 });
 
             modelBuilder.Entity("FireForce.Data.Models.Vehiculos.Flota.Movil", b =>
