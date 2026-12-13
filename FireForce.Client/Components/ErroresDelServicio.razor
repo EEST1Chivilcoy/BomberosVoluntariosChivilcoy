@@ -1,0 +1,54 @@
+@using FireForce.Shared.Resultados
+
+@*
+    Marca en el formulario los errores por campo que devolvió un servicio.
+
+    Va dentro del <Form> de Ant Design, que se le pasa solo:
+
+        <Form Model="@dto" OnFinish="Guardar" ValidateOnChange>
+            <ErroresDelServicio Problema="@problema" />
+            ...
+        </Form>
+
+    Cada clave de Problema.Errores es el nombre de una propiedad del modelo del formulario, y su
+    mensaje aparece debajo de ese campo, como los de las Data Annotations. Los mensajes no frenan
+    el formulario: desaparecen cuando la persona cambia el campo o vuelve a enviar, y el servicio
+    vuelve a validar. Los errores que no son de un campo (clave vacía) y el detalle del problema se
+    muestran con MensajesDeResultado.Mostrar.
+*@
+
+@code {
+    [CascadingParameter(Name = "Form")]
+    public IForm? Form { get; set; }
+
+    /// <summary>El problema que devolvió el servicio, o <c>null</c> para no marcar nada.</summary>
+    [Parameter]
+    public Problema? Problema { get; set; }
+
+    private Problema? _mostrado;
+    private IReadOnlyCollection<string> _camposMarcados = Array.Empty<string>();
+
+    protected override void OnParametersSet()
+    {
+        if (Form is null)
+            throw new InvalidOperationException($"{nameof(ErroresDelServicio)} tiene que ir dentro de un Form.");
+
+        if (ReferenceEquals(Problema, _mostrado))
+            return;
+        _mostrado = Problema;
+
+        var errores = Problema?.Errores?
+            .Where(e => !string.IsNullOrEmpty(e.Key))
+            .ToDictionary(e => e.Key, e => e.Value)
+            ?? new Dictionary<string, string[]>();
+
+        // Los campos marcados por un problema anterior quedan limpios: el formulario ya los validó al enviar.
+        foreach (var campo in _camposMarcados.Except(errores.Keys))
+            Form.SetValidationMessages(campo, Array.Empty<string>());
+
+        foreach (var (campo, mensajes) in errores)
+            Form.SetValidationMessages(campo, mensajes);
+
+        _camposMarcados = errores.Keys.ToList();
+    }
+}

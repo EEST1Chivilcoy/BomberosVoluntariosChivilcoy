@@ -39,10 +39,12 @@ namespace FireForce.Shared.Resultados
 
         /// <summary>Explicación para la persona que usa el sistema, sobre este caso en particular (<c>detail</c>).</summary>
         [JsonPropertyName("detail")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Detalle { get; init; }
 
         /// <summary>URI de este caso en particular, si la hay (<c>instance</c>).</summary>
         [JsonPropertyName("instance")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Instancia { get; init; }
 
         /// <summary>Extensión propia: código estable del problema concreto, con la forma <c>modulo.motivo</c>.</summary>
@@ -55,6 +57,7 @@ namespace FireForce.Shared.Resultados
         /// son de un campo. Sin errores por campo, es <c>null</c>.
         /// </summary>
         [JsonPropertyName("errores")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyDictionary<string, string[]>? Errores { get; init; }
 
         /// <summary>Prefijo de <see cref="Tipo"/> para las categorías propias.</summary>
