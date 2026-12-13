@@ -1,0 +1,133 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Brigadas
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<FormularioDeBrigada> Logger
+@inject IBrigadaService BrigadaService
+@inject ISelectorService SelectorService
+
+@*
+    Alta o edición de una brigada: sin BrigadaId es un alta; con BrigadaId carga la brigada y la
+    edita.
+*@
+
+@if (_datos is null)
+{
+    <Spin />
+}
+else
+{
+    <Form Model="@_datos"
+          Loading="_guardando"
+          Layout="FormLayout.Vertical"
+          ValidateOnChange
+          OnFinish="GuardarAsync">
+        <ErroresDelServicio Problema="@_problema" />
+        <Row Gutter="16">
+            <AntDesign.Col Span="16">
+                <FormItem Label="Nombre" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.Nombre" AllowClear Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+            <AntDesign.Col Span="8">
+                <FormItem Label="Encargado" Class="modal-form-item-abm">
+                    <Select TItem="BomberoParaSelector"
+                            TItemValue="int?"
+                            DataSource="@_bomberos"
+                            @bind-Value="@_datos.EncargadoId"
+                            LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                            ValueName="@nameof(BomberoParaSelector.Id)"
+                            Placeholder="Seleccione un bombero"
+                            DefaultActiveFirstOption="false"
+                            AllowClear
+                            EnableSearch
+                            Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+        <div class="modal-footer-abm">
+            <Button Type="ButtonType.Primary" HtmlType="submit" Loading="_guardando" Size="ButtonSize.Large">
+                Guardar
+            </Button>
+        </div>
+    </Form>
+}
+
+@code {
+    /// <summary>La brigada que se edita, o <c>null</c> para dar de alta una nueva.</summary>
+    [Parameter] public int? BrigadaId { get; set; }
+
+    /// <summary>Se llama al guardar o si la brigada no se puede cargar, para cerrar el modal y recargar la lista.</summary>
+    [Parameter] public required EventCallback AlTerminar { get; set; }
+
+    private DatosDeBrigada? _datos;
+    private IReadOnlyList<BomberoParaSelector> _bomberos = Array.Empty<BomberoParaSelector>();
+    private Problema? _problema;
+    private bool _guardando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _bomberos = await SelectorService.ObtenerBomberosAsync();
+
+            if (BrigadaId is not int id)
+            {
+                _datos = new DatosDeBrigada();
+                return;
+            }
+
+            var resultado = await BrigadaService.ObtenerParaEditarAsync(id);
+            if (resultado.Exitoso)
+            {
+                _datos = resultado.Valor;
+                return;
+            }
+
+            Mensajes.Mostrar(resultado);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la brigada");
+        }
+
+        await TerminarAsync();
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (_guardando || _datos is null)
+            return;
+        _guardando = true;
+
+        try
+        {
+            IResultado resultado = BrigadaId is int id
+                ? await BrigadaService.EditarAsync(id, _datos)
+                : await BrigadaService.AgregarAsync(_datos);
+            _problema = resultado.Problema;
+
+            if (resultado.Exitoso)
+                await TerminarAsync();
+
+            Mensajes.Mostrar(resultado, BrigadaId is null ? "Brigada agregada." : "Brigada editada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la brigada");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (AlTerminar.HasDelegate)
+            await AlTerminar.InvokeAsync();
+    }
+}
