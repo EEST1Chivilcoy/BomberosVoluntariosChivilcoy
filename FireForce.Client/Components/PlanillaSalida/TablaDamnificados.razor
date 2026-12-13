@@ -1,5 +1,4 @@
-﻿@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Personas;
+﻿@using FireForce.Shared.DTOs.Salidas
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -21,11 +20,12 @@
                 <td>@Damnificado.Documento</td>
                 <td>@Damnificado.Sexo</td>
                 <td>@Damnificado.Edad</td>
+                <td>@Damnificado.Estado</td>
             </tr>
         }
     </tbody>
 </table>
 
 @code {
-    [Parameter] public List<DamnificadoSalida>? Damnificados { get; set; }
+    [Parameter, EditorRequired] public List<DamnificadoParaImprimir> Damnificados { get; set; } = null!;
 }

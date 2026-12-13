@@ -1,110 +1,41 @@
-@page "/fire-force/salidas/servicio-especial/{TipoServicioEspecial:int}"
-@attribute [Authorize]
+﻿@page "/fire-force/salidas/servicio-especial/{TipoServicioEspecial:int}"
 @page "/fire-force/salidas/servicio-especial/{TipoServicioEspecial:int}/{AnioSalida:int}/{NumeroSalida:int}"
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Client.Data.ViewModels.Servicios;
-@using FireForce.Shared.Enums.Salidas;
+@attribute [Authorize]
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Enums
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Enums.Salidas
 
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject ISalidaService SalidaService
-@inject IBomberoService BomberoService
-@inject IVehiculoSalidaService VehiculoSalidaService
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
-@inject IMessageService message
-@inject NavigationManager navigationManager
+<FormularioDeSalida @key="Clave" Titulo="@Titulo" CrearDatos="CrearDatos" AnioSalida="@AnioSalida" NumeroSalida="@NumeroSalida" />
 
-@*Componentes Generales*@
-@using FireForce.Data.Models.Salidas.Componentes;
-@using FireForce.Data.Models.Salidas.Planillas.Servicios;
 @code {
-    private string activeTab = "1";
+    // El número es un ServicioEspecialTipo: así lo arma la lista de salidas.
+    [Parameter] public int TipoServicioEspecial { get; set; }
 
-    void NextTab()
+    private string Titulo => "SERVICIO ESPECIAL";
+
+    private DatosDeSalida CrearDatos()
     {
-        int num = int.Parse(activeTab);
-        if (num < 7)
+        var tipo = (ServicioEspecialTipo)TipoServicioEspecial;
+        DatosDeServicioEspecial datos = tipo switch
         {
-            activeTab = (num + 1).ToString();
-        }
+            ServicioEspecialTipo.Representacion => new DatosDeServicioEspecialRepresentacion { TipoEmergencia = TipoDeEmergencia.ServicioEspecialRepresentacion },
+            ServicioEspecialTipo.Prevencion => new DatosDeServicioEspecialPrevencion { TipoEmergencia = TipoDeEmergencia.ServicioEspecialPrevencion },
+            ServicioEspecialTipo.Capacitacion => new DatosDeServicioEspecialCapacitacion { TipoEmergencia = TipoDeEmergencia.ServicioEspecialCapacitacion },
+            ServicioEspecialTipo.ColocacionDriza => new DatosDeServicioEspecialColocacionDriza { TipoEmergencia = TipoDeEmergencia.ServicioEspecialColocacionDriza },
+            ServicioEspecialTipo.SuministroAgua => new DatosDeServicioEspecialSuministroAgua { TipoEmergencia = TipoDeEmergencia.ServicioEspecialSuministroAgua },
+            ServicioEspecialTipo.FalsaAlarma => new DatosDeServicioEspecialFalsaAlarma { TipoEmergencia = TipoDeEmergencia.ServicioEspecialFalsaAlarma },
+            ServicioEspecialTipo.RetiradoDeObito => new DatosDeServicioEspecialRetiradoDeObito { TipoEmergencia = TipoDeEmergencia.ServicioEspecialRetiradoDeObito },
+            ServicioEspecialTipo.ColaboracionFuerzasSeguridad => new DatosDeServicioEspecialColaboracionFuerzasSeguridad { TipoEmergencia = TipoDeEmergencia.ServicioEspecialColaboracionFuerzasSeguridad },
+            _ => throw new ArgumentOutOfRangeException(nameof(TipoServicioEspecial), $"Tipo de servicio especial no soportado: {tipo}")
+        };
+        datos.Tipo = tipo;
+        return datos;
     }
+
+    // Otra salida en la misma página arma el formulario de nuevo.
+    private string Clave => $"{TipoServicioEspecial}-{AnioSalida}-{NumeroSalida}";
+
+    [Parameter] public int? AnioSalida { get; set; }
+    [Parameter] public int? NumeroSalida { get; set; }
 }
-
-@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-<Form Model="@ServicioEspecialViewModel"
-      LabelColSpan="8"
-      WrapperColSpan="16"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed"
-      Style="width: 100%; height: 100%; overflow: auto;">
-
-    <div class="abm-page--planilla">
-
-        <!-- Encabezado -->
-        <div class="planilla-encabezado">
-            <h1 class="planilla-titulo">
-                SERVICIO ESPECIAL
-            </h1>
-            <p class="planilla-subtitulo">
-                Complete todos los campos requeridos para registrar la salida
-            </p>
-        </div>
-
-        <!-- Tabs container -->
-         <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)"
-        Class="custom-tabs">
-            <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
-                <DatosGenerales Model="@ServicioEspecialViewModel" />
-            </TabPane>
-
-            <TabPane Key="2" Tab="📞 Datos Telefónicos">
-                <Participantes Model="@ServicioEspecialViewModel" />
-            </TabPane>
-
-            <TabPane Key="3" Tab="🛡️ Fuerzas Intervinientes">
-                <FuerzasIntervinientes Model="@ServicioEspecialViewModel" />
-            </TabPane>
-
-            <TabPane Key="4" Tab="⚠️ Afectados">
-                <Damnificados Model="@ServicioEspecialViewModel" />
-            </TabPane>
-
-            <TabPane Key="5" Tab="🚒 Unidades">
-                <Vehiculos Model="@ServicioEspecialViewModel" BomberosTodos="@BomberosTodos" Flota="@MovilesTodos" />
-            </TabPane>
-
-            <TabPane Key="6" Tab="🪪 Personal">
-                <Personal Model="@ServicioEspecialViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="7" Tab="🛠️ Datos Especificos">
-                <TipoDeServicio Model="@ServicioEspecialViewModel" isUnlocked="true" OnCompleted="@((bool done) => {/* noop */})" />
-                <div class="submit-section-firmas">
-                    <FormItem WrapperColSpan="24" Style="margin: 0;">
-                        <Button HtmlType="submit" Size="ButtonSize.Large" class="submit-button-firmas">
-                            <Icon Type="printer" Style="margin-right: 0.5rem;" />
-                            Imprimir Salida
-                        </Button>
-                    </FormItem>
-                </div>
-            </TabPane>
-
-        </Tabs>
-
-                        @if (activeTab != "7")
-    {
-        <div class="planilla-nav-siguiente">
-            <Button OnClick="NextTab">
-                Siguiente →
-            </Button>
-        </div>
-    }
-
-        @if (_visible1 == true)
-        {
-            <ImprimirModal AnioNumeroParte="@ImprimirAnio" NumeroParte="@ImprimirNumeroParte" />
-        }
-    </div>
-</Form>
-

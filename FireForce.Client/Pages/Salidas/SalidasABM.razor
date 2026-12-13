@@ -10,9 +10,12 @@
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
 @*Servicios Utilizados*@
-@using FireForce.Client.Services
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ISalidaService SalidaService
 @inject IMessageService MessageService
+@inject ILogger<SalidasABM> Logger
 @inject NavigationManager NavigationManager
 
 <div class="abm-page abm-page--titulo-acciones abm-page--salidas">
@@ -44,8 +47,8 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table TItem="SalidaViewModelTable"
-                       DataSource="SalidaViewModels"
+                <Table TItem="SalidaParaLista"
+                       DataSource="Salidas"
                        @bind-PageIndex="_pageIndex"
                        @bind-PageSize="_pageSize"
                        Loading="isLoadingTable"
@@ -53,11 +56,11 @@
                     <ColumnDefinitions>
                         <PropertyColumn Title="🔢 Número Parte" Property="s => s.Numero" Sortable Width="170px">
                         </PropertyColumn>
-                        <PropertyColumn Title="🚨 Tipo de Salida" Property="s => s.TipoSalida" Sortable Width="200px">
+                        <PropertyColumn Title="🚨 Tipo de Salida" Property="s => s.TipoParaMostrar" Sortable Width="200px">
                         </PropertyColumn>
-                        <PropertyColumn Title="📝 Descripción" Property="s => s.Descripcion" Sortable Width="400px">
+                        <PropertyColumn Title="📝 Descripción" Property="@(s => string.IsNullOrWhiteSpace(s.Descripcion) ? "Sin descripción" : s.Descripcion)" Sortable Width="400px">
                         </PropertyColumn>
-                        <PropertyColumn Title="📍 Dirección" Property="s => s.Direccion" Sortable>
+                        <PropertyColumn Title="📍 Dirección" Property="@(s => string.IsNullOrWhiteSpace(s.Direccion) ? "Desconocida" : s.Direccion)" Sortable>
                         </PropertyColumn>
                         <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center>
                             <Space>
@@ -67,7 +70,12 @@
                                     </Button>
                                 </SpaceItem>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => VerEditarSalida(context.Id)" Ghost>
+                                    <Button OnClick="() => ImprimirSalida(context)">
+                                        <Icon Type="printer" />
+                                    </Button>
+                                </SpaceItem>
+                                <SpaceItem>
+                                    <Button Type="@ButtonType.Primary" OnClick="() => VerEditarSalida(context)" Ghost>
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -149,7 +157,7 @@
 </Modal>
 
 @code {
-    private List<SalidaViewModelTable> SalidaViewModels = new();
+    private IReadOnlyList<SalidaParaLista> Salidas = Array.Empty<SalidaParaLista>();
     private SalidaCrearViewModel newSalida = new();
 
     // Variable del Selector del Anio
@@ -164,19 +172,6 @@
 
     // Variables de Modal
     bool _modalAñadirVisible = false;
-
-    public class SalidaViewModelTable
-    {
-        public int Id { get; set; }
-        public string Numero { get; set; } = null!;
-        public string TipoSalida { get; set; } = null!;
-        public string Descripcion { get; set; } = null!;
-        public string Direccion { get; set; } = null!;
-        public string Fecha { get; set; } = null!;
-        public string Hora { get; set; } = null!;
-        public double? Latitud { get; set; }
-        public double? Longitud { get; set; }
-    }
 
     public class SalidaCrearViewModel
     {
@@ -217,40 +212,48 @@
         }
     }
 
-    private async Task VerEditarSalida(int id)
+    // Abre la planilla de la salida. El número de la ruta es el que espera cada página:
+    // el TipoDeEmergencia en incendios, rescates y accidentes, y el subtipo en los servicios especiales.
+    private void VerEditarSalida(SalidaParaLista salida)
     {
-        try
+        var tipo = (int)salida.TipoEmergencia;
+        var parte = $"{salida.AnioNumeroParte}/{salida.NumeroParte}";
+        string? ruta = salida.TipoEmergencia switch
         {
-            var salida = await SalidaService.ObtenerSalidaPorIdAsync(id);
-            if (salida == null)
-            {
-                await MessageService.ErrorAsync("No se encontró la salida para editar.");
-                return;
-            }
-
-            if (RutasEmergencia.TryGetValue(salida.TipoEmergencia, out var rutaTemplate))
-            {
-                string finalRoute;
-                if (rutaTemplate.Contains("{0}"))
-                {
-                    finalRoute = string.Format(rutaTemplate, salida.AnioNumeroParte, salida.NumeroParte);
-                }
-                else
-                {
-                    finalRoute = $"{rutaTemplate}/{salida.AnioNumeroParte}/{salida.NumeroParte}";
-                }
-                NavigationManager.NavigateTo(finalRoute);
-            }
-            else
-            {
-                await MessageService.ErrorAsync("No se encontró una ruta de edición para este tipo de emergencia.");
-            }
-        }
-        catch (Exception ex)
+            TipoDeEmergencia.MaterialPeligroso => $"/fire-force/salidas/materiales-peligrosos/{parte}",
+            TipoDeEmergencia.Accidente => $"/fire-force/salidas/accidente/{tipo}/{parte}",
+            TipoDeEmergencia.FactorClimatico => $"/fire-force/salidas/factores-climaticos/0/{parte}",
+            TipoDeEmergencia.RescateAnimal or TipoDeEmergencia.RescatePersona => $"/fire-force/salidas/rescate/{tipo}/{parte}",
+            _ when RutasEmergencia.TryGetValue(salida.TipoEmergencia, out var plantilla) && plantilla.Contains("{0}")
+                => $"{string.Format(plantilla, (int)TipoDeServicioEspecial(salida.TipoEmergencia))}/{parte}",
+            _ when RutasEmergencia.TryGetValue(salida.TipoEmergencia, out var plantilla) => $"{plantilla}/{tipo}/{parte}",
+            _ => null
+        };
+        if (ruta is null)
         {
-            await MessageService.ErrorAsync($"Ocurrió un error al intentar editar la salida: {ex.InnerException?.Message ?? ex.Message}");
+            MessageService.Error("No se encontró una ruta de edición para este tipo de emergencia.");
+            return;
         }
+        NavigationManager.NavigateTo(ruta);
     }
+
+    // Botón rescatado del PR 312: abre la planilla de intervención para imprimir.
+    private void ImprimirSalida(SalidaParaLista salida)
+    {
+        NavigationManager.NavigateTo($"/fire-force/PlanillasIntervencion/Imprimir/{salida.AnioNumeroParte}/{salida.NumeroParte}/{true}", true);
+    }
+
+    private static ServicioEspecialTipo TipoDeServicioEspecial(TipoDeEmergencia tipo) => tipo switch
+    {
+        TipoDeEmergencia.ServicioEspecialRepresentacion => ServicioEspecialTipo.Representacion,
+        TipoDeEmergencia.ServicioEspecialPrevencion => ServicioEspecialTipo.Prevencion,
+        TipoDeEmergencia.ServicioEspecialCapacitacion => ServicioEspecialTipo.Capacitacion,
+        TipoDeEmergencia.ServicioEspecialColocacionDriza => ServicioEspecialTipo.ColocacionDriza,
+        TipoDeEmergencia.ServicioEspecialSuministroAgua => ServicioEspecialTipo.SuministroAgua,
+        TipoDeEmergencia.ServicioEspecialFalsaAlarma => ServicioEspecialTipo.FalsaAlarma,
+        TipoDeEmergencia.ServicioEspecialRetiradoDeObito => ServicioEspecialTipo.RetiradoDeObito,
+        _ => ServicioEspecialTipo.ColaboracionFuerzasSeguridad
+    };
 
     private async Task VerAñadirSalida()
     {
@@ -266,9 +269,14 @@
 
         newSalida.Anio = DateTime.Now.Year;
 
-        var resultado = await SalidaService.ObtenerUltimoNumeroParteDelAnioAsync(newSalida.Anio);
-
-        newSalida.NumeroSalida = resultado + 1;
+        try
+        {
+            newSalida.NumeroSalida = await SalidaService.ObtenerProximoNumeroAsync(newSalida.Anio);
+        }
+        catch (Exception ex)
+        {
+            MessageService.ErrorInesperado(Logger, ex, "No se pudo obtener el próximo número de parte");
+        }
     }
 
     private async Task AddSalida()
@@ -408,26 +416,12 @@
         isLoadingTable = true;
         try
         {
-            var salidas = await SalidaService.ObtenerSalidasPorAnioAsync(anio);
-
-            SalidaViewModels = salidas.Select(s => new SalidaViewModelTable
-            {
-                Id = s.SalidaId,
-                Numero = $"{s.NumeroParte}/{s.AnioNumeroParte}",
-                TipoSalida = s.TipoEmergencia.GetDisplayName(),
-                Descripcion = string.IsNullOrWhiteSpace(s.Descripcion) ? "Sin descripción" : s.Descripcion,
-                Direccion = string.IsNullOrWhiteSpace(s.Direccion) ? "Desconocida" : s.Direccion,
-                Fecha = s.HoraSalida.ToString("yyyy-MM-dd"),
-                Hora = s.HoraSalida.ToString("HH:mm"),
-                Latitud = s.Latitud,
-                Longitud = s.Longitud
-            }).ToList();
-
-            StateHasChanged();
+            Salidas = await SalidaService.ObtenerPorAnioAsync(anio);
+            _pageIndex = 1;
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"Ocurrió un error al cargar las salidas: {ex.InnerException?.Message ?? ex.Message}");
+            MessageService.ErrorInesperado(Logger, ex, "No se pudieron cargar las salidas");
         }
         finally
         {
@@ -435,7 +429,6 @@
         }
     }
 
-    // Diccionario de rutas según el tipo de emergencia
     public Dictionary<TipoDeEmergencia, string> RutasEmergencia = new()
     {
         { TipoDeEmergencia.IncendioComercio, "/fire-force/salidas/incendio" },

@@ -1,24 +1,23 @@
-﻿@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Vehiculos.Flota;
+﻿@using FireForce.Shared.DTOs.Salidas
 
 @foreach (var MovilSalio in MovilesQueSalieron)
 {
     <p style="padding-top: .4em;">
-        <strong>Bomberos que arribaron en el movil: @MovilSalio.Movil.NumeroMovil</strong>
+        <strong>Bomberos que arribaron en el movil: @MovilSalio.NumeroMovil</strong>
     </p>
     <div>
         @{
             int BMcount = 0;
         }
         <p>
-        @foreach (var BomberoSalida in BomberosSalidas.Where(bs => bs.MovilAsignado?.VehiculoId == MovilSalio.Movil.VehiculoId))
+        @foreach (var BomberoSalida in BomberosSalidas.Where(bs => bs.MovilId == MovilSalio.MovilId))
         {
             if (BMcount > 0 && BMcount % 3 == 0)
             {
                 @: </p><p>
             }
 
-            <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Usuario.Apellido, @BomberoSalida.Bombero.Usuario.Nombre</span>
+            <span>- [@BomberoSalida.Grado] @BomberoSalida.Apellido, @BomberoSalida.Nombre</span>
 
             if (BMcount % 3 != 2)
             {
@@ -39,14 +38,14 @@
         int BCcount = 0;
     }
     <p>
-    @foreach (var BomberoSalida in BomberosSalidas.Where(bs => bs.MovilAsignado?.VehiculoId == null))
+    @foreach (var BomberoSalida in BomberosSalidas.Where(bs => bs.MovilId == null))
     {
         if (BCcount > 0 && BCcount % 3 == 0)
         {
             @: </p><p>
         }
 
-        <span>- [@BomberoSalida.Grado] @BomberoSalida.Bombero.Usuario.Apellido, @BomberoSalida.Bombero.Usuario.Nombre</span>
+        <span>- [@BomberoSalida.Grado] @BomberoSalida.Apellido, @BomberoSalida.Nombre</span>
 
         if (BCcount % 3 != 2)
         {
@@ -60,6 +59,6 @@
 
 
 @code {
-    [Parameter] public List<MovilSalida>? MovilesQueSalieron { get; set; }
-    [Parameter] public List<BomberoSalida>? BomberosSalidas { get; set; }
+    [Parameter, EditorRequired] public List<MovilParaImprimir> MovilesQueSalieron { get; set; } = null!;
+    [Parameter, EditorRequired] public List<BomberoParaImprimir> BomberosSalidas { get; set; } = null!;
 }

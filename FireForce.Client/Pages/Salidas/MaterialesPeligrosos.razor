@@ -1,114 +1,21 @@
-@page "/fire-force/salidas/materiales-peligrosos"
-@attribute [Authorize]
+﻿@page "/fire-force/salidas/materiales-peligrosos"
 @page "/fire-force/salidas/materiales-peligrosos/{AnioSalida:int}/{NumeroSalida:int}"
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Client.Data.ViewModels.MaterialesPeligrosos;
-@using FireForce.Shared.Enums.Salidas;
-@using FireForce.Shared.Enums.Discriminadores;
+@attribute [Authorize]
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Enums
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Enums.Salidas
 
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject ISalidaService SalidaService
-@inject IBomberoService BomberoService
-@inject IVehiculoSalidaService VehiculoSalidaService
-@inject INavigationInterception NavigationInterception
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
-@inject IMessageService message
-@inject NavigationManager navigationManager
-
-@*Componentes Generales*@
-@using FireForce.Data.Models.Salidas.Componentes;
-@* Componentes de Materiales Peligrosos *@
-@using FireForce.Data.Models.Salidas.Planillas;
+<FormularioDeSalida @key="Clave" Titulo="@Titulo" CrearDatos="CrearDatos" AnioSalida="@AnioSalida" NumeroSalida="@NumeroSalida" />
 
 @code {
-    private string activeTab = "1";
+    private string Titulo => "MATERIALES PELIGROSOS";
 
-    void NextTab()
-    {
-        int num = int.Parse(activeTab);
-        if (num < 7)
-        {
-            activeTab = (num + 1).ToString();
-        }
-    }
+    private DatosDeSalida CrearDatos() => new DatosDeMaterialPeligroso { TipoEmergencia = TipoDeEmergencia.MaterialPeligroso };
+
+    // Otra salida en la misma página arma el formulario de nuevo.
+    private string Clave => $"{"material-peligroso"}-{AnioSalida}-{NumeroSalida}";
+
+    [Parameter] public int? AnioSalida { get; set; }
+    [Parameter] public int? NumeroSalida { get; set; }
 }
-
-@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-<Form Model="@MaterialPeligrosoViewModel"
-      LabelColSpan="8"
-      WrapperColSpan="16"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed"
-      Style="width: 100%; height: 100%; overflow: auto;">
-
-    <div class="abm-page--planilla">
-
-        <!-- Encabezado -->
-        <div class="planilla-encabezado">
-            <h1 class="planilla-titulo">
-                MATERIALES PELIGROSOS
-            </h1>
-            <p class="planilla-subtitulo">
-                Complete todos los campos requeridos para registrar la salida
-            </p>
-        </div>
-
-        <!-- Tabs container -->
-         <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)"
-        Class="custom-tabs">
-            <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
-                <DatosGenerales Model="@MaterialPeligrosoViewModel" />
-            </TabPane>
-
-            <TabPane Key="2" Tab="📞 Datos Telefónicos">
-                <Participantes Model="@MaterialPeligrosoViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="3" Tab="🛡️ Fuerzas Intervinientes">
-                <FuerzasIntervinientes Model="@MaterialPeligrosoViewModel" />
-            </TabPane>
-
-            <TabPane Key="4" Tab="⚠️ Afectados">
-                <Damnificados Model="@MaterialPeligrosoViewModel" />
-            </TabPane>
-
-            <TabPane Key="5" Tab="🚒 Unidades">
-                <Vehiculos Model="@MaterialPeligrosoViewModel" BomberosTodos="@BomberosTodos" Flota="@MovilesTodos" />
-            </TabPane>
-
-            <TabPane Key="6" Tab="🪪 Personal">
-                <Personal Model="@MaterialPeligrosoViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="7" Tab="🛠️ Datos Especificos">
-                <TipoDeServicio Model="@MaterialPeligrosoViewModel" />
-                <div class="submit-section-firmas">
-                    <FormItem WrapperColSpan="24" Style="margin: 0;">
-                        <Button HtmlType="submit" Size="ButtonSize.Large" class="submit-button-firmas">
-                            <Icon Type="printer" Style="margin-right: 0.5rem;" />
-                            Imprimir Salida
-                        </Button>
-                    </FormItem>
-                </div>
-            </TabPane>
-
-        </Tabs>
-
-                        @if (activeTab != "7")
-    {
-        <div class="planilla-nav-siguiente">
-            <Button OnClick="NextTab">
-                Siguiente →
-            </Button>
-        </div>
-    }
-
-        @if (_visible1 == true)
-        {
-            <ImprimirModal AnioNumeroParte="@ImprimirAnio" NumeroParte="@ImprimirNumeroParte" />
-        }
-    </div>
-</Form>
-

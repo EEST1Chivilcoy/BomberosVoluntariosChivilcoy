@@ -1,110 +1,27 @@
-@page "/fire-force/salidas/factores-climaticos/{TipoFactorClimatico:int}"
-@attribute [Authorize]
+﻿@page "/fire-force/salidas/factores-climaticos/{TipoFactorClimatico:int}"
 @page "/fire-force/salidas/factores-climaticos/{TipoFactorClimatico:int}/{AnioSalida:int}/{NumeroSalida:int}"
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Client.Data.ViewModels.FactorClimatico;
-@using FireForce.Shared.Enums.Salidas;
+@attribute [Authorize]
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Enums
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Enums.Salidas
 
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject ISalidaService SalidaService
-@inject IBomberoService BomberoService
-@inject IVehiculoSalidaService VehiculoSalidaService
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
-@inject IMessageService message
-@inject NavigationManager navigationManager
-
-@*Componentes Generales*@
-@using FireForce.Data.Models.Salidas.Componentes;
+<FormularioDeSalida @key="Clave" Titulo="@Titulo" CrearDatos="CrearDatos" AnioSalida="@AnioSalida" NumeroSalida="@NumeroSalida" />
 
 @code {
-    private string activeTab = "1";
+    [Parameter] public int TipoFactorClimatico { get; set; }
 
-    void NextTab()
+    private string Titulo => "FACTOR CLIMÁTICO";
+
+    private DatosDeSalida CrearDatos() => new DatosDeFactorClimatico
     {
-        int num = int.Parse(activeTab);
-        if (num < 7)
-        {
-            activeTab = (num + 1).ToString();
-        }
-    }
+        TipoEmergencia = TipoDeEmergencia.FactorClimatico,
+        Tipo = (TipoFactoresClimaticos)TipoFactorClimatico
+    };
+
+    // Otra salida en la misma página arma el formulario de nuevo.
+    private string Clave => $"{TipoFactorClimatico}-{AnioSalida}-{NumeroSalida}";
+
+    [Parameter] public int? AnioSalida { get; set; }
+    [Parameter] public int? NumeroSalida { get; set; }
 }
-
-@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-<Form Model="@FactorClimaticoViewModel"
-      LabelColSpan="8"
-      WrapperColSpan="16"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed"
-      Style="width: 100%; height: 100%; overflow: auto;">
-
-    <div class="abm-page--planilla">
-
-        <!-- Encabezado -->
-        <div class="planilla-encabezado">
-            <h1 class="planilla-titulo">
-                FACTOR CLIMÁTICO
-            </h1>
-            <p class="planilla-subtitulo">
-                Complete todos los campos requeridos para registrar la salida
-            </p>
-        </div>
-
-        <!-- Tabs container -->
-       <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)"
-        Class="custom-tabs">
-            <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
-                <DatosGenerales Model="@FactorClimaticoViewModel" />
-            </TabPane>
-
-            <TabPane Key="2" Tab="📞 Datos Telefónicos">
-                <Participantes Model="@FactorClimaticoViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="3" Tab="🛡️ Fuerzas Intervinientes">
-                <FuerzasIntervinientes Model="@FactorClimaticoViewModel" />
-            </TabPane>
-
-            <TabPane Key="4" Tab="⚠️ Afectados">
-                <Damnificados Model="@FactorClimaticoViewModel" />
-            </TabPane>
-
-            <TabPane Key="5" Tab="🚒 Unidades">
-                <Vehiculos Model="@FactorClimaticoViewModel" BomberosTodos="@BomberosTodos" Flota="@MovilesTodos" />
-            </TabPane>
-
-            <TabPane Key="6" Tab="🪪 Personal">
-                <Personal Model="@FactorClimaticoViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="7" Tab="🛠️ Datos Especificos">
-                <TipoDeServicio Model="@FactorClimaticoViewModel" isUnlocked="true" OnCompleted="@((bool done) => {/* noop */})" />
-                <div class="submit-section-firmas">
-                    <FormItem WrapperColSpan="24" Style="margin: 0;">
-                        <Button HtmlType="submit" Size="ButtonSize.Large" class="submit-button-firmas">
-                            <Icon Type="printer" Style="margin-right: 0.5rem;" />
-                            Imprimir Salida
-                        </Button>
-                    </FormItem>
-                </div>
-            </TabPane>
-
-        </Tabs>
-
-                @if (activeTab != "7")
-    {
-        <div class="planilla-nav-siguiente">
-            <Button OnClick="NextTab">
-                Siguiente →
-            </Button>
-        </div>
-    }
-
-        @if (_visible1 == true)
-        {
-            <ImprimirModal AnioNumeroParte="@ImprimirAnio" NumeroParte="@ImprimirNumeroParte" />
-        }
-    </div>
-</Form>
-

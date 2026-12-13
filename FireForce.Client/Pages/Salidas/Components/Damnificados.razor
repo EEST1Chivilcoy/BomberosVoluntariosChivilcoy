@@ -1,12 +1,10 @@
-﻿@using FireForce.Client.Data.ViewModels;
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Salidas;
-@using FireForce.Data.Models.Personas;
+﻿@using FireForce.Shared.DTOs.Salidas
 @using FireForce.Shared.Enums;
 @using System.Linq;
-@using FireForce.Data.Models.Salidas.Componentes;
 
+@using Microsoft.Extensions.Logging
 @inject IMessageService MessageService
+@inject ILogger<Damnificados> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -110,16 +108,16 @@
                         <Row Gutter="16">
                             <AntDesign.Col Span="12">
                                 <FormItem Label="Fuerza que lo trasladó" Class="modal-form-item-abm">
-                                    <Select TItem="FuerzaIntervinienteViewModel"
-                                            TItemValue="int?"
+                                    @* El valor es la fuerza misma: las que se agregan en este formulario
+                                       todavía no tienen id y no se distinguirían por él. *@
+                                    <Select TItem="FuerzaEnSalida"
+                                            TItemValue="FuerzaEnSalida"
                                             DataSource="@Model.FuerzasIntervinientes"
-                                            @bind-Value="@Damnificado.FuerzaIntervinienteId"
-                                            ValueName="@nameof(FuerzaIntervinienteViewModel.Id)"
+                                            @bind-Value="@Damnificado.FuerzaInterviniente"
                                             ItemLabel="f => f.NombreCompleto"
                                             Placeholder="Seleccione la fuerza que lo trasladó"
                                             AllowClear="true"
-                                            EnableSearch="true"
-                                            OnSelectedItemChanged="OnFuerzaSeleccionada">
+                                            EnableSearch="true">
                                     </Select>
                                 </FormItem>
                             </AntDesign.Col>
@@ -275,11 +273,11 @@
                                 {
                                     <AntDesign.Col Span="12">
                                         <FormItem Label="Conductor" Class="modal-form-item-abm">
-                                            <Select TItem="DamnificadoViewModel"
+                                            <Select TItem="DamnificadoEnSalida"
                                                     TItemValue="int?"
                                                     DataSource="@Model.Damnificados"
                                                     @bind-Value="@Vehiculo.ConductorId"
-                                                    ValueName="@nameof(DamnificadoViewModel.Numero)"
+                                                    ValueName="@nameof(DamnificadoEnSalida.Numero)"
                                                     ItemLabel="c => c.NombreYApellido"
                                                     Placeholder="Seleccione el conductor"
                                                     AllowClear="true"
@@ -294,11 +292,11 @@
                                 <AntDesign.Col Span="24">
                                     <FormItem Label="Pasajeros" Class="modal-form-item-abm">
                                         <Select Mode="SelectMode.Multiple"
-                                                TItem="DamnificadoViewModel"
+                                                TItem="DamnificadoEnSalida"
                                                 TItemValue="int"
                                                 DataSource="@ObtenerDamnificadosDisponibles()"
                                                 @bind-Values="@PasajerosSeleccionados"
-                                                ValueName="@nameof(DamnificadoViewModel.Numero)"
+                                                ValueName="@nameof(DamnificadoEnSalida.Numero)"
                                                 ItemLabel="p => p.NombreYApellido"
                                                 Placeholder="Seleccione los Pasajeros"
                                                 AllowClear="true"
@@ -433,15 +431,15 @@
 </div>
 
 @code {
-    [Parameter] public required SalidasViewModels Model { get; set; }
+    [Parameter] public required DatosDeSalida Model { get; set; }
 
-    private DamnificadoViewModel Damnificado = new DamnificadoViewModel();
-    private VehiculoDamnificadoViewModel Vehiculo = new VehiculoDamnificadoViewModel();
-    private AnimalViewModel Animal = new AnimalViewModel();
+    private DamnificadoEnSalida Damnificado = new DamnificadoEnSalida();
+    private VehiculoDamnificadoEnSalida Vehiculo = new VehiculoDamnificadoEnSalida();
+    private AnimalEnSalida Animal = new AnimalEnSalida();
     private bool modalDamnificados = false, modalVehiculo = false, modalAnimal = false;
     private bool editandoDamnificado = false, editandoVehiculo = false, editandoAnimal = false;
 
-    private string ObtenerPasajerosTexto(VehiculoDamnificadoViewModel vehiculo)
+    private string ObtenerPasajerosTexto(VehiculoDamnificadoEnSalida vehiculo)
     {
         if (vehiculo.Pasajeros != null && vehiculo.Pasajeros.Any())
             return string.Join(", ", vehiculo.Pasajeros.Select(p => p.NombreYApellido));
@@ -449,7 +447,7 @@
             return "Sin pasajeros";
     }
 
-    private void EliminarDamnificado(DamnificadoViewModel damnificado)
+    private void EliminarDamnificado(DamnificadoEnSalida damnificado)
     {
         var damnificadoAEliminar = Model.Damnificados.SingleOrDefault(d => d.Numero == damnificado.Numero);
 
@@ -485,7 +483,7 @@
         MessageService.Success("Damnificado eliminado correctamente");
     }
 
-    private void EliminarVehiculo(VehiculoDamnificadoViewModel vehiculo)
+    private void EliminarVehiculo(VehiculoDamnificadoEnSalida vehiculo)
     {
         var vehiculoAEliminar = Model.VehiculosDamnificados.SingleOrDefault(v => v.Numero == vehiculo.Numero);
 
@@ -505,7 +503,7 @@
         MessageService.Success("Vehiculo eliminado correctamente");
     }
 
-    private void EditarDamnificado(DamnificadoViewModel damnificado)
+    private void EditarDamnificado(DamnificadoEnSalida damnificado)
     {
         Damnificado = damnificado.Clonar();
         editandoDamnificado = true;
@@ -538,19 +536,15 @@
             }
 
             modalDamnificados = false;
-            Damnificado = new DamnificadoViewModel();
+            Damnificado = new DamnificadoEnSalida();
         }
         catch (Exception e)
         {
-            StateHasChanged();
-            if (e.InnerException != null)
-                MessageService.Error(e.InnerException.Message, 5);
-            else
-                MessageService.Error(e.Message, 5);
+            MessageService.ErrorInesperado(Logger, e, "No se pudo cargar el dato");
         }
     }
 
-    private void EditarVehiculo(VehiculoDamnificadoViewModel vehiculo)
+    private void EditarVehiculo(VehiculoDamnificadoEnSalida vehiculo)
     {
         Vehiculo = vehiculo.Clonar();
         editandoVehiculo = true;
@@ -582,15 +576,11 @@
                 editandoVehiculo = false;
             }
             modalVehiculo = false;
-            Vehiculo = new VehiculoDamnificadoViewModel();
+            Vehiculo = new VehiculoDamnificadoEnSalida();
         }
         catch (Exception e)
         {
-            StateHasChanged();
-            if (e.InnerException != null)
-                MessageService.Error(e.InnerException.Message, 5);
-            else
-                MessageService.Error(e.Message, 5);
+            MessageService.ErrorInesperado(Logger, e, "No se pudo cargar el dato");
         }
     }
 
@@ -602,7 +592,7 @@
             Damnificado.Edad = null;
     }
 
-    private void OnConductorSeleccionado(DamnificadoViewModel conductor)
+    private void OnConductorSeleccionado(DamnificadoEnSalida conductor)
     {
         if (conductor != null)
         {
@@ -623,11 +613,11 @@
         {
             Vehiculo.Pasajeros = (value != null && value.Any())
                 ? Model.Damnificados.Where(d => value.Contains(d.Numero)).ToList()
-                : new List<DamnificadoViewModel>();
+                : new List<DamnificadoEnSalida>();
         }
     }
 
-    private IEnumerable<DamnificadoViewModel> ObtenerDamnificadosDisponibles()
+    private IEnumerable<DamnificadoEnSalida> ObtenerDamnificadosDisponibles()
     {
         if (Vehiculo.Conductor == null)
             return Model.Damnificados;
@@ -635,15 +625,7 @@
             return Model.Damnificados.Where(d => d.Numero != Vehiculo.Conductor.Numero);
     }
 
-    private void OnFuerzaSeleccionada(FuerzaIntervinienteViewModel fuerza)
-    {
-        if (fuerza != null)
-            Damnificado.FuerzaInterviniente = fuerza;
-        else
-            Damnificado.FuerzaInterviniente = null;
-    }
-
-    private void EditarAnimal(AnimalViewModel a)
+    private void EditarAnimal(AnimalEnSalida a)
     {
         Animal = a.Clonar();
         editandoAnimal = true;
@@ -676,19 +658,15 @@
             }
 
             modalAnimal = false;
-            Animal = new AnimalViewModel();
+            Animal = new AnimalEnSalida();
         }
         catch (Exception e)
         {
-            StateHasChanged();
-            if (e.InnerException != null)
-                MessageService.Error(e.InnerException.Message, 5);
-            else
-                MessageService.Error(e.Message, 5);
+            MessageService.ErrorInesperado(Logger, e, "No se pudo cargar el dato");
         }
     }
 
-    private void EliminarAnimal(AnimalViewModel a)
+    private void EliminarAnimal(AnimalEnSalida a)
     {
         Model.AnimalesDamnificados.Remove(a);
         for (int i = 0; i < Model.AnimalesDamnificados.Count; i++) Model.AnimalesDamnificados[i].NumeroOrden = i + 1;

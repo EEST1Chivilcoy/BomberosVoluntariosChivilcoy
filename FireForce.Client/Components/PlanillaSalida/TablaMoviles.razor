@@ -1,5 +1,4 @@
-﻿@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Vehiculos.Flota;
+﻿@using FireForce.Shared.DTOs.Salidas
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -15,14 +14,14 @@
         @foreach (var Movil in movilesSalida)
         {
             <tr>
-                <td>@Movil.Movil.NumeroMovil</td>
+                <td>@Movil.NumeroMovil</td>
                 <td>@Movil.KmLlegada</td>
-                <td>@($"{Movil.Chofer.Usuario.Apellido}, {Movil.Chofer.Usuario.Nombre}")</td>
+                <td>@Movil.Chofer</td>
             </tr>
         }
     </tbody>
 </table>
 
 @code {
-    [Parameter] public List<MovilSalida> movilesSalida { get; set; }
+    [Parameter, EditorRequired] public List<MovilParaImprimir> movilesSalida { get; set; } = null!;
 }

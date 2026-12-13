@@ -120,6 +120,13 @@ de nada de la interfaz ni entregarle entidades de EF.
   disparan una carga se deshabilitan mientras carga. Si igual pueden solaparse dos cargas
   (cambiar un filtro mientras carga la anterior), cada carga lleva un número y la pantalla
   descarta la respuesta que no es de la última (`Socios.razor`).
+- **Formularios repartidos en pestañas.** Si cada pestaña tiene su propio `Form`, el `Form`
+  principal no marca los campos de las otras: el aviso al guardar lista los errores de cada
+  campo del `Problema` (`FormularioDeSalida`).
+- **Mover sin cambiar.** Para trasladar un mapeo o un cálculo grande, un programa fuera del repo
+  llena el modelo viejo y el nuevo con valores que dependen solo del nombre de cada propiedad,
+  corre las dos versiones y compara lo que producen campo por campo (Socios con el saldo,
+  Salidas con los 22 subtipos).
 - **Un `Select` que se llena al buscar** (direcciones) muestra vacío un valor que no está entre
   sus opciones. Al editar, la pantalla agrega el valor guardado como opción
   (`FormularioDeSocio`).
@@ -173,7 +180,9 @@ algo en uso), **Brigadas** (lo elegido se borró mientras tanto), **Dependencias
 **Comunicaciones** (bloqueo de fila), **Depósito** (stock condicionado al valor leído) y
 **Reportes** (solo lectura, filtros en la base). De la tanda 3: **Socios** (formulario único
 para dos subtipos, el saldo movido sin cambios), **Vehículos** (foto validada en el servicio),
-**Equipos autónomos** (movimiento elegido con un estado viejo) y **Personal**. **Usuarios** tiene DTO
+**Equipos autónomos** (movimiento elegido con un estado viejo) y **Personal**. De la tanda 4:
+**Salidas** (una jerarquía TPH con un DTO por subtipo y `[JsonDerivedType]`, un solo formulario
+para todos los tipos, y edición que sincroniza las listas hijas). **Usuarios** tiene DTO
 compartido, validación doble y resultado sin excepciones, pero con su propio
 `ResultadoDeUsuarios`, que el `Resultado` común reemplaza en la tanda de cierre. Lo que le falta
 a cada módulo está en el plan.
