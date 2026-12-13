@@ -1,3 +1,4 @@
+using FireForce.Client.Services;
 using FireForce.Data;
 using FireForce.Data.Models.Otros.Partes;
 using FireForce.Shared.DTOs.PartesVehiculo;
@@ -15,10 +16,14 @@ namespace FireForce.Core.Services.PartesVehiculo
     public class ParteVehiculoService : IParteVehiculoService
     {
         private readonly IDbContextFactory<BomberosDbContext> _fabrica;
+        private readonly IUsuarioActual _usuarioActual;
+        private readonly ILogger<ParteVehiculoService> _logger;
 
-        public ParteVehiculoService(IDbContextFactory<BomberosDbContext> fabrica)
+        public ParteVehiculoService(IDbContextFactory<BomberosDbContext> fabrica, IUsuarioActual usuarioActual, ILogger<ParteVehiculoService> logger)
         {
             _fabrica = fabrica;
+            _usuarioActual = usuarioActual;
+            _logger = logger;
         }
 
         public async Task<IReadOnlyList<ParteVehiculoParaLista>> ObtenerTodasAsync()
@@ -67,6 +72,8 @@ namespace FireForce.Core.Services.PartesVehiculo
             if (!await GuardarAsync(context))
                 return NombreRepetido(nombre, categoria);
 
+            await RegistrarAutoriaAsync("dio de alta", parte.Id);
+
             return Resultado.ConValor(parte.Id);
         }
 
@@ -94,6 +101,8 @@ namespace FireForce.Core.Services.PartesVehiculo
 
             if (!await GuardarAsync(context))
                 return NombreRepetido(nombre, categoria);
+
+            await RegistrarAutoriaAsync("editó", parte.Id);
 
             return Resultado.Ok();
         }
@@ -127,6 +136,13 @@ namespace FireForce.Core.Services.PartesVehiculo
             {
                 return false;
             }
+        }
+
+        // La entidad no tiene columna de autor: quién hizo el cambio queda en el registro.
+        private async Task RegistrarAutoriaAsync(string accion, int parteId)
+        {
+            var actor = await _usuarioActual.ObtenerAsync();
+            _logger.LogInformation("El usuario {Actor} {Accion} la parte de vehículo {ParteId}.", actor?.UsuarioId, accion, parteId);
         }
 
         private static Problema NoEncontrada() =>

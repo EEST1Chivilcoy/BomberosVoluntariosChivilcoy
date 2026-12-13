@@ -1,4 +1,5 @@
 using FireForce.Shared.Enums;
+using FireForce.Shared.Extensions;
 
 namespace FireForce.Shared.DTOs.Sanciones
 {
@@ -19,5 +20,10 @@ namespace FireForce.Shared.DTOs.Sanciones
         DateOnly FechaDesde,
         DateOnly? FechaHasta,
         int? Dias,
-        string? Descripcion);
+        string? Descripcion)
+    {
+        public string TipoParaMostrar => Tipo.GetDisplayName();
+
+        public string AreaParaMostrar => Area.GetDisplayName();
+    }
 }

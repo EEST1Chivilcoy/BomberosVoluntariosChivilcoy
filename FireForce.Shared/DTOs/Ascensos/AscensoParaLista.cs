@@ -1,4 +1,5 @@
 using FireForce.Shared.Enums;
+using FireForce.Shared.Extensions;
 
 namespace FireForce.Shared.DTOs.Ascensos
 {
@@ -15,7 +16,12 @@ namespace FireForce.Shared.DTOs.Ascensos
         EscalafonJerarquico GradoAnterior,
         EscalafonJerarquico GradoNuevo,
         int NumeroLibro,
-        int NumeroActa);
+        int NumeroActa)
+    {
+        public string GradoAnteriorParaMostrar => GradoAnterior.GetDisplayName();
+
+        public string GradoNuevoParaMostrar => GradoNuevo.GetDisplayName();
+    }
 
     /// <summary>Un bombero, con lo necesario para elegirlo en el formulario de ascenso.</summary>
     /// <param name="Id">Identificador de la ficha de bombero.</param>
@@ -27,5 +33,8 @@ namespace FireForce.Shared.DTOs.Ascensos
         int NumeroLegajo,
         string ApellidoYNombre,
         EscalafonJerarquico GradoActual,
-        EscalafonJerarquico? GradoSiguiente);
+        EscalafonJerarquico? GradoSiguiente)
+    {
+        public string GradoActualParaMostrar => GradoActual.GetDisplayName();
+    }
 }
