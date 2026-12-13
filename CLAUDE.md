@@ -61,8 +61,10 @@ de nada de la interfaz ni entregarle entidades de EF.
   RFC 9457 (Problem Details), con extensiones propias. Un error corta la operación y viaja como
   Problem Details. Una advertencia no corta: va en una lista dentro del resultado exitoso, con
   código y mensaje. Los tipos están en `FireForce.Shared/Resultados`:
-  - `Resultado` o `Resultado<T>` (con `Valor`) es lo que devuelve el método. Se arma con
-    `Resultado.Ok()`, `Resultado.Ok(valor)` o devolviendo directamente un `Problema`.
+  - `Resultado` (sin valor) o `Resultado<T>` (con `Valor`) es lo que devuelve el método. Se
+    arma con `Resultado.Ok()`, `Resultado.Ok(advertencias)`, `Resultado.ConValor(dto)` o
+    devolviendo directamente un `Problema`. Los dos tipos no se convierten entre sí, así un valor
+    no se pierde sin aviso; lo que tienen en común está en `IResultado`.
   - `Problema` es el error, creado por categoría: `Validacion` (400), `SinPermiso` (403),
     `NoEncontrado` (404), `Conflicto` (409, por ejemplo un valor repetido) y `ReglaDeNegocio`
     (422). Lleva un `Codigo` estable con la forma `modulo.motivo` (`partes-vehiculo.nombre-repetido`)
@@ -71,8 +73,10 @@ de nada de la interfaz ni entregarle entidades de EF.
   - Para la validación del DTO: `ValidationHelper.ProblemaDeValidacion(dto)`
     (`FireForce.Shared/Validacion`) devuelve el `Problema` con los mensajes por campo, o `null`.
   - En la pantalla: `<ErroresDelServicio Problema="@problema" />` dentro del `Form` marca los
-    campos, y `Mensajes.Mostrar(resultado, "Guardado.")` (`MensajesDeResultado`) avisa el error o
-    el éxito con sus advertencias.
+    campos (necesita `@using FireForce.Client.Components`, que no está en `_Imports.razor`), y
+    `Mensajes.Mostrar(resultado, "Guardado.")` (`MensajesDeResultado`) avisa el error o el éxito
+    con sus advertencias. Cada respuesta tiene que traer un `Problema` nuevo, no uno guardado en
+    un campo `static`.
 - **Selectores compartidos.** Para llenar un `Select` de bomberos, móviles o dependencias se usa
   `ISelectorService` (`FireForce.Shared/Services`), que devuelve DTO. Un filtro propio de un
   módulo se aplica sobre esa lista o va en un método del servicio del módulo.
@@ -128,11 +132,12 @@ no lo usa.
 
    `.claude/worktrees/` está en `.gitignore`. El push siempre con destino explícito:
    `git push -u origin <rama>`.
-2. **Copia de la base:** `.\scripts\sesion.ps1 crear <nombre>` copia `bomberos2` en
+2. **Copia de la base:** `.\scripts\sesion.ps1 crear <nombre>` (solo minúsculas y números) copia `bomberos2` en
    `bomberos2_<nombre>`. Con `-Reemplazar` la vuelve a crear desde cero.
-3. **Levantar la app** en segundo plano, desde el worktree:
-   `.\scripts\sesion.ps1 levantar <nombre> -Puerto <puerto>`. Si el puerto está ocupado, el
-   script no arranca: no detengas un servidor que no levantaste vos.
+3. **Levantar la app** desde el worktree:
+   `.\scripts\sesion.ps1 levantar <nombre> -Puerto <puerto>`. El comando queda corriendo hasta
+   que se detiene la app: lanzalo como tarea en segundo plano de tu terminal. Si el puerto está
+   ocupado, el script no arranca: no detengas un servidor que no levantaste vos.
 4. **Abrir en el navegador `http://<nombre>.localhost:<puerto>`, nunca `http://localhost`.** Las
    cookies no distinguen puertos: con `localhost`, ingresar en una instancia cierra la sesión de
    la otra. Con un subdominio de `localhost` cada instancia tiene su cookie (probado con dos
