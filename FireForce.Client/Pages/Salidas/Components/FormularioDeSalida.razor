@@ -156,7 +156,12 @@ else
                 ? await SalidaService.EditarAsync(Model.SalidaId, Model)
                 : await SalidaService.AgregarAsync(Model);
             problema = resultado.Problema;
-            Mensajes.Mostrar(resultado, Model.SalidaId > 0 ? "Salida editada correctamente." : "Salida guardada correctamente.");
+            // Los campos están repartidos en pestañas con formularios propios, así que el aviso
+            // lleva los errores de cada campo: marcarlos no alcanza.
+            if (resultado.Problema is { Errores.Count: > 0 } conErrores)
+                Mensajes.Error(string.Join(" ", conErrores.Errores!.SelectMany(e => e.Value)), 8);
+            else
+                Mensajes.Mostrar(resultado, Model.SalidaId > 0 ? "Salida editada correctamente." : "Salida guardada correctamente.");
 
             if (resultado.Valor is { } numero)
             {

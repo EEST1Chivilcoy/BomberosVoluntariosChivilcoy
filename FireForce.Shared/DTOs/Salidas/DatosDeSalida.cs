@@ -93,7 +93,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public Direccion DireccionDTO { get; set; } = new Direccion();
 
-        [Required]
+        [Required(ErrorMessage = "La dirección es obligatoria.")]
         public string? Direccion { get; set; }
 
         public double? Latitud { get; set; }
@@ -154,11 +154,11 @@ namespace FireForce.Shared.DTOs.Salidas
         public List<BomberoEnSalida> CuerpoParticipante { get; set; } = new();
 
         /// <summary>Id de la ficha del bombero a cargo de la salida.</summary>
-        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "Elegí al encargado del servicio.")]
         public int BomberoEncargadoId { get; set; }
 
         /// <summary>Id de la ficha del bombero que llenó la planilla.</summary>
-        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "Elegí quién llenó la planilla.")]
         public int BomberoPlanillaId { get; set; }
 
         [Required]
