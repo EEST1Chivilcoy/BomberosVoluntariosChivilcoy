@@ -1,15 +1,11 @@
 ﻿@page "/fire-force/Brigadas"
-@using FireForce.Data.Models.Grupos.Brigadas
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
+@using FireForce.Client.Pages.Otros.Brigadas.Componentes
+@using FireForce.Shared.DTOs.Brigadas
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IBrigadaService BrigadaService
-@inject IBomberoService BomberoService
-@inject IMessageService MessageService
+@inject IMessageService Mensajes
+@inject ILogger<BrigadasABM> Logger
 
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
@@ -35,7 +31,7 @@
                 </div>
                 <div class="actions-row">
                     <Button Class="modern-button add-button"
-                            OnClick="() => ViewAddBrigade()"
+                            OnClick="() => _modalAñadirVisible = true"
                             Icon="plus"
                             Size="ButtonSize.Large">
                         Nueva Brigada
@@ -43,8 +39,9 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table TItem="BrigadaViewModelTable"
-                       DataSource="@BrigadaViewModels"
+                <Table TItem="BrigadaParaLista"
+                       DataSource="@_brigadas"
+                       Loading="_cargando"
                        @bind-PageIndex="_pageIndex"
                        @bind-PageSize="_pageSize"
                        Responsive>
@@ -56,20 +53,20 @@
                                         Fixed="ColumnFixPlacement.Left">
                         </PropertyColumn>
                         <PropertyColumn Title="👤 Encargado"
-                                        Property="b => b.EncargadoApellidoYNombre"
+                                        Property="b => b.Encargado"
                                         Sortable
                                         Width="220px">
                         </PropertyColumn>
                         <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center Width="180px">
                             <Space>
                                 <SpaceItem>
-                                    <Button OnClick="() => ViewBrigadeDetails(brigada.Id)">
+                                    <Button OnClick="() => AbrirIntegrantes(brigada)">
                                         <Icon Type="team" />
                                     </Button>
                                 </SpaceItem>
                                 <SpaceItem>
                                     <Popconfirm Title="¿Eliminar esta brigada?"
-                                                OnConfirm="() => DeleteBrigade(brigada.Id)"
+                                                OnConfirm="() => BorrarAsync(brigada.Id)"
                                                 OkText="Si"
                                                 CancelText="No">
                                         <Button Danger>
@@ -78,7 +75,7 @@
                                     </Popconfirm>
                                 </SpaceItem>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => ViewEditBrigade(brigada.Id)" Ghost>
+                                    <Button Type="@ButtonType.Primary" OnClick="() => AbrirEdicion(brigada.Id)" Ghost>
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -91,7 +88,7 @@
     </div>
 </div>
 
-@*Modal para Añadir Brigada con diseño de Licencias*@
+@*Modal para Añadir Brigada*@
 <Modal @bind-Visible="_modalAñadirVisible"
        Title="Añadir Brigada"
        Width="@("100%")"
@@ -101,38 +98,11 @@
        Centered
        WrapClassName="modal-abm modal-crear-brigada">
     <div class="modal-content-abm">
-        <Form Model="newBrigada" Layout="FormLayout.Vertical" OnFinish="AddBrigade">
-            <Row Gutter="16">
-                <AntDesign.Col Span="16">
-                    <FormItem Label="Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="newBrigada.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="8">
-                    <FormItem Label="Encargado" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="BomberoViweModel"
-                                DataSource="@bomberosTodosViewModel"
-                                @bind-Value="newBrigada.Encargado"
-                                LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
-                                Placeholder="Seleccione un bombero"
-                                DefaultActiveFirstOption="false"
-                                AllowClear="true"
-                                EnableSearch
-                                Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large">
-                    Guardar
-                </Button>
-            </div>
-        </Form>
+        <FormularioDeBrigada AlTerminar="CerrarModalesAsync" />
     </div>
 </Modal>
 
-@*Modal para Editar Brigada con diseño de Licencias*@
+@*Modal para Editar Brigada*@
 <Modal @bind-Visible="_modalEditarVisible"
        Title="Editar Brigada"
        Width="@("100%")"
@@ -142,268 +112,102 @@
        Centered
        WrapClassName="modal-abm modal-crear-brigada">
     <div class="modal-content-abm">
-        <Form Model="selBrigada" Layout="FormLayout.Vertical" OnFinish="EditBrigade">
-            <Row Gutter="16">
-                <AntDesign.Col Span="16">
-                    <FormItem Label="Nombre" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="selBrigada.Nombre" Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="8">
-                    <FormItem Label="Encargado" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="BomberoViweModel"
-                                DataSource="@bomberosTodosViewModel"
-                                @bind-Value="selBrigada.Encargado"
-                                LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
-                                Placeholder="Seleccione un bombero"
-                                DefaultActiveFirstOption="false"
-                                AllowClear="true"
-                                EnableSearch
-                                Size="InputSize.Large" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large">
-                    Editar
-                </Button>
-            </div>
-        </Form>
+        <FormularioDeBrigada BrigadaId="_brigadaSeleccionada" AlTerminar="CerrarModalesAsync" />
     </div>
 </Modal>
 
-<Modal @bind-Visible="_modalDetallesVisible"
-       Title="@TitleBrigadaSel"
+<Modal @bind-Visible="_modalIntegrantesVisible"
+       Title="@_tituloIntegrantes"
        Footer="null"
        Maximizable="@true"
+       DestroyOnClose
        Centered
        Width="800"
        WrapClassName="modal-abm modal-crear-brigada">
     <div class="modal-content-abm">
-        <BomberosBrigada BrigadaId="@IdBrigadaSel"></BomberosBrigada>
+        <IntegrantesDeBrigada BrigadaId="@_brigadaSeleccionada" AlNoEncontrarla="CerrarModalesAsync" />
     </div>
 </Modal>
 
 @code {
-    // Lista con todos los bomberos
-    private List<Bombero> bomberosTodos = new();
-    private List<BomberoViweModel> bomberosTodosViewModel = new();
-    // Lista de Brigadas
-    private List<Brigada> Brigadas = new List<Brigada>();
-    private List<BrigadaViewModelTable> BrigadaViewModels = new List<BrigadaViewModelTable>();
+    private IReadOnlyList<BrigadaParaLista> _brigadas = Array.Empty<BrigadaParaLista>();
+    private bool _cargando = true;
+    private bool _borrando;
 
     // Modals
     private bool _modalAñadirVisible = false;
-    private bool _modalDetallesVisible = false;
     private bool _modalEditarVisible = false;
-
-    // Variables
-    private BrigadaViewModelTable newBrigada = new();
-    private BrigadaViewModelTable selBrigada = new();
-    private string? TitleBrigadaSel;
-    private int IdBrigadaSel;
+    private bool _modalIntegrantesVisible = false;
+    private int _brigadaSeleccionada;
+    private string? _tituloIntegrantes;
 
     // Variables de Tamaño de la Tabla
     int _pageIndex = 1;
     int _pageSize = 5;
 
-    public class BrigadaViewModelTable
-    {
-        public int Id { get; set; }
-        public string Nombre { get; set; } = null!;
-        public string? EncargadoApellidoYNombre { get; set; }
-        public BomberoViweModel Encargado { get; set; } = null!;
-    }
-
     protected override async Task OnInitializedAsync()
     {
-        await CargarBomberos();
-        await CargarBrigadas();
-    }
-    private async Task CargarBomberos()
-    {
-        bomberosTodos = await BomberoService.ObtenerTodosLosBomberosAsync() ?? new();
-        bomberosTodosViewModel = bomberosTodos.ToBomberoViewModelList() ?? new List<BomberoViweModel>();
+        await CargarAsync();
     }
 
-    private async Task CargarBrigadas()
+    private async Task CargarAsync()
     {
-        Brigadas = await BrigadaService.ObtenerTodasLasBrigadasAsync() ?? new();
-
-        // Reconstruir SIEMPRE el listado mapeado: si se corta antes (como
-        // pasaba al borrar la última brigada), la tabla retiene filas viejas.
-        // Una base sin brigadas es un estado normal, no un warning: la tabla
-        // ya muestra "No hay datos".
-        BrigadaViewModels = Brigadas.Select(b => new BrigadaViewModelTable
-        {
-            Id = b.BrigadaId,
-            Nombre = b.NombreBrigada,
-            EncargadoApellidoYNombre = b.Encargado != null
-                ? $"{b.Encargado.Usuario.Apellido}, {b.Encargado.Usuario.Nombre}"
-                : "Sin Encargado"
-        }).ToList();
-    }
-    private void ViewAddBrigade()
-    {
-        if (bomberosTodos.Count == 0)
-        {
-            MessageService.Error("No hay bomberos disponibles para asignar como encargado.");
-            return;
-        }
-
-        newBrigada = new BrigadaViewModelTable();
-        _modalAñadirVisible = true;
-    }
-
-    private async Task AddBrigade()
-    {
-        if (newBrigada.Encargado?.NumeroLegajo is not int legajo)
-        {
-            MessageService.Error("El encargado de la brigada no puede estar vacío.");
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(newBrigada.Nombre))
-        {
-            MessageService.Error("El nombre de la brigada no puede estar vacío.");
-            return;
-        }
-
+        _cargando = true;
         try
         {
-            Bombero BomberoEncargado = await BomberoService.ObtenerBomberoObjetoPorLegajoAsync(legajo);
-            if (BomberoEncargado == null)
-            {
-                MessageService.Error("El encargado seleccionado no es válido.");
-                return;
-            }
-
-            var brigada = new Brigada
-            {
-                NombreBrigada = newBrigada.Nombre,
-                Encargado = BomberoEncargado
-            };
-
-            await BrigadaService.AgregarBrigadaAsync(brigada);
+            _brigadas = await BrigadaService.ObtenerTodasAsync();
         }
         catch (Exception ex)
         {
-            MessageService.Error($"No se pudo guardar la brigada: {ex.Message}");
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las brigadas");
         }
-
-        newBrigada = new BrigadaViewModelTable();
-        _modalAñadirVisible = false;
-        await CargarBrigadas();
-        MessageService.Success("Brigada añadida correctamente.");
+        finally
+        {
+            _cargando = false;
+        }
     }
 
-    private async Task ViewEditBrigade(int id)
+    private async Task CerrarModalesAsync()
     {
-        if (id <= 0)
-        {
-            MessageService.Error("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
+        _modalAñadirVisible = false;
+        _modalEditarVisible = false;
+        _modalIntegrantesVisible = false;
+        await CargarAsync();
+    }
 
-        var brigada = await BrigadaService.ObtenerBrigadaPorIdAsync(id);
-        if (brigada == null)
-        {
-            MessageService.Error("Error al intentar editar la brigada: No se encontró.");
-            return;
-        }
-
-        var encargado = bomberosTodosViewModel.FirstOrDefault(b => b.NumeroLegajo == brigada.Encargado?.NumeroLegajo);
-        if (encargado == null)
-        {
-            MessageService.Error("Error al intentar editar la brigada: No se encontró un encargado válido.");
-            return;
-        }
-
-        selBrigada = new BrigadaViewModelTable
-        {
-            Id = brigada.BrigadaId,
-            Nombre = brigada.NombreBrigada,
-            Encargado = encargado
-        };
-
+    private void AbrirEdicion(int id)
+    {
+        _brigadaSeleccionada = id;
         _modalEditarVisible = true;
     }
 
-    private async Task EditBrigade()
+    private void AbrirIntegrantes(BrigadaParaLista brigada)
     {
-        if (selBrigada.Encargado?.NumeroLegajo is not int legajo)
-        {
-            MessageService.Error("El encargado de la brigada no puede estar vacío.");
+        _brigadaSeleccionada = brigada.Id;
+        _tituloIntegrantes = brigada.Nombre;
+        _modalIntegrantesVisible = true;
+    }
+
+    private async Task BorrarAsync(int id)
+    {
+        if (_borrando)
             return;
-        }
-        if (string.IsNullOrWhiteSpace(selBrigada.Nombre))
-        {
-            MessageService.Error("El nombre de la brigada no puede estar vacío.");
-            return;
-        }
-        if (selBrigada.Id <= 0)
-        {
-            MessageService.Error("ID inválido. Por favor, proporcione un ID válido.");
-            return;
-        }
+        _borrando = true;
 
         try
         {
-            var BomberoEncargado = await BomberoService.ObtenerBomberoObjetoPorLegajoAsync(legajo);
-            if (BomberoEncargado == null)
-            {
-                MessageService.Error("El encargado seleccionado no es válido.");
-                return;
-            }
-
-            var brigada = new Brigada
-            {
-                BrigadaId = selBrigada.Id,
-                NombreBrigada = selBrigada.Nombre,
-                Encargado = BomberoEncargado
-            };
-
-            await BrigadaService.EditarBrigadaAsync(brigada);
+            var resultado = await BrigadaService.EliminarAsync(id);
+            // También si falló: si otra persona ya la borró, la fila tiene que desaparecer.
+            await CargarAsync();
+            Mensajes.Mostrar(resultado, "Brigada eliminada.");
         }
         catch (Exception ex)
         {
-            MessageService.Error($"No se pudo editar la brigada: {ex.Message}");
-            return;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo borrar la brigada");
         }
-
-        _modalEditarVisible = false;
-        await CargarBrigadas();
-        MessageService.Success("Brigada editada correctamente.");
-    }
-
-    private async Task ViewBrigadeDetails(int id)
-    {
-        var brigada = await BrigadaService.ObtenerBrigadaPorIdAsync(id);
-        if (brigada == null)
+        finally
         {
-            MessageService.Error("Error al abrir la brigada: No se encontró.");
-            return;
+            _borrando = false;
         }
-
-        TitleBrigadaSel = brigada.NombreBrigada;
-        IdBrigadaSel = brigada.BrigadaId;
-        _modalDetallesVisible = true;
-    }
-
-    private async Task DeleteBrigade(int id)
-    {
-        try
-        {
-            await BrigadaService.EliminarBrigadaAsync(id);
-        }
-        catch (Exception ex)
-        {
-            MessageService.Error($"No se pudo eliminar la brigada: {ex.Message}");
-            return;
-        }
-
-        await CargarBrigadas();
-        MessageService.Success("Brigada eliminada con éxito.");
     }
 }
