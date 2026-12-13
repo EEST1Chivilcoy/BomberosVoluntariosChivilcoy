@@ -1,11 +1,12 @@
-@page "/fire-force/usuarios/nuevo"
+﻿@page "/fire-force/usuarios/nuevo"
 @page "/fire-force/usuarios/{UsuarioId:int}"
 @page "/fire-force/usuarios/ficha/{FichaId:int}"
 
 @using System.ComponentModel.DataAnnotations
 @using System.Security.Claims
 @using FireForce.Client.Components
-@using FireForce.Client.Services
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
 @using FireForce.Shared.Enums
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Personal.Cobrador
@@ -525,25 +526,25 @@
             ? await UsuarioService.CrearAsync(actor, datos)
             : await UsuarioService.ActualizarDatosPersonalesAsync(actor, usuario!.Id, datos);
 
-        if (resultado.Exitoso && fotoNueva is not null && resultado.Id is int id)
+        if (resultado.Exitoso && fotoNueva is not null && resultado.Valor is int id)
         {
             var foto = await UsuarioService.GuardarFotoAsync(actor, id, fotoNueva.NombreImagen, fotoNueva.TipoImagen, fotoNueva.Base64);
             if (!foto.Exitoso)
-                Mensajes.Warning("Los datos se guardaron, pero la foto no: " + foto.Error);
+                Mensajes.Warning("Los datos se guardaron, pero la foto no: " + MensajesDeResultado.TextoDelProblema(foto.Problema!));
         }
 
         guardando = false;
 
         if (!resultado.Exitoso)
         {
-            Mensajes.Error(resultado.Error);
+            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
             return;
         }
 
         if (EsNuevo)
         {
             Mensajes.Success("Usuario creado. Ahora podés darle acceso y agregarle sus fichas.");
-            Navegacion.NavigateTo($"/fire-force/usuarios/{resultado.Id}");
+            Navegacion.NavigateTo($"/fire-force/usuarios/{resultado.Valor}");
             return;
         }
 
@@ -559,7 +560,7 @@
 
     private Task GuardarComision() => GuardarFicha(() => UsuarioService.GuardarFichaDeComisionAsync(actor, usuario!.Id, comision), "comision");
 
-    private async Task GuardarFicha(Func<Task<ResultadoDeUsuarios>> guardar, string pestanaDeLaFicha)
+    private async Task GuardarFicha(Func<Task<Resultado<int>>> guardar, string pestanaDeLaFicha)
     {
         guardando = true;
         var resultado = await guardar();
@@ -567,7 +568,7 @@
 
         if (!resultado.Exitoso)
         {
-            Mensajes.Error(resultado.Error);
+            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
             return;
         }
 
@@ -601,13 +602,13 @@
         var resultado = await UsuarioService.RestablecerContrasenaAsync(actor, usuario!.Id);
         if (!resultado.Exitoso)
         {
-            Mensajes.Error(resultado.Error);
+            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
             return;
         }
 
         await Cargar();
         pestana = "acceso";
-        contrasenaTemporal = resultado.ContrasenaTemporal;
+        contrasenaTemporal = resultado.Valor;
     }
 
     private async Task CambiarHabilitacion(bool habilitado) =>
@@ -616,14 +617,14 @@
             habilitado ? "Usuario habilitado." : "Usuario deshabilitado.");
 
     /// <summary>Ejecuta una operación de acceso que solo necesita al usuario, e informa el resultado.</summary>
-    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<ResultadoDeUsuarios>> operacion, string exito) =>
+    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<Resultado<int>>> operacion, string exito) =>
         await Informar(await operacion(actor, usuario!.Id), exito);
 
-    private async Task Informar(ResultadoDeUsuarios resultado, string exito)
+    private async Task Informar(IResultado resultado, string exito)
     {
         if (!resultado.Exitoso)
         {
-            Mensajes.Error(resultado.Error);
+            Mensajes.Error(MensajesDeResultado.TextoDelProblema(resultado.Problema!));
             return;
         }
 
