@@ -149,7 +149,9 @@
 @code {
     private IReadOnlyList<ComunicacionParaLista> _comunicaciones = Array.Empty<ComunicacionParaLista>();
     private bool _cargando = true;
-    private string _busqueda = string.Empty;
+    // El buscador la deja en null al limpiarlo con la cruz.
+    private string? _busqueda;
+    private bool _procesando;
 
     private bool _formularioAbierto;
     private int? _idEnEdicion;
@@ -163,9 +165,10 @@
     {
         get
         {
-            var texto = _busqueda.Trim().ToLower();
-            if (texto.Length == 0)
+            if (string.IsNullOrWhiteSpace(_busqueda))
                 return _comunicaciones;
+
+            var texto = _busqueda.Trim().ToLower();
 
             return _comunicaciones.Where(c =>
                 c.NroEquipo.ToLower().Contains(texto) ||
@@ -227,6 +230,10 @@
 
     private async Task EliminarAsync(int id)
     {
+        if (_procesando)
+            return;
+        _procesando = true;
+
         try
         {
             var resultado = await ComunicacionService.EliminarAsync(id);
@@ -237,10 +244,18 @@
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo eliminar el equipo de comunicación");
         }
+        finally
+        {
+            _procesando = false;
+        }
     }
 
     private async Task DesasignarAsync(int id)
     {
+        if (_procesando)
+            return;
+        _procesando = true;
+
         try
         {
             var resultado = await ComunicacionService.DesasignarAsync(id);
@@ -250,6 +265,10 @@
         catch (Exception ex)
         {
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo desasignar el equipo de comunicación");
+        }
+        finally
+        {
+            _procesando = false;
         }
     }
 }

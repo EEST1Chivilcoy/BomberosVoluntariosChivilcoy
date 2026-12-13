@@ -175,8 +175,7 @@
                 await TerminarAsync();
             else if (resultado.Problema?.Codigo is CodigosDeComunicaciones.BomberoConOtroEquipo or CodigosDeComunicaciones.MovilConOtroEquipo
                 or CodigosDeComunicaciones.BomberoInexistente or CodigosDeComunicaciones.MovilInexistente)
-                // La lista de bomberos y móviles libres se cargó al abrir: otro cambio la dejó vieja.
-                _opciones = await ComunicacionService.ObtenerOpcionesDeAsignacionAsync(ComunicacionId);
+                await ActualizarOpcionesAsync();
 
             Mensajes.Mostrar(resultado, ComunicacionId is null ? "Handie agregado." : "Handie editado.");
         }
@@ -188,6 +187,17 @@
         {
             _guardando = false;
         }
+    }
+
+    // La lista de bomberos y móviles libres se cargó al abrir: otro cambio la dejó vieja. Lo que
+    // estaba elegido y ya no está libre se quita, para no volver a enviarlo.
+    private async Task ActualizarOpcionesAsync()
+    {
+        _opciones = await ComunicacionService.ObtenerOpcionesDeAsignacionAsync(ComunicacionId);
+        if (_datos!.BomberoId is int bomberoId && _opciones.Bomberos.All(b => b.Id != bomberoId))
+            _datos.BomberoId = null;
+        if (_datos.MovilId is int movilId && _opciones.Moviles.All(m => m.Id != movilId))
+            _datos.MovilId = null;
     }
 
     private async Task TerminarAsync()

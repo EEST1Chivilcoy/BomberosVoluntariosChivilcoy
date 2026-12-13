@@ -113,6 +113,7 @@ namespace FireForce.Core.Services.Comunicaciones
             if (!await GuardarAsync(context))
                 return NumeroRepetido(numero);
 
+            // Un equipo nuevo no está asignado a nadie: no hay nada que quitar antes de asignarlo.
             if (await AsignarAsync(context, comunicacion.ComunicacionId, datos) is { } problema)
                 return problema;
 
@@ -131,10 +132,10 @@ namespace FireForce.Core.Services.Comunicaciones
             await using var context = await _fabrica.CreateDbContextAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var comunicacion = await context.Comunicacion.FirstOrDefaultAsync(c => c.ComunicacionId == id);
-            if (comunicacion is null)
+            if (!await BloquearComunicacionAsync(context, id))
                 return NoEncontrada();
 
+            var comunicacion = await context.Comunicacion.FirstAsync(c => c.ComunicacionId == id);
             var numero = datos.NroEquipo!.Trim();
             if (await context.Comunicacion.AnyAsync(c => c.NroEquipo == numero && c.ComunicacionId != id))
                 return NumeroRepetido(numero);
@@ -143,6 +144,7 @@ namespace FireForce.Core.Services.Comunicaciones
             if (!await GuardarAsync(context))
                 return NumeroRepetido(numero);
 
+            await QuitarAsignacionAsync(context, id);
             if (await AsignarAsync(context, id, datos) is { } problema)
                 return problema;
 
@@ -156,9 +158,10 @@ namespace FireForce.Core.Services.Comunicaciones
             await using var context = await _fabrica.CreateDbContextAsync();
             await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var comunicacion = await context.Comunicacion.FirstOrDefaultAsync(c => c.ComunicacionId == id);
-            if (comunicacion is null)
+            if (!await BloquearComunicacionAsync(context, id))
                 return NoEncontrada();
+
+            var comunicacion = await context.Comunicacion.FirstAsync(c => c.ComunicacionId == id);
 
             // La base deja sin equipo al bombero o al móvil (SET NULL); se hace explícito para no
             // depender de que el contexto tenga cargada la relación.
@@ -174,13 +177,15 @@ namespace FireForce.Core.Services.Comunicaciones
         public async Task<Resultado> DesasignarAsync(int id)
         {
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            if (!await context.Comunicacion.AnyAsync(c => c.ComunicacionId == id))
+            if (!await BloquearComunicacionAsync(context, id))
                 return NoEncontrada();
 
             if (await QuitarAsignacionAsync(context, id) == 0)
                 return Problema.ReglaDeNegocio(CodigosDeComunicaciones.SinAsignar, "El equipo no está asignado a nadie.");
 
+            await transaccion.CommitAsync();
             await RegistrarAutoriaAsync("desasignó", id);
             return Resultado.Ok();
         }
@@ -195,13 +200,11 @@ namespace FireForce.Core.Services.Comunicaciones
         }
 
         /// <summary>
-        /// Deja el equipo asignado según los datos: primero lo quita de quien lo tenía y después lo
-        /// asigna al bombero o al móvil elegido, que no puede tener otro equipo.
+        /// Asigna el equipo, que no está asignado a nadie, al bombero o al móvil elegido, que no
+        /// puede tener otro equipo.
         /// </summary>
         private static async Task<Problema?> AsignarAsync(BomberosDbContext context, int id, DatosDeComunicacion datos)
         {
-            await QuitarAsignacionAsync(context, id);
-
             switch (datos.Asignacion)
             {
                 case AsignacionDeEquipo.Bombero:
@@ -231,6 +234,19 @@ namespace FireForce.Core.Services.Comunicaciones
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Bloquea la fila del equipo hasta el fin de la transacción, así las operaciones sobre el
+        /// mismo equipo se hacen de a una y siempre en el mismo orden (equipo, fichas, vehículos).
+        /// Devuelve <c>false</c> si no existe.
+        /// </summary>
+        private static async Task<bool> BloquearComunicacionAsync(BomberosDbContext context, int id)
+        {
+            var filas = await context.Database
+                .SqlQuery<int>($"SELECT ComunicacionId AS Value FROM Comunicacion WHERE ComunicacionId = {id} FOR UPDATE")
+                .ToListAsync();
+            return filas.Count > 0;
         }
 
         /// <summary>Quita el equipo del bombero y del móvil que lo tengan. Devuelve cuántos tenía.</summary>
