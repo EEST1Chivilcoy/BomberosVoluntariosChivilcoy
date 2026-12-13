@@ -14,6 +14,7 @@ namespace FireForce.Shared.DTOs.PartesVehiculo
         public string? Nombre { get; set; }
 
         [Required(ErrorMessage = "Debe seleccionar la categoría de la parte del vehículo.")]
+        [EnumDataType(typeof(CategoriaParteVehiculo), ErrorMessage = "La categoría elegida no existe.")]
         public CategoriaParteVehiculo? Categoria { get; set; }
     }
 }
