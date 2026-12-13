@@ -3,7 +3,7 @@ using FireForce.Shared.Enums.Socios;
 namespace FireForce.Client.Pages.Socios.Cobranza
 {
     /// <summary>
-    /// ViewModel para la p·gina de cobranza de socios.
+    /// ViewModel para la p√°gina de cobranza de socios.
     /// </summary>
     public class CobranzaViewModel
     {

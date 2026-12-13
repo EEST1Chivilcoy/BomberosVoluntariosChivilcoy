@@ -487,11 +487,11 @@ else
                 </div>
                 <div class="header-title">
                     <h1>Bomberos Voluntarios de Chivilcoy</h1>
-                    <h2>Asociación Civil - Provincia de Buenos Aires</h2>
+                    <h2>AsociaciÃ³n Civil - Provincia de Buenos Aires</h2>
                 </div>
             </div>
             <div class="header-info">
-                <p><strong>Fecha de emisión:</strong> @FechaHoraArgentina.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-AR"))</p>
+                <p><strong>Fecha de emisiÃ³n:</strong> @FechaHoraArgentina.ToString("dd 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-AR"))</p>
                 <p><strong>Hora:</strong> @FechaHoraArgentina.ToString("HH:mm") hs</p>
             </div>
         </header>
@@ -546,14 +546,14 @@ else
                 </colgroup>
                 <thead>
                     <tr>
-                        <th class="cell-nowrap cell-center">N°</th>
-                        <th class="cell-wrap">Nombre / Razón Social</th>
+                        <th class="cell-nowrap cell-center">NÂ°</th>
+                        <th class="cell-wrap">Nombre / RazÃ³n Social</th>
                         <th class="cell-nowrap">DNI/CUIT</th>
                         <th class="cell-nowrap cell-center">Tipo</th>
                         <th class="cell-nowrap cell-center">Zona</th>
                         <th class="cell-wrap">Frecuencia de Pago</th>
-                        <th class="cell-wrap">Dirección principal</th>
-                        <th class="cell-wrap">Teléfono</th>
+                        <th class="cell-wrap">DirecciÃ³n principal</th>
+                        <th class="cell-wrap">TelÃ©fono</th>
                         <th class="cell-nowrap">Cuota</th>
                         <th class="cell-nowrap cell-center">Estado</th>
                     </tr>
@@ -607,7 +607,7 @@ else
         </footer>
     </div>
 
-    <!-- Botones de acción -->
+    <!-- Botones de acciÃ³n -->
     <div class="action-buttons">
         <button class="action-button" @onclick="DescargarPdf" disabled="@IsGenerating">
             @if (IsGenerating)
@@ -653,9 +653,9 @@ else
         public string ZonaTexto { get; set; } = "-";
         public string FrecuenciaPagoTexto { get; set; } = "-";
         public string DireccionTexto { get; set; } = "-";
-        public string DireccionCompleta { get; set; } = "Sin dirección";
-        public string TelefonoPrincipal { get; set; } = "Sin teléfono";
-        public string TelefonosTooltip { get; set; } = "Sin teléfonos registrados";
+        public string DireccionCompleta { get; set; } = "Sin direcciÃ³n";
+        public string TelefonoPrincipal { get; set; } = "Sin telÃ©fono";
+        public string TelefonosTooltip { get; set; } = "Sin telÃ©fonos registrados";
         public string MontoCuotaTexto { get; set; } = "$0";
         public string EstadoCssClass { get; set; } = string.Empty;
         public string EstadoTexto { get; set; } = "-";
@@ -795,7 +795,7 @@ else
                 ZonaTexto = GetZonaNumero(s.Zona),
                 FrecuenciaPagoTexto = GetEnumDisplayName(s.FrecuenciaDePago),
                 DireccionTexto = string.IsNullOrWhiteSpace(s.Direccion) ? "-" : s.Direccion.Trim(),
-                DireccionCompleta = string.IsNullOrWhiteSpace(s.Direccion) ? "Sin dirección" : s.Direccion,
+                DireccionCompleta = string.IsNullOrWhiteSpace(s.Direccion) ? "Sin direcciÃ³n" : s.Direccion,
                 TelefonoPrincipal = GetTelefonoPrincipal(s.Telefono),
                 TelefonosTooltip = GetTelefonosTooltip(s.Telefono),
                 MontoCuotaTexto = $"${s.MontoCuota:N0}",
@@ -873,13 +873,13 @@ else
     private string GetTelefonoPrincipal(string? telefono)
     {
         var telefonos = ObtenerTelefonosOrdenados(telefono);
-        return telefonos.FirstOrDefault() ?? "Sin teléfono";
+        return telefonos.FirstOrDefault() ?? "Sin telÃ©fono";
     }
 
     private string GetTelefonosTooltip(string? telefono)
     {
         var telefonos = ObtenerTelefonosOrdenados(telefono);
-        return telefonos.Count > 0 ? string.Join(" | ", telefonos) : "Sin teléfonos registrados";
+        return telefonos.Count > 0 ? string.Join(" | ", telefonos) : "Sin telÃ©fonos registrados";
     }
 
     private List<string> ObtenerTelefonosOrdenados(string? telefono)
@@ -919,7 +919,7 @@ else
         var texto = valor.ToLowerInvariant();
 
         if (texto.Contains("principal")) return 0;
-        if (texto.Contains("cel") || texto.Contains("móvil") || texto.Contains("movil") || texto.Contains("whatsapp")) return 1;
+        if (texto.Contains("cel") || texto.Contains("mÃ³vil") || texto.Contains("movil") || texto.Contains("whatsapp")) return 1;
         if (texto.Contains("fijo")) return 2;
         if (texto.Contains("secundario") || texto.Contains("alternativo") || texto.Contains("otro")) return 4;
 
