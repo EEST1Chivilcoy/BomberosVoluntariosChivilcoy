@@ -85,14 +85,14 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | **Hecho** (tanda 2) |
 | Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | **Hecho** (tanda 2) |
 | Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | **Hecho** (tanda 2) |
-| Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
+| Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | **Hecho** (tanda 3) |
 | Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
-| Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
-| Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
-| Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
-| Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | Mediano |
-| Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Grande** |
-| Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Grande** |
+| Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | **Hecho** (tanda 3) |
+| Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | **Hecho** (tanda 3) |
+| Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | **Hecho** (tanda 3) |
+| Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | **Hecho** (tanda 3) |
+| Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Hecho** (tanda 3) |
+| Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Hecho** (tanda 3) |
 | Salidas e impresión | ~5.600 | En todo: seis code-behind casi iguales, mapper con dos `switch` gigantes, `ImprimirCC` con EF directo | Scoped | Solo alta, sobre la entidad | Parcial; `Form` anidados | **Grande** |
 | Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | Chico |
 | Legajo | 126 | Maqueta con datos fijos | — | — | — | Tanda 0: quitar los datos fijos. El resto espera la definición del PO |
@@ -120,13 +120,13 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | Servicio | Método que usan otros módulos | Quién lo usa |
 |---|---|---|
 | `IBomberoService` | `ObtenerTodosLosBomberosAsync()` | Seis formularios de Salidas, Vehículos, Dependencias, Brigadas, Licencias |
-| | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService`, `MovimientoEquipoAutonomoService` |
+| | `ObtenerBomberoPorIdAsync` | Vehículos, Licencias, `VehiculoSalidaService` |
 | | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
 | `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
-| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
+| | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Sin llamadores desde la tanda 3: Equipos autónomos toma las unidades de `ISelectorService`. Con el método de arriba, son los tres que le quedan a la interfaz vieja: el alta, la edición y el estado de las unidades pasaron a `IVehiculoService`. Los dos sin llamadores se borran en la tanda 5 |
 | `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
-| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | `MovimientoEquipoAutonomoService`, `MovimientoCrearEquipoAutonomo`. Es lo único que queda del servicio anterior; Dependencias usa `IDependenciaAbmService` |
+| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | Sin llamadores desde la tanda 3: Equipos autónomos toma las dependencias de `ISelectorService`. Es lo único que queda del servicio anterior y se borra en la tanda 5; Dependencias usa `IDependenciaAbmService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
 | | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
 
@@ -173,6 +173,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 | 3 | Vehículos | `vehiculos` | 5222 |
 | 3 | Equipos autónomos | `equipos` | 5223 |
 | 3 | Personal y sitio público | `personal` | 5224 |
+| 3 | Cierre de la tanda 3 | `tanda3` | 5220 |
 | 4 | Salidas | `salidas` | 5231 |
 | 5 | Cierre | `cierre` | 5241 |
 | 6 | Esquema | `esquema` | 5251 |
@@ -204,11 +205,13 @@ Todos están leídos en el código y verificados contra el archivo, salvo el de 
 | Incidentes | Si cambia el encargado de un móvil o de una dependencia, el anterior conserva la autoridad sobre los incidentes sin resolver y el nuevo no la tiene. **Regla decidida:** los pendientes pasan al encargado nuevo. Se resuelve al alinear Incidentes, al cierre de la tanda 1: la autoridad se comprueba contra el encargado actual del móvil o de la dependencia, sin cambio de esquema. Lo mismo vale para las tareas derivadas a una dependencia: las pendientes pasan a su encargado nuevo |
 | Incidentes | Se puede aprobar o rechazar un incidente con tareas derivadas sin terminar, y esas tareas quedan congeladas. **Regla decidida:** el servicio no deja resolver un incidente mientras tenga tareas abiertas; cada encargado cierra las suyas. Se resuelve al alinear Incidentes, al cierre de la tanda 1 |
 | Sanciones | Una sanción de tipo baja no cambia el estado del bombero. **Regla decidida:** al registrarla, el servicio pasa al bombero a estado `Baja` en la misma operación. La sanción no toca el acceso: deshabilitar al usuario queda a decisión del administrador en Usuarios, hasta que el PO defina otra cosa |
-| Vehículos (reportado, sin verificar) | Editar una embarcación intenta convertirla en móvil (`VehiculoEditar.razor:277`) |
+| Vehículos | Editar una embarcación la convertía en móvil (`VehiculoEditar.razor:277`): reproducido en la tanda 3. Además, cambiar el tipo borraba la unidad y la creaba de nuevo, lo que se llevaba sus salidas por el borrado en cascada |
 
 Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de persona no se puede guardar, la grilla de Pagos muestra el nombre crudo del enum, Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona.
 
 **Corregidos en la tanda 1:** Partes de vehículo (editar guarda), Ascensos (el grado no se edita desde Usuarios y un ascenso sube un grado por vez), Sanciones (una baja pasa al bombero a estado Baja) y las dos reglas de Incidentes (la autoridad es del encargado actual; no se resuelve con tareas abiertas, entendidas como las que están sin revisar o en proceso).
+
+**Corregidos en Vehículos (tanda 3):** editar una embarcación ya no la convierte en móvil, y el tipo de una unidad cambia en la misma fila, sin borrarla: conserva su id, su foto, su encargado y su historia. Un móvil que figura en salidas, movimientos de materiales o tiene un equipo de comunicación no pasa a ser embarcación. También se puede vaciar un campo y quitar el encargado, que antes se conservaban.
 
 **Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
 
@@ -216,7 +219,11 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
 
-`ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
+**Corregidos en Equipos autónomos (tanda 3):** editar un equipo descartaba las fechas de prueba hidráulica; ahora las guarda, sin pisar las que un movimiento cambió mientras el formulario estaba abierto.
+
+**Corregidos en Personal y sitio público (tanda 3):** buscar por legajo o por documento encuentra a la persona. La página pública Cuerpo activo dejó de cortar la conexión al abrirse: con los 77 bomberos de la copia de producción, el estado que la página manda del primer render al circuito pasaba los 32 KB que admite un mensaje del circuito, y las pestañas Reserva, Comisión directiva y Aspirantes no respondían.
+
+**Corregidos en Socios (tanda 3):** registrar un pago en Cobranza fallaba siempre (salía sin cobrador); ahora el pago es de la ficha de cobrador de quien tiene la sesión, y las observaciones se guardan. La grilla de Pagos muestra el estado y el tipo en español (`EstadoPago` y `TipoPagoSocio` no tenían `Display`). Los imprimibles ya no muestran un documento vacío sin aviso si falla la carga. Editar un socio muestra la dirección guardada, que antes se veía vacía, y la tabla de pagos pendientes pagina cuando hay más de cinco: antes escondía el paginador y no se llegaba a los demás. El cálculo del saldo se movió sin cambios: el de los 1100 socios de la copia de trabajo dio igual antes y después. Para la revisión del saldo: el primer movimiento de cuota y de estado de un alta usa la hora local (`DateTime.Now`) y los siguientes, UTC (`DateTime.UtcNow`), como antes; de los dos métodos con el signo opuesto de la fila de Socios, el de `ObtenerResumenSaldoAsync` no tenía llamadores y se borró (sección 5).
 
 ### 6.1 Preguntas para el PO
 
@@ -228,6 +235,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Ascensos:** ¿la fecha de un ascenso puede ser anterior a la del ascenso anterior del mismo bombero? Mientras tanto, no se controla.
 - **Dependencias:** ¿el encargado tiene que ser un bombero en actividad, y puede haber dos dependencias con el mismo nombre? Mientras tanto, el encargado puede ser cualquier bombero y el nombre no se controla, como antes.
 - **Comunicaciones:** ¿un equipo que no está activo (en reparación, de baja o en stock) puede seguir asignado a un bombero o a un móvil? Hay equipos en reparación asignados. Mientras tanto, la pantalla ofrece asignar solo un equipo activo, pero conserva y muestra la asignación de los demás.
+- **Vehículos:** ¿una unidad puede cambiar de móvil a embarcación, o al revés? El formulario lo permitía. Mientras tanto se permite sin borrar la unidad, salvo un móvil que figura en salidas, movimientos de materiales o tiene un equipo de comunicación.
 - **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
@@ -235,11 +243,15 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
 - **Brigadas:** ¿el encargado de una brigada puede figurar también como integrante? La pantalla nunca lo ofreció como candidato, y el servicio ahora rechaza agregarlo, pero cambiar el encargado a alguien que ya la integra se permite, como antes. Mientras tanto, queda así.
 - **Brigadas:** ¿un bombero de baja, en reserva o fallecido puede ser encargado o integrante? Mientras tanto, los selectores muestran a todos los bomberos, como antes.
+- **Cobranza:** ¿quién usa la pantalla y a qué cobrador se le atribuye el pago? La pantalla es solo para administradores, pero un pago en efectivo necesita un cobrador. Mientras tanto, el pago es de la ficha de cobrador de quien tiene la sesión, y si no tiene una, el servicio lo rechaza con un aviso.
 - **Licencias:** ¿hay que adjuntar un certificado médico a una licencia por razones de salud, y es obligatorio? El formulario mostraba un adjunto que no guardaba nada y se quitó. Mientras tanto, no se adjunta nada.
 - **Licencias:** ¿una licencia pendiente que no se aprobó antes de su primer día se rechaza sola, y con qué motivo? Mientras tanto, se rechaza sin motivo, como hacía el servicio anterior.
 - **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
 - **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
 - **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
+- **Equipos autónomos:** ¿un equipo dado de baja puede volver a moverse? Mientras tanto, se permite cualquier movimiento salvo desde prueba hidráulica, que solo admite la baja o la vuelta al stock, como antes.
+- **Equipos autónomos:** ¿el número de serie se puede repetir? Mientras tanto, no se controla.
+- **Sitio público:** ¿los aspirantes se muestran también en la pestaña Cuerpo activo, además de en la suya? Hoy aparecen en las dos, y el número de cada pestaña los cuenta dos veces. Mientras tanto, queda así.
 
 ### 6.2 Fuera de este plan
 

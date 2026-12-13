@@ -1,19 +1,14 @@
-﻿@using FireForce.Data.Models.Vehiculos.Flota
+﻿@page "/fire-force/unidades/"
+@attribute [Authorize(Policy = "AdminOnly")]
 @using FireForce.Client.Pages.Vehiculos.Componentes
-@using FireForce.Client.Pages.Vehiculos.ViewModel
-@using System.Text.RegularExpressions;
+@using FireForce.Shared.DTOs.Vehiculos
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IVehiculoService VehiculoService
+@inject IMessageService Mensajes
+@inject ILogger<UnidadesABM> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services
-@inject NavigationManager navigationManager
-@inject IVehiculoSalidaService VehiculoSalidaService
-
-@page "/fire-force/unidades/"
-
-@using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Policy = "AdminOnly")]
 
 <div class="abm-page abm-page--unidades">
 	<Content class="abm-container">
@@ -36,123 +31,101 @@
 					</div>
 					<div class="header-actions">
 						<Button Class="modern-button add-button"
-								OnClick="@(() => AgregarVisible = true)">
+								OnClick="@(() => _agregarVisible = true)">
 							<Icon Type="plus" />Nueva Unidad
 						</Button>
 
 						<div>
 							<EnumSelect TEnum="TipoEstadoMovil"
-										OnSelectedItemChanged="CambioEstado"
-										@bind-Value="@Estado"
+										Value="@_estado"
+										ValueChanged="CambiarEstadoAsync"
+										Disabled="_cargando"
 										Size="InputSize.Large"
-										Class="estado-movil-select">
-							</EnumSelect>
+										Class="estado-movil-select" />
 						</div>
 					</div>
 				</div>
 			</div>
 
-
-
 			<div style="margin-top: 24px;">
-				@if (vehiculos is not null)
-				{
-					<div class="vehicles-grid">
-						@foreach (var m in vehiculos)
-						{
-							<VehiculosCarta Vehiculo="m" OnChange="Init" />
-						}
-					</div>
-				}
-				else
+				@* La grilla no se desmonta mientras recarga: las tarjetas tienen abiertas sus ventanas de
+				   edición, y desmontarlas a mitad de cierre deja la ventana en pantalla. *@
+				@if (_cargando && _vehiculos.Count == 0)
 				{
 					<div class="loading-container">
 						<Spin Size="SpinSize.Large" Indicator="@LoadingIcon" />
 					</div>
+				}
+				else if (_vehiculos.Count == 0)
+				{
+					<Empty Description="@("No hay unidades en este estado.")" />
+				}
+				else
+				{
+					<Spin Spinning="_cargando">
+						<div class="vehicles-grid">
+							@foreach (var vehiculo in _vehiculos)
+							{
+								<VehiculosCarta @key="vehiculo.Id" Vehiculo="vehiculo" VersionDeLaFoto="_version" OnChange="CargarAsync" />
+							}
+						</div>
+					</Spin>
 				}
 			</div>
 		</Card>
 	</Content>
 
 	<Modal Title="Agregar Unidad"
-		   Visible="@AgregarVisible"
-		   OnCancel="@(() => AgregarVisible = false)"
+		   Visible="@_agregarVisible"
+		   OnCancel="@(() => _agregarVisible = false)"
 		   Footer="null"
+		   DestroyOnClose
 		   WrapClassName="fullscreen-modal modal-vehiculos" Style="max-width: unset; width: 100%; top: 0;">
-		<VehiculoAgregar OnClose="CloseVehiculo" />
+		@if (_agregarVisible)
+		{
+			<FormularioVehiculo OnTerminado="AlAgregarAsync" />
+		}
 	</Modal>
 </div>
 
 @code {
 	RenderFragment LoadingIcon => @<Icon Type="loading" Theme="IconThemeType.Outline" Style="font-size: 24px; color: rgb(62, 24, 24);" Spin />;
-	bool AgregarVisible { get; set; }
 
-	private TipoEstadoMovil Estado = TipoEstadoMovil.Activo;
-	private List<UnidadSimpleViewModel> vehiculos = new();
+	private TipoEstadoMovil _estado = TipoEstadoMovil.Activo;
+	private IReadOnlyList<VehiculoParaLista> _vehiculos = Array.Empty<VehiculoParaLista>();
+	private bool _cargando = true;
+	private bool _agregarVisible;
+	private long _version = DateTime.UtcNow.Ticks;
 
-	private async void CloseVehiculo()
+	protected override async Task OnInitializedAsync() => await CargarAsync();
+
+	private async Task CambiarEstadoAsync(TipoEstadoMovil estado)
 	{
-		AgregarVisible = false;
-		await Init();
-		StateHasChanged();
+		_estado = estado;
+		await CargarAsync();
 	}
 
-	protected override async Task OnInitializedAsync()
+	private async Task CargarAsync()
 	{
-		await Init();
-	}
-
-	private async Task CambioEstado()
-	{
-		await Init();
-	}
-
-	private async Task Init()
-	{
-		List<VehiculoSalida> flota = new();
-
-		flota = await VehiculoSalidaService.ObtenerVehiculosSalidasPorEstadoAsync(Estado);
-
-		if (flota != null && flota.Any())
+		_cargando = true;
+		try
 		{
-			vehiculos = OrdenarVehiculos(MapearVehiculos(flota));
+			_vehiculos = await VehiculoService.ObtenerPorEstadoAsync(_estado);
+			_version = DateTime.UtcNow.Ticks;
 		}
-		else
+		catch (Exception ex)
 		{
-			vehiculos = new List<UnidadSimpleViewModel>();
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las unidades");
+		}
+		finally
+		{
+			_cargando = false;
 		}
 	}
 
-	private List<UnidadSimpleViewModel> MapearVehiculos(List<VehiculoSalida> vehiculos)
+	private async Task AlAgregarAsync()
 	{
-		return vehiculos.Select(v => new UnidadSimpleViewModel
-		{
-			Id = v.VehiculoId,
-			NumeroMovil = v.NumeroMovil ?? "-",
-			Estado = v.Estado,
-
-			// Mapeo de Imagen (si existe)
-			ImageUrl = v.Imagen != null ? $"/api/imagenes/{v.Imagen.ImagenId}" : null
-		}).ToList();
-	}
-
-
-	private List<UnidadSimpleViewModel> OrdenarVehiculos(List<UnidadSimpleViewModel> lista)
-	{
-		return lista
-			.OrderBy(v => EsSoloNumero(v.NumeroMovil) ? 0 : 1) // Prioriza los que son solo números
-			.ThenBy(v => ExtraerNumero(v.NumeroMovil))         // Ordena por el número extraído
-			.ToList();
-	}
-
-	private bool EsSoloNumero(string texto)
-	{
-		return Regex.IsMatch(texto, @"^\d+$");
-	}
-
-	private int ExtraerNumero(string texto)
-	{
-		var match = Regex.Match(texto, @"\d+");
-		return match.Success ? int.Parse(match.Value) : int.MaxValue;
+		_agregarVisible = false;
+		await CargarAsync();
 	}
 }

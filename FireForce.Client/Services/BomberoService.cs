@@ -1,33 +1,18 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
-using FireForce.Data.Models.Fichas.Componentes;
-using FireForce.Client.Helpers;
-using FireForce.Shared.Enums;
-using FireForce.Data.Models.Imagenes;
-using FireForce.Data.Models.Fichas.Componentes;
 using FireForce.Data.Models.Fichas;
 using FireForce.Data;
 
 namespace FireForce.Client.Services
 {
     /// <summary>
-    /// Lo único de un bombero que muestra el sitio público. No incluye ningún dato personal más
-    /// que el nombre, ni la foto en sí: solo su identificador.
+    /// Lo que queda del servicio anterior de bomberos: los métodos que usan otros módulos
+    /// (sección 4.2 del plan), con el contexto scoped y el seguimiento de entidades del que
+    /// dependen. Se borra en la tanda 5. Las listas de Personal usan <c>IPersonalService</c> y
+    /// la página pública, <c>ISitioPublicoService</c>.
     /// </summary>
-    public record BomberoPublico(
-        string Nombre, string Apellido, EscalafonJerarquico Grado, EstadoBombero Estado,
-        DateTime? FechaAceptacion, int? ImagenId);
-
     public interface IBomberoService
     {
-        /// <summary>
-        /// Bomberos del cuerpo activo y de la reserva, para la página pública "Cuerpo activo".
-        /// La página la abre cualquiera sin sesión: se trae solo lo que se muestra y se filtra
-        /// en la base, sin cargar las fichas completas ni las fotos.
-        /// </summary>
-        Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync();
-        Task<bool> BorrarBombero(Bombero bombero);
-        Task<bool> CambiarEstado(int id, EstadoBombero estado);
         Task<List<Bombero>> ObtenerTodosLosBomberosAsync(
             bool ConImagenes = false,
             bool ConTodasLasDemasRelaciones = false,
@@ -39,12 +24,10 @@ namespace FireForce.Client.Services
     public class BomberoService : IBomberoService
     {
         private readonly BomberosDbContext _context;
-        private readonly IImagenService _imagenService;
 
-        public BomberoService(BomberosDbContext context, IImagenService imagenService)
+        public BomberoService(BomberosDbContext context)
         {
             _context = context;
-            _imagenService = imagenService;
         }
 
         public async Task<Bombero> ObtenerBomberoPorIdAsync(int id, bool asNoTracking = false, bool conRelaciones = true)
@@ -74,60 +57,6 @@ namespace FireForce.Client.Services
             }
 
             return bombero;
-        }
-
-        public async Task<bool> CambiarEstado(int id, EstadoBombero estado)
-        {
-            Bombero? BomberoE = await _context.Bomberos.SingleOrDefaultAsync(b => b.FichaId == id);
-
-            if (BomberoE == null)
-            {
-                return false;
-            }
-
-            BomberoE.Estado = estado;
-
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
-        public async Task<bool> BorrarBombero(Bombero bombero)
-        {
-            if (bombero == null)
-            {
-                Console.WriteLine("ERROR: Bombero no puede ser nulo.");
-                return false;
-            }
-
-            try
-            {
-                _context.Bomberos.Remove(bombero);
-                await _context.SaveChangesAsync();
-                return true;
-            }
-            catch (DbUpdateException ex)
-            {
-                // Manejo de excepción específico para errores de la base de datos
-                Console.WriteLine($"ERROR: Error al eliminar el bombero. {ex.Message}");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                // Manejo de excepción genérico
-                Console.WriteLine($"ERROR: Ocurrió un error inesperado. {ex.Message}");
-                return false;
-            }
-        }
-
-        public async Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync()
-        {
-            return await _context.Bomberos
-                .AsNoTracking()
-                .Where(b => b.Estado == EstadoBombero.CuerpoActivo || b.Estado == EstadoBombero.Reserva)
-                .Select(b => new BomberoPublico(
-                    b.Usuario.Nombre, b.Usuario.Apellido, b.Grado, b.Estado, b.FechaAceptacion,
-                    b.Usuario.Imagen != null ? b.Usuario.Imagen.ImagenId : (int?)null))
-                .ToListAsync();
         }
 
         public async Task<List<Bombero>> ObtenerTodosLosBomberosAsync(

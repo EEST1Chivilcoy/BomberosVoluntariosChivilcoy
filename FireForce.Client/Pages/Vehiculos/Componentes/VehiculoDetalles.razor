@@ -1,15 +1,13 @@
-﻿@using FireForce.Data.Models.Imagenes
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Data.Models.Vehiculos.Flota
-@*Servicios utilizados*@
-@using FireForce.Client.Services
-@inject IVehiculoSalidaService VehiculoSalidaService
-@inject IBomberoService BomberoService
+@using FireForce.Shared.DTOs.Vehiculos
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IVehiculoService VehiculoService
+@inject IMessageService Mensajes
+@inject ILogger<VehiculoDetalles> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-@if (vehiculo != null)
+@if (_detalle is not null)
 {
     @* El título va en la barra roja del modal (Title del <Modal> en VehiculosCarta). *@
     <div class="modal-body-content">
@@ -66,7 +64,7 @@
                         <FormItem Label="Patente">
                             <Input @bind-Value="vehiculoView.Patente" Placeholder="Patente" ReadOnly="true" />
                         </FormItem>
-                        @if (vehiculo is Movil)
+                        @if (!_detalle.Datos.EsEmbarcacion)
                         {
                             <FormItem Label="Kilometraje">
                                 <Input Placeholder="Km" @bind-Value="@vehiculoView.KmActuales" ReadOnly="true" />
@@ -79,7 +77,7 @@
                 </Card>
 
                 <Card Title="Ficha Técnica">
-                    @if (vehiculo is Movil)
+                    @if (!_detalle.Datos.EsEmbarcacion)
                     {
                         <div class="form-grid-4-col">
                             <FormItem Label="Nº Motor">
@@ -148,9 +146,6 @@
                             <FormItem Label="Tipo de Combustible">
                                 <Input @bind-Value="vehiculoView.Combustible" Placeholder="Tipo de Combustible" ReadOnly="true" />
                             </FormItem>
-                            <FormItem Label="Litros de Combustible">
-                                <Input @bind-Value="vehiculoView.CantidadLitros" Placeholder="Litros de Combustible" ReadOnly="true" />
-                            </FormItem>
                             <FormItem Label="Fecha del último service">
                                 <Input @bind-Value="vehiculoView.FechaUltimoService" ReadOnly="true" />
                             </FormItem>
@@ -164,6 +159,10 @@
         </div>
     </div>
 }
+else if (_noSePudoCargar)
+{
+    <Empty Description="@("No se pudo cargar la unidad.")" />
+}
 else
 {
     <div style="display: flex; justify-content: center; align-items: center; padding: 60px;">
@@ -175,17 +174,16 @@ else
 }
 
 @code {
-    [Parameter] public int vehiculoId { get; set; }
+    [Parameter, EditorRequired] public int VehiculoId { get; set; }
 
-    public VehiculoSalida? vehiculo { get; set; }
+    private VehiculoDetalle? _detalle;
+    private bool _noSePudoCargar;
 
-    // Variable (ViewModel)
-    public VehiculoView vehiculoView { get; set; } = new();
+    // Textos para los campos de solo lectura.
+    private VehiculoView vehiculoView = new();
 
-    // View models
-    public class VehiculoView
+    private sealed class VehiculoView
     {
-        public string? TipoVehiculo { get; set; } // Para diferenciar entre Movil y Embarcacion
         public string? ImageUrl { get; set; }
         public string? Tipo { get; set; }
         public string? Encargado { get; set; }
@@ -217,100 +215,57 @@ else
         public string? KmActuales { get; set; }
     }
 
-    // Funciones - Carga de datos
-    public async Task CargarDatos()
-    {
-        vehiculo = await VehiculoSalidaService.ObtenerVehiculoSalidaPorIdAsync(vehiculoId);
-
-        if (vehiculo != null)
-        {
-            vehiculoView = new VehiculoView
-            {
-                TipoVehiculo = vehiculo.Discriminador.GetDisplayName(), // Diferenciar entre Movil y Embarcacion
-
-                // Mapeo de Imagen (si existe)
-                ImageUrl = vehiculo.Imagen != null ? $"/api/imagenes/{vehiculo.Imagen.ImagenId}" : null,
-
-                Tipo = vehiculo.Tipo,
-                Marca = vehiculo.Marca,
-                Modelo = vehiculo.Modelo,
-                Patente = vehiculo.Patente,
-                Año = vehiculo.Año?.ToString(),
-                NumeroMovil = vehiculo.NumeroMovil?.ToString(),
-                Estado = vehiculo.Estado.ToString(),
-                Combustible = vehiculo.Combustible,
-                FechaUltimoService = vehiculo.FechaUltimoService?.ToString("dd/MM/yyyy") ?? "No registrado",
-                FechaProximoService = vehiculo.FechaProximoService?.ToString("dd/MM/yyyy") ?? "No programado",
-                Observaciones = vehiculo.Observaciones
-            };
-
-            if (vehiculo.EncargadoId != null)
-            {
-                var Encargado = await BomberoService.ObtenerBomberoPorIdAsync(vehiculo.EncargadoId.Value, conRelaciones: false, asnotracking: true);
-                vehiculoView.Encargado = $"{Encargado?.Usuario.Nombre} {Encargado?.Usuario.Apellido}".Trim();
-            }
-
-            if (vehiculo is Movil movil)
-            {
-                vehiculoView.NumeroMotor = movil.NumeroMotor;
-                vehiculoView.NumeroChasis = movil.NumeroChasis;
-                vehiculoView.ModeloBomba = movil.ModeloBomba;
-                vehiculoView.CantidadLitros = movil.CantidadLitros?.ToString();
-                vehiculoView.TipoAceite = movil.TipoAceite;
-                vehiculoView.MarcaAceite = movil.MarcaAceite;
-                vehiculoView.CantidadAceite = movil.CantidadAceite?.ToString();
-                vehiculoView.ModeloFiltroAire = movil.ModeloFiltroAire;
-                vehiculoView.MedidasCubiertas = movil.MedidasCubiertas;
-                vehiculoView.LibrasCubiertas = movil.LibrasCubiertas;
-                vehiculoView.CajasVelocidades = movil.CajaVelocidades?.GetDisplayName(); // Es un enum no se usa ToString directamente, se toma el Display Name
-                vehiculoView.TensionCElectrico = movil.TensionCElectrico?.GetDisplayName(); // Es un enum no se usa ToString directamente, se toma el Display Name
-                vehiculoView.TipoDireccion = movil.TipoDireccion?.GetDisplayName(); // Es un enum no se usa ToString directamente, se toma el Display Name
-                vehiculoView.MarcaBateria = movil.MarcaBateria;
-                vehiculoView.FechaUltimoCambioBateria = movil.FechaUltCambioBateria?.ToString("dd/MM/yyyy") ?? "No registrado";
-                vehiculoView.KmActuales = movil.Kilometraje?.ToString() ?? "No registrado";
-            }
-        }
-    }
-
-    // Función para obtener el color del tag del estado
-    private string GetEstadoColor()
-    {
-        return vehiculoView.Estado?.ToLower() switch
-        {
-            "activo" => "green",
-            "inactivo" => "red",
-            "mantenimiento" => "orange",
-            "enreparacion" => "orange",
-            "disponible" => "blue",
-            _ => "default"
-        };
-    }
-
-    // Función responsive para las columnas de Descriptions
-    private int GetResponsiveColumns()
-    {
-        return 2; // 2 columnas para mantener legibilidad en el modal
-    }
-
-    // Función para determinar el span de observaciones
-    private int GetObservacionesSpan()
-    {
-        return 2; // Span completo en una fila de 2 columnas
-    }
-
-    // Función para obtener el tamaño del avatar responsivo
-    private string GetAvatarSize()
-    {
-        return "150px"; // Tamaño fijo óptimo para modales
-    }
-
     protected override async Task OnInitializedAsync()
     {
-        await Init();
-    }
+        try
+        {
+            var resultado = await VehiculoService.ObtenerDetalleAsync(VehiculoId);
+            if (!resultado.Exitoso)
+            {
+                _noSePudoCargar = true;
+                Mensajes.Mostrar(resultado);
+                return;
+            }
 
-    private async Task Init()
-    {
-        await CargarDatos();
+            _detalle = resultado.Valor!;
+            var d = _detalle.Datos;
+            vehiculoView = new VehiculoView
+            {
+                ImageUrl = _detalle.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}?v={DateTime.UtcNow.Ticks}" : null,
+                Tipo = d.Tipo,
+                Encargado = _detalle.EncargadoApellidoYNombre ?? "Sin encargado",
+                Marca = d.Marca,
+                Modelo = d.Modelo,
+                Patente = d.Patente,
+                Año = d.Año?.ToString(),
+                NumeroMovil = d.NumeroMovil,
+                Estado = _detalle.EstadoParaMostrar,
+                Combustible = d.Combustible,
+                FechaUltimoService = d.FechaUltimoService?.ToString("dd/MM/yyyy") ?? "No registrado",
+                FechaProximoService = d.FechaProximoService?.ToString("dd/MM/yyyy") ?? "No programado",
+                Observaciones = d.Observaciones,
+                NumeroMotor = d.NumeroMotor,
+                NumeroChasis = d.NumeroChasis,
+                ModeloBomba = d.ModeloBomba,
+                CantidadLitros = d.CantidadLitros?.ToString(),
+                TipoAceite = d.TipoAceite,
+                MarcaAceite = d.MarcaAceite,
+                CantidadAceite = d.CantidadAceite?.ToString(),
+                ModeloFiltroAire = d.ModeloFiltroAire,
+                MedidasCubiertas = d.MedidasCubiertas,
+                LibrasCubiertas = d.LibrasCubiertas,
+                CajasVelocidades = d.CajaVelocidades?.GetDisplayName(),
+                TensionCElectrico = d.TensionCElectrico?.GetDisplayName(),
+                TipoDireccion = d.TipoDireccion?.GetDisplayName(),
+                MarcaBateria = d.MarcaBateria,
+                FechaUltimoCambioBateria = d.FechaUltCambioBateria?.ToString("dd/MM/yyyy") ?? "No registrado",
+                KmActuales = d.Kilometraje?.ToString() ?? "No registrado",
+            };
+        }
+        catch (Exception ex)
+        {
+            _noSePudoCargar = true;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la unidad");
+        }
     }
 }

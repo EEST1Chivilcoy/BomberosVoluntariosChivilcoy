@@ -1,19 +1,15 @@
 ﻿@using AntDesign.TableModels
+@using FireForce.Client.Components
 @using FireForce.Client.Pages.Socios.Pagos.Componentes
-@using FireForce.Data.Models.Socios.Componentes.Pagos
-@using FireForce.Data.Models.Socios
-@using FireForce.Data.Models.Fichas
+@using FireForce.Shared.DTOs.Socios
 @using FireForce.Shared.Enums.Socios
-@using FireForce.Shared.Enums.Discriminadores
-@using FireForce.Client.Data.Mappers
-@using FireForce.Client.Data.ViewModels.Socios
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services;
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IPagoService PagoService
 @inject ISocioService SocioService
-@inject ICobradorService CobradorService
 @inject IMessageService MessageService
+@inject ILogger<PagosABM> Logger
 @inject NavigationManager navigationManager
 
 @page "/fire-force/socios/pagos"
@@ -66,12 +62,12 @@
                                     AllowClear
                                     EnterButton="true"
                                     Size="InputSize.Large"
-                                    OnSearch="@(() => PagosFiltrados = FiltrarPagos())"
+                                    OnSearch="BuscarAsync"
                                     @bind-Value="Busqueda" />
                         </div>
 
                         <Button Class="modern-button add-button"
-                                OnClick="@(() => _modalAñadirVisible = true)"
+                                OnClick="AbrirNuevoPago"
                                 Icon="plus"
                                 Size="ButtonSize.Large">
                             Nuevo Pago
@@ -108,7 +104,8 @@
                 <Table DataSource="PagosFiltrados"
                        HidePagination="false"
                        Responsive
-                       TItem="PagoViewModel"
+                       TItem="PagoParaLista"
+                       @bind-PageIndex="_pageIndex"
                        RowClassName="@(c => c.Data.Estado.ToString())"
                        OnRow="@OnRowClick"
                        Loading="@_loading"
@@ -149,7 +146,7 @@
                         </PropertyColumn>
 
                         <PropertyColumn Title="🏷️ Tipo"
-                                        Property="c => c.Tipo.ToString()"
+                                        Property="c => c.TipoParaMostrar"
                                         Sortable
                                         Width="150px" />
 
@@ -176,7 +173,7 @@
                                 <Space>
                                     <Icon Type="@icon" />
                                     <span class="abm-badge @statusClass">
-                                        @pago.Estado.ToString()
+                                        @pago.EstadoParaMostrar
                                     </span>
                                 </Space>
                             </Template>
@@ -198,42 +195,43 @@
        Centered
        WrapClassName="modal-abm modal-crear-pago">
     <div class="modal-content-abm">
-        <Form Model="nuevoPago" Layout="FormLayout.Vertical" OnFinish="AddPago" Loading="isLoadingComponent">
+        <Form Model="nuevoPago" Layout="FormLayout.Vertical" OnFinish="AddPago" Loading="isLoadingComponent" ValidateOnChange>
+            <ErroresDelServicio Problema="@_problema" />
 
             <Row Gutter="16">
                 <AntDesign.Col Span="12">
-                    <FormItem Label="👤 Socio" Required>
-                        <Select TItem="Socio"
-                                TItemValue="int"
+                    <FormItem Label="👤 Socio">
+                        <Select TItem="SocioParaSelector"
+                                TItemValue="int?"
                                 DataSource="@SociosList"
                                 @bind-Value="@nuevoPago.SocioId"
-                                LabelName="@nameof(Socio.Nombre)"
-                                ValueName="@nameof(Socio.Id)"
+                                LabelName="@nameof(SocioParaSelector.ParaMostrar)"
+                                ValueName="@nameof(SocioParaSelector.Id)"
                                 Placeholder="Seleccione el socio"
                                 AllowClear
                                 EnableSearch
                                 Size="InputSize.Large">
                             <ItemTemplate Context="socioCtx">
-                                <span>@socioCtx.Nombre @socioCtx.Apellido - (Nº @socioCtx.NroSocio)</span>
+                                <span>@socioCtx.ParaMostrar</span>
                             </ItemTemplate>
                         </Select>
                     </FormItem>
                 </AntDesign.Col>
 
                 <AntDesign.Col Span="12">
-                    <FormItem Label="👤 Cobrador" Required>
-                        <Select TItem="Cobrador"
-                                TItemValue="int"
+                    <FormItem Label="👤 Cobrador">
+                        <Select TItem="CobradorParaSelector"
+                                TItemValue="int?"
                                 DataSource="@CobradoresList"
                                 @bind-Value="@nuevoPago.CobradorId"
-                                ItemLabel="c => c.Usuario.ApellidoYNombre"
-                                ItemValue="c => c.FichaId"
+                                LabelName="@nameof(CobradorParaSelector.NombreYApellido)"
+                                ValueName="@nameof(CobradorParaSelector.Id)"
                                 Placeholder="Seleccione el cobrador"
                                 AllowClear
                                 EnableSearch
                                 Size="InputSize.Large">
                             <ItemTemplate Context="cobCtx">
-                                <span>@cobCtx.Usuario.Nombre @cobCtx.Usuario.Apellido</span>
+                                <span>@cobCtx.NombreYApellido</span>
                             </ItemTemplate>
                         </Select>
                     </FormItem>
@@ -242,7 +240,7 @@
 
             <Row Gutter="16">
                 <AntDesign.Col Span="12">
-                    <FormItem Label="💵 Monto" Required>
+                    <FormItem Label="💵 Monto">
                         <AntDesign.InputNumber @bind-Value="@nuevoPago.Monto"
                                                Min="1"
                                                Size="InputSize.Large"
@@ -251,8 +249,8 @@
                 </AntDesign.Col>
 
                 <AntDesign.Col Span="12">
-                    <FormItem Label="📅 Fecha del Pago" Required>
-                        <DatePicker Mask="dd/MM/yyyy" TValue="DateTime"
+                    <FormItem Label="📅 Fecha del Pago">
+                        <DatePicker Mask="dd/MM/yyyy" TValue="DateTime?"
                                     @bind-Value="@nuevoPago.Fecha"
                                     Placeholder="@("Seleccione fecha")"
                                     Size="InputSize.Large"
@@ -268,7 +266,7 @@
             </FormItem>
 
             <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large">
+                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large" Loading="isLoadingComponent">
                     Registrar Pago
                 </Button>
             </div>
@@ -431,7 +429,7 @@
 
                     <div class="abm-detalle-item">
                         <div class="abm-detalle-label">🏷️ Tipo</div>
-                        <div class="abm-detalle-valor">@pagoSeleccionado.Tipo.ToString()</div>
+                        <div class="abm-detalle-valor">@pagoSeleccionado.TipoParaMostrar</div>
                     </div>
 
                     <div class="abm-detalle-item">
@@ -446,7 +444,7 @@
                                 };
                             }
                             <span class="abm-badge @statusClass">
-                                @pagoSeleccionado.Estado.ToString()
+                                @pagoSeleccionado.EstadoParaMostrar
                             </span>
                         </div>
                     </div>
@@ -494,14 +492,15 @@
     string? Busqueda;
     bool _loading = false;
     private bool isLoadingComponent = false;
+    int _pageIndex = 1;
 
     // Listas
-    List<PagoViewModel> PagosOriginales = new();
-    List<PagoViewModel> PagosFiltrados = new();
-    List<Socio> SociosList = new();
-    List<Cobrador> CobradoresList = new();
+    IReadOnlyList<PagoParaLista> PagosFiltrados = Array.Empty<PagoParaLista>();
+    IReadOnlyList<SocioParaSelector> SociosList = Array.Empty<SocioParaSelector>();
+    IReadOnlyList<CobradorParaSelector> CobradoresList = Array.Empty<CobradorParaSelector>();
 
-    int PagosPendientesAprobacion => PagosOriginales.Count(p => p.Estado == EstadoPago.PendienteAConfirmar);
+    // Todos los pendientes, sin importar el filtro de fechas.
+    int PagosPendientesAprobacion;
 
     // Modal forms
     private bool _modalAñadirVisible = false;
@@ -514,16 +513,12 @@
     private int selectedBonosMes = DateTime.Now.Month;
     private int selectedBonosAnio = DateTime.Now.Year;
     private bool _modalDetalleVisible = false;
-    private PagoViewModel? pagoSeleccionado;
+    private PagoParaLista? pagoSeleccionado;
 
-    private PagoViewModel nuevoPago = new()
-    {
-        Fecha = DateTime.Today,
-        Tipo = TipoPagoSocio.Efectivo,
-        Estado = EstadoPago.PendienteAConfirmar
-    };
+    private DatosDePago nuevoPago = new();
+    private Problema? _problema;
 
-    private Dictionary<string, object> OnRowClick(RowData<PagoViewModel> rowData)
+    private Dictionary<string, object> OnRowClick(RowData<PagoParaLista> rowData)
     {
         return new Dictionary<string, object>
         {
@@ -531,7 +526,7 @@
         };
     }
 
-    private void MostrarDetallePago(PagoViewModel pago)
+    private void MostrarDetallePago(PagoParaLista pago)
     {
         pagoSeleccionado = pago;
         _modalDetalleVisible = true;
@@ -545,83 +540,86 @@
     private async Task Init()
     {
         _loading = true;
-        StateHasChanged();
-
         try
         {
-            // incluirSocio: sin esto la grilla y el detalle muestran "Sin Socio" y Nro 0.
-            var pagos = await PagoService.ObtenerTodosLosPagosAsync(incluirSocio: true);
-            PagosOriginales = pagos.Select(MapToViewModel).ToList();
-            SociosList = await SocioService.ObtenerSociosAsync() ?? new List<Socio>();
-            CobradoresList = (await CobradorService.ObtenerTodosLosCobradoresAsync()).ToList();
-
-            PagosFiltrados = FiltrarPagos();
+            SociosList = await SocioService.ObtenerParaSelectorAsync();
+            CobradoresList = await PagoService.ObtenerCobradoresAsync();
+            await CargarPagosAsync();
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"❌ Error al cargar los datos: {ex.Message}");
+            MessageService.ErrorInesperado(Logger, ex, "No se pudieron cargar los pagos");
         }
         finally
         {
             _loading = false;
-            StateHasChanged();
         }
     }
 
-    private List<PagoViewModel> FiltrarPagos()
+    private async Task CargarPagosAsync()
     {
-        var filtered = PagosOriginales
-            .Where(p => (FechaBuscarI == default || p.Fecha.Date >= FechaBuscarI.Date) &&
-                        (FechaBuscarF == default || p.Fecha.Date <= FechaBuscarF.Date) &&
-                        (string.IsNullOrWhiteSpace(Busqueda) ||
-                            p.NombreSocio.Contains(Busqueda, StringComparison.OrdinalIgnoreCase) ||
-                            p.NumeroSocio.ToString().Contains(Busqueda)))
-            .OrderByDescending(p => p.Fecha)
-            .ToList();
+        PagosFiltrados = await PagoService.BuscarAsync(FechaBuscarI, FechaBuscarF, Busqueda);
+        PagosPendientesAprobacion = await PagoService.ContarPendientesAsync();
+        // Con otro filtro la cantidad de páginas cambia: se vuelve a la primera.
+        _pageIndex = 1;
+    }
 
-        return filtered;
+    private async Task BuscarAsync()
+    {
+        if (_loading)
+            return;
+        _loading = true;
+        try
+        {
+            await CargarPagosAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageService.ErrorInesperado(Logger, ex, "No se pudieron buscar los pagos");
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // Cada pago nuevo arranca de cero: sin los datos ni el error de un intento que se cerró.
+    private void AbrirNuevoPago()
+    {
+        nuevoPago = new DatosDePago();
+        _problema = null;
+        _modalAñadirVisible = true;
     }
 
     private async Task AddPago()
     {
-        isLoadingComponent = true;
-
-        if (nuevoPago.SocioId <= 0 || nuevoPago.Monto <= 0 || nuevoPago.CobradorId <= 0)
-        {
-            await MessageService.ErrorAsync("⚠️ Por favor, complete todos los campos obligatorios.");
-            isLoadingComponent = false;
+        if (isLoadingComponent)
             return;
-        }
+        isLoadingComponent = true;
 
         try
         {
-            var nuevopago = new PagoEfectivo
-            {
-                SocioId = nuevoPago.SocioId,
-                CobradorId = nuevoPago.CobradorId,
-                Monto = nuevoPago.Monto,
-                Fecha = nuevoPago.Fecha,
-                Estado = EstadoPago.PendienteAConfirmar,
-                Tipo = TipoPagoSocio.Efectivo,
-                Observaciones = nuevoPago.Observaciones
-            };
+            var resultado = await PagoService.RegistrarAsync(nuevoPago);
+            _problema = resultado.Problema;
 
-            await PagoService.AgregarPagoAsync(nuevoPago.SocioId, nuevopago);
-            await MessageService.SuccessAsync("✅ Pago registrado exitosamente y enviado para confirmación.");
-            
-            _modalAñadirVisible = false;
-            nuevoPago = new PagoViewModel
+            if (resultado.Exitoso)
             {
-                Fecha = DateTime.Today,
-                Tipo = TipoPagoSocio.Efectivo,
-                Estado = EstadoPago.PendienteAConfirmar
-            };
+                _modalAñadirVisible = false;
+                nuevoPago = new DatosDePago();
+                await CargarPagosAsync();
+            }
+            else if (resultado.Problema?.Codigo is CodigosDeSocios.NoEncontrado or CodigosDeSocios.CobradorInexistente)
+            {
+                // El socio o el cobrador se borró mientras tanto: los selectores se recargan sin él.
+                SociosList = await SocioService.ObtenerParaSelectorAsync();
+                CobradoresList = await PagoService.ObtenerCobradoresAsync();
+            }
 
-            await Init();
+            MessageService.Mostrar(resultado, "Pago registrado y enviado para confirmación.");
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"❌ Error al registrar el pago: {ex.Message}");
+            MessageService.ErrorInesperado(Logger, ex, "No se pudo registrar el pago");
         }
         finally
         {
@@ -686,27 +684,5 @@
 
         navigationManager.NavigateTo(url, forceLoad: true);
         _modalParametrosBonosVisible = false;
-    }
-
-    private static PagoViewModel MapToViewModel(PagoSocio pago)
-    {
-        return new PagoViewModel
-        {
-            Id = pago.Id,
-            SocioId = pago.SocioId,
-            NombreSocio = pago.Socio is null ? "Sin Socio" : $"{pago.Socio.Nombre} {pago.Socio.Apellido}".Trim(),
-            NumeroSocio = pago.Socio?.NroSocio ?? 0,
-            Fecha = pago.Fecha,
-            FechaConfirmadoORechazado = pago.FechaConfirmadoORechazado,
-            RazonRechazo = pago.RazonRechazo,
-            Monto = pago.Monto,
-            Tipo = pago.Tipo,
-            Estado = pago.Estado,
-            CobradorId = pago is PagoEfectivo pe ? pe.CobradorId : 0,
-            NombreCobrador = pago is PagoEfectivo pe2 && pe2.Cobrador is not null
-                ? $"{pe2.Cobrador.Usuario.Nombre} {pe2.Cobrador.Usuario.Apellido}".Trim()
-                : null,
-            Observaciones = pago is PagoEfectivo pe3 ? pe3.Observaciones : null
-        };
     }
 }

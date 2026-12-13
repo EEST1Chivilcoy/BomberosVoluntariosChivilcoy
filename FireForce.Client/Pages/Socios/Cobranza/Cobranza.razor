@@ -1,20 +1,14 @@
 ﻿@page "/fire-force/socios/cobranza"
 
-@using FireForce.Data.Models.Socios
-@using FireForce.Data.Models.Socios.Componentes.Pagos
+@using FireForce.Shared.DTOs.Socios
 @using FireForce.Shared.Enums.Socios
-@using FireForce.Shared.Enums.Discriminadores
-@using FireForce.Client.Pages.Socios.Cobranza
 @using FireForce.Client.Pages.Socios.Cobranza.Componentes
 @using FireForce.Client.Shared
-@using Microsoft.EntityFrameworkCore
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ISocioService SocioService
-@inject ISaldoSocioService SaldoSocioService
-@inject IPagoService PagoService
 @inject IMessageService MessageService
+@inject ILogger<Cobranza> Logger
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
 
@@ -194,7 +188,7 @@
            Centered>
         <RegistrarPago Socio="@SocioSeleccionado"
                        OnCancel="@CerrarModalPago"
-                       OnPagoConfirmado="@OnPagoConfirmado" />
+                       OnPagoRegistrado="@OnPagoRegistrado" />
     </Modal>
 
     @* ======================================== MODAL DE SELECCIÓN DE DIRECCIÓN ======================================== *@
@@ -308,9 +302,8 @@
 @code {
     // ======================================== PROPIEDADES ========================================
 
-    private List<Socio>? Socios { get; set; } = new();
-    private List<CobranzaViewModel> CobranzaViewModels { get; set; } = new();
-    private List<CobranzaViewModel> SociosFiltrados { get; set; } = new();
+    private List<SocioParaCobranza> SociosDeCobranza { get; set; } = new();
+    private List<SocioParaCobranza> SociosFiltrados { get; set; } = new();
 
     private string TextoBusqueda { get; set; } = string.Empty;
     private bool Cargando { get; set; } = true;
@@ -318,8 +311,8 @@
     private bool ModalDireccionVisible { get; set; } = false;
     private bool ModalNotaVisible { get; set; } = false;
 
-    private CobranzaViewModel? SocioSeleccionado { get; set; }
-    private CobranzaViewModel? SocioParaMapa { get; set; }
+    private SocioParaCobranza? SocioSeleccionado { get; set; }
+    private SocioParaCobranza? SocioParaMapa { get; set; }
 
     // Filtro de zona
     private Zona? ZonaSeleccionada { get; set; } = null;
@@ -374,70 +367,26 @@
         StateHasChanged();
 
         // Ceder el control al hilo de la UI para asegurar que el spinner se renderice
-        await Task.Delay(10); 
+        await Task.Delay(10);
 
         try
         {
-            Socios = await SocioService.ObtenerSociosAsync();
+            // El servicio trae los socios que pagan en efectivo, con su saldo y ya ordenados.
+            SociosDeCobranza = (await SocioService.ObtenerParaCobranzaAsync()).ToList();
 
-            if (Socios != null)
+            // Inicializar estado del slide para cada socio
+            foreach (var socio in SociosDeCobranza)
             {
-                var sociosFiltradosBase = Socios
-                    .Where(s => s.FormaPago == FormaDePago.Efectivo)
-                    .ToList();
-
-                // Extraemos los IDs para consultar todo de manera masiva (y evitar el problema de N+1)
-                var socioIds = sociosFiltradosBase.Select(s => s.Id).ToList();
-                var saldos = await SaldoSocioService.CalcularSaldosMasivoAsync(socioIds);
-
-                var cobranzaViewModels = new List<CobranzaViewModel>();
-
-                foreach (var s in sociosFiltradosBase)
-                {
-                    var saldo = saldos.GetValueOrDefault(s.Id, 0m);
-
-                    cobranzaViewModels.Add(new CobranzaViewModel
-                    {
-                        SocioId = s.Id,
-                        NumeroSocio = s.NroSocio,
-                        NombreApellidoONombreEmpresa = s.Tipo == TipoSocio.Persona
-                            ? $"{s.Apellido}, {s.Nombre}"
-                            : s.Nombre ?? "Sin nombre",
-                        DocumentoORazonSocial = s.DocumentoOCUIT ?? "Sin documento",
-                        Domicilio = s.Direccion ?? "Sin dirección",
-                        DomicilioSecundario = s.DireccionSecundaria,
-                        Saldo = saldo,
-                        Latitud = s.Latitud.HasValue ? (decimal?)s.Latitud.Value : null,
-                        Longitud = s.Longitud.HasValue ? (decimal?)s.Longitud.Value : null,
-                        LatitudSecundaria = s.LatitudSecundaria.HasValue ? (decimal?)s.LatitudSecundaria.Value : null,
-                        LongitudSecundaria = s.LongitudSecundaria.HasValue ? (decimal?)s.LongitudSecundaria.Value : null,
-                        NotaAdicional = s.NotaAdicional,
-                        Telefono = s.Telefono,
-                        MontoCuota = (decimal)s.MontoCuota,
-                        Zona = s.Zona
-                    });
-                }
-
-                CobranzaViewModels = cobranzaViewModels
-                    .OrderBy(s => s.Saldo)
-                    .ThenBy(s => s.NombreApellidoONombreEmpresa)
-                    .ToList();
-
-                // Inicializar estado del slide para cada socio
-                foreach (var socio in CobranzaViewModels)
-                {
-                    SlideProgress[socio.SocioId] = 0;
-                    SlideActive[socio.SocioId] = false;
-                    SlideStartX[socio.SocioId] = 0;
-                }
-
-                AplicarFiltro();
+                SlideProgress[socio.SocioId] = 0;
+                SlideActive[socio.SocioId] = false;
+                SlideStartX[socio.SocioId] = 0;
             }
+
+            AplicarFiltro();
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"Error al cargar los socios: {ex.Message}");
-            Console.WriteLine($"Error al cargar los socios: {ex.Message}");
+            MessageService.ErrorInesperado(Logger, ex, "No se pudieron cargar los socios");
         }
         finally
         {
@@ -462,7 +411,7 @@
 
     private void AplicarFiltro()
     {
-        var query = CobranzaViewModels.AsEnumerable();
+        var query = SociosDeCobranza.AsEnumerable();
 
         // Filtro por texto
         if (!string.IsNullOrWhiteSpace(TextoBusqueda))
@@ -501,7 +450,7 @@
         return GetSlideProgress(socioId) >= 95;
     }
 
-    private void OnSlideStart(TouchEventArgs e, CobranzaViewModel socio)
+    private void OnSlideStart(TouchEventArgs e, SocioParaCobranza socio)
     {
         if (e.Touches.Length > 0)
         {
@@ -510,7 +459,7 @@
         }
     }
 
-    private void OnSlideMove(TouchEventArgs e, CobranzaViewModel socio)
+    private void OnSlideMove(TouchEventArgs e, SocioParaCobranza socio)
     {
         if (!SlideActive.TryGetValue(socio.SocioId, out var active) || !active) return;
         if (e.Touches.Length == 0) return;
@@ -526,7 +475,7 @@
         StateHasChanged();
     }
 
-    private async Task OnSlideEnd(TouchEventArgs e, CobranzaViewModel socio)
+    private async Task OnSlideEnd(TouchEventArgs e, SocioParaCobranza socio)
     {
         if (!SlideActive.TryGetValue(socio.SocioId, out var active) || !active) return;
 
@@ -554,13 +503,13 @@
     }
 
     // Mouse events para testing en desktop
-    private void OnMouseSlideStart(MouseEventArgs e, CobranzaViewModel socio)
+    private void OnMouseSlideStart(MouseEventArgs e, SocioParaCobranza socio)
     {
         SlideActive[socio.SocioId] = true;
         SlideStartX[socio.SocioId] = e.ClientX;
     }
 
-    private void OnMouseSlideMove(MouseEventArgs e, CobranzaViewModel socio)
+    private void OnMouseSlideMove(MouseEventArgs e, SocioParaCobranza socio)
     {
         if (!SlideActive.TryGetValue(socio.SocioId, out var active) || !active) return;
 
@@ -574,7 +523,7 @@
         StateHasChanged();
     }
 
-    private async Task OnMouseSlideEnd(MouseEventArgs e, CobranzaViewModel socio)
+    private async Task OnMouseSlideEnd(MouseEventArgs e, SocioParaCobranza socio)
     {
         if (!SlideActive.TryGetValue(socio.SocioId, out var active) || !active) return;
 
@@ -603,7 +552,7 @@
 
     // ======================================== MODAL DE PAGO ========================================
 
-    private void AbrirModalPago(CobranzaViewModel socio)
+    private void AbrirModalPago(SocioParaCobranza socio)
     {
         SocioSeleccionado = socio;
         ModalPagoVisible = true;
@@ -615,21 +564,10 @@
         SocioSeleccionado = null;
     }
 
-    private async Task OnPagoConfirmado(PagoEfectivo pago)
+    private async Task OnPagoRegistrado(double monto)
     {
-        try
-        {
-            await PagoService.AgregarPagoAsync(pago.SocioId, pago);
-
-            await MessageService.SuccessAsync($"Pago de ${pago.Monto:N2} registrado correctamente para {SocioSeleccionado?.NombreApellidoONombreEmpresa}");
-
-            CerrarModalPago();
-            await CargarSocios();
-        }
-        catch (Exception ex)
-        {
-            await MessageService.ErrorAsync($"Error al registrar el pago: {ex.Message}");
-        }
+        CerrarModalPago();
+        await CargarSocios();
     }
 
     // ======================================== GOOGLE MAPS ========================================
@@ -640,7 +578,7 @@
         Secundaria
     }
 
-    private void AbrirGoogleMaps(CobranzaViewModel socio)
+    private void AbrirGoogleMaps(SocioParaCobranza socio)
     {
         SocioParaMapa = socio;
         ModalDireccionVisible = true;

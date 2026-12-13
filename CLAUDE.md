@@ -117,7 +117,16 @@ de nada de la interfaz ni entregarle entidades de EF.
 - **Tablas que se recargan.** Una `Table` con `PageSize` conserva la página al cambiar su
   `DataSource`: si el resultado nuevo tiene menos páginas, se ve vacía. Con filtros o búsquedas,
   la tabla lleva `@bind-PageIndex` y la pantalla lo vuelve a 1 al recargar. Los botones que
-  disparan una carga se deshabilitan mientras carga.
+  disparan una carga se deshabilitan mientras carga. Si igual pueden solaparse dos cargas
+  (cambiar un filtro mientras carga la anterior), cada carga lleva un número y la pantalla
+  descarta la respuesta que no es de la última (`Socios.razor`).
+- **Un `Select` que se llena al buscar** (direcciones) muestra vacío un valor que no está entre
+  sus opciones. Al editar, la pantalla agrega el valor guardado como opción
+  (`FormularioDeSocio`).
+- **El estado del primer render** que la página manda al circuito no puede pasar los 32 KB de un
+  mensaje del circuito: si los pasa, el circuito se cierra al conectar y la página deja de
+  responder. Con listas largas, mandá lo mínimo o no lo mandes y volvé a consultar
+  (`CuerpoActivo.razor`).
 - **Errores de la base que son reglas.** El servicio comprueba la regla en la base antes de
   guardar y atrapa además la carrera entre la comprobación y el guardado, devolviendo el mismo
   `Problema` que su comprobación. `ErroresDeBase` (`FireForce.Core/Services/Comun`) es el único
@@ -162,7 +171,9 @@ alta y edición con un DTO, valor que no se repite con índice único), **Sancio
 encargado, máquina de estados, tareas en árbol y concurrencia). De la tanda 2: **Fuerzas intervinientes** (borrar
 algo en uso), **Brigadas** (lo elegido se borró mientras tanto), **Dependencias** y
 **Comunicaciones** (bloqueo de fila), **Depósito** (stock condicionado al valor leído) y
-**Reportes** (solo lectura, filtros en la base). **Usuarios** tiene DTO
+**Reportes** (solo lectura, filtros en la base). De la tanda 3: **Socios** (formulario único
+para dos subtipos, el saldo movido sin cambios), **Vehículos** (foto validada en el servicio),
+**Equipos autónomos** (movimiento elegido con un estado viejo) y **Personal**. **Usuarios** tiene DTO
 compartido, validación doble y resultado sin excepciones, pero con su propio
 `ResultadoDeUsuarios`, que el `Resultado` común reemplaza en la tanda de cierre. Lo que le falta
 a cada módulo está en el plan.
