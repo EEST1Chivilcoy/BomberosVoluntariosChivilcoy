@@ -7,8 +7,8 @@
 @page "/fire-force/socios/imprimibles/lista-de-socios/inactivos/{IncluirInactivos:bool}"
 @page "/fire-force/socios/imprimibles/lista-de-socios/{ZonaParam:int}/inactivos/{IncluirInactivos:bool}"
 
-@using FireForce.Client.Services
-@using FireForce.Data.Models.Socios
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Services
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Socios
 @using System.ComponentModel.DataAnnotations
@@ -632,7 +632,7 @@ else
     [Parameter]
     public bool IncluirInactivos { get; set; } = true;
 
-    private List<Socio>? Socios { get; set; }
+    private List<SocioParaImprimir>? Socios { get; set; }
     private List<SocioFilaImprimible> SociosOrdenados { get; set; } = new();
     private bool IsLoading { get; set; } = true;
     private bool IsGenerating { get; set; } = false;
@@ -690,35 +690,13 @@ else
 
         try
         {
-            var todosSocios = await SocioService.ObtenerSociosAsync();
-
-            if (todosSocios != null)
-            {
-                var sociosFiltrados = todosSocios.AsEnumerable();
-
-                if (ZonaParam.HasValue)
-                {
-                    var zonaFiltro = (Zona)ZonaParam.Value;
-                    sociosFiltrados = sociosFiltrados.Where(s => s.Zona.HasValue && s.Zona.Value.HasFlag(zonaFiltro));
-                }
-
-                if (!IncluirInactivos)
-                {
-                    sociosFiltrados = sociosFiltrados.Where(s => s.EstadoSocio != TipoEstadoSocio.Inactivo);
-                }
-
-                Socios = sociosFiltrados.ToList();
-                PrepararDatosImpresion();
-            }
-            else
-            {
-                Socios = new List<Socio>();
-                PrepararDatosImpresion();
-            }
+            Socios = (await SocioService.ObtenerParaListaImpresaAsync(
+                ZonaParam.HasValue ? (Zona)ZonaParam.Value : null, IncluirInactivos)).ToList();
+            PrepararDatosImpresion();
         }
         catch (Exception)
         {
-            Socios = new List<Socio>();
+            Socios = new List<SocioParaImprimir>();
             PrepararDatosImpresion();
         }
         finally
@@ -773,7 +751,7 @@ else
 
     private void PrepararDatosImpresion()
     {
-        var socios = Socios ?? new List<Socio>();
+        var socios = Socios ?? new List<SocioParaImprimir>();
 
         TotalSocios = socios.Count;
         SociosActivos = socios.Count(s => s.EstadoSocio == TipoEstadoSocio.Activo);
@@ -805,7 +783,7 @@ else
             .ToList();
     }
 
-    private string GetNombreSocio(Socio socio)
+    private string GetNombreSocio(SocioParaImprimir socio)
     {
         if (socio.Tipo == TipoSocio.Persona)
         {

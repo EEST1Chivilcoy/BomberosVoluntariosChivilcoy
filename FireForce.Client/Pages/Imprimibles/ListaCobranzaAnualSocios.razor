@@ -3,10 +3,10 @@
 @page "/fire-force/socios/imprimibles/lista-cobranza-anual/{Anio:int}/{ZonaParam:int}"
 @attribute [Authorize]
 
-@using FireForce.Client.Services
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Socios
-@using FireForce.Data.Models.Socios
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Services
 @using Microsoft.JSInterop
 
 @inject ISocioService SocioService
@@ -313,13 +313,7 @@ else
             var zonaFiltro = ConvertirZonaParametro(ZonaParam);
             ZonaTexto = ObtenerZonaTexto(zonaFiltro);
 
-            var socios = await SocioService.ObtenerSociosAsync() ?? new List<Socio>();
-            var sociosZona = zonaFiltro == Zona.Ninguna
-                ? new List<Socio>()
-                : socios
-                    .Where(s => s.Zona.HasValue && s.Zona.Value.HasFlag(zonaFiltro))
-                    .OrderBy(s => s.NroSocio)
-                    .ToList();
+            var sociosZona = await SocioService.ObtenerParaCobranzaAnualAsync(zonaFiltro);
 
             Filas = new List<FilaCobranzaImprimible>(sociosZona.Count);
 
@@ -338,7 +332,7 @@ else
 
                 for (var mes = 1; mes <= 12; mes++)
                 {
-                    fila.CeldasMes[mes - 1] = DebeMostrarCasilla(socio.FrecuenciaDePago, mes) ? "☐" : string.Empty;
+                    fila.CeldasMes[mes - 1] = socio.MesesDeCobro.Contains(mes) ? "☐" : string.Empty;
                 }
 
                 Filas.Add(fila);
@@ -366,19 +360,7 @@ else
         };
     }
 
-    private static bool DebeMostrarCasilla(FrecuenciaPago? frecuenciaPago, int mes)
-    {
-        return frecuenciaPago switch
-        {
-            FrecuenciaPago.Mensual => true,
-            FrecuenciaPago.Trimestral => mes is 1 or 4 or 7 or 10,
-            FrecuenciaPago.Semestral => mes is 1 or 7,
-            FrecuenciaPago.Anual => mes == 1,
-            _ => false
-        };
-    }
-
-    private static string ObtenerNombreSocio(Socio socio)
+    private static string ObtenerNombreSocio(SocioParaImprimir socio)
     {
         if (socio.Tipo == TipoSocio.Persona)
         {
