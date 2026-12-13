@@ -35,7 +35,7 @@
                 </AntDesign.Col>
                 <AntDesign.Col Span="12">
                     <div class="modal-form-item-abm">
-                        <FormItem Label="🔢 Código">
+                        <FormItem Label="🔢 Código" Required>
                             <Input @bind-Value="datos.Codigo" Placeholder="Ingrese el código del producto" />
                         </FormItem>
                     </div>
@@ -124,14 +124,35 @@
                 await OnGuardado.InvokeAsync();
             else if (resultado.Problema?.Codigo == CodigosDeDeposito.MaterialNoEncontrado)
                 await OnNoEncontrado.InvokeAsync();
+            else if (resultado.Problema?.Codigo == CodigosDeDeposito.StockCambiado)
+                await ActualizarStockAlAbrirAsync();
         }
         catch (Exception ex)
         {
+            problema = null;
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar el material");
         }
         finally
         {
             guardando = false;
+        }
+    }
+
+    /// <summary>
+    /// El stock cambió mientras el formulario estaba abierto: se toma el actual como punto de
+    /// partida, sin tocar lo que la persona cargó, y el próximo envío se compara contra él.
+    /// </summary>
+    private async Task ActualizarStockAlAbrirAsync()
+    {
+        try
+        {
+            var actual = await DepositoService.ObtenerParaEditarAsync(MaterialId);
+            if (actual.Exitoso && datos is not null)
+                datos.StockAlAbrir = actual.Valor!.StockAlAbrir;
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo leer el stock actual");
         }
     }
 }

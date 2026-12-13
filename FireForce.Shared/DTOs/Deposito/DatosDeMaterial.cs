@@ -15,6 +15,12 @@ namespace FireForce.Shared.DTOs.Deposito
 
         /// <summary>El movimiento dejaría el stock del material por debajo de cero.</summary>
         public const string StockInsuficiente = "deposito.stock-insuficiente";
+
+        /// <summary>El stock cambió desde que se abrió la edición (por ejemplo, por un movimiento).</summary>
+        public const string StockCambiado = "deposito.stock-cambiado";
+
+        /// <summary>La entrada supera el máximo de stock que se puede guardar.</summary>
+        public const string StockExcedido = "deposito.stock-excedido";
     }
 
     /// <summary>
@@ -34,6 +40,13 @@ namespace FireForce.Shared.DTOs.Deposito
         [Required(ErrorMessage = "Ingresá el stock.")]
         [Range(0, int.MaxValue, ErrorMessage = "El stock no puede ser negativo.")]
         public int? Stock { get; set; } = 0;
+
+        /// <summary>
+        /// Solo en la edición: el stock que tenía el material al abrir el formulario. Si
+        /// <see cref="Stock"/> no cambió, el servicio no lo toca, así un movimiento registrado
+        /// mientras tanto no se pierde.
+        /// </summary>
+        public int? StockAlAbrir { get; set; }
 
         [Required(ErrorMessage = "Elegí el rubro.")]
         [EnumDataType(typeof(TipoRubro), ErrorMessage = "El rubro elegido no existe.")]

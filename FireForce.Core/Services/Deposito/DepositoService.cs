@@ -50,6 +50,7 @@ namespace FireForce.Core.Services.Deposito
                     Descripcion = m.Descripcion,
                     Codigo = m.Codigo,
                     Stock = m.Stock,
+                    StockAlAbrir = m.Stock,
                     Rubro = m.Rubro,
                     FechaAlta = m.FechaAlta
                 })
@@ -112,10 +113,29 @@ namespace FireForce.Core.Services.Deposito
 
             material.Descripcion = datos.Descripcion!.Trim();
             material.Codigo = codigo;
-            material.Stock = datos.Stock!.Value;
             material.Rubro = datos.Rubro!.Value;
             material.FechaAlta = datos.FechaAlta!.Value;
+
+            await using var transaccion = await context.Database.BeginTransactionAsync();
+
+            // El stock se guarda solo si la persona lo cambió, y solo si sigue siendo el que vio al
+            // abrir el formulario: así una edición no pisa un movimiento registrado mientras tanto.
+            var stockNuevo = datos.Stock!.Value;
+            if (datos.StockAlAbrir is not int stockAlAbrir || stockNuevo != stockAlAbrir)
+            {
+                var actualizados = await context.Materiales
+                    .Where(m => m.MaterialId == materialId && (datos.StockAlAbrir == null || m.Stock == datos.StockAlAbrir))
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.Stock, stockNuevo));
+                if (actualizados == 0)
+                    return Problema.Conflicto(CodigosDeDeposito.StockCambiado,
+                        $"El stock cambió mientras tanto: ahora es {await StockActualAsync(context, materialId)}. Revisalo y volvé a guardar.",
+                        nameof(DatosDeMaterial.Stock));
+            }
+
+            // El stock no se guarda desde la entidad: o no cambió, o ya lo guardó el ExecuteUpdate.
+            context.Entry(material).Property(m => m.Stock).IsModified = false;
             await context.SaveChangesAsync();
+            await transaccion.CommitAsync();
 
             await RegistrarAutoriaAsync("editó el material", materialId);
             return Resultado.Ok();
@@ -162,11 +182,21 @@ namespace FireForce.Core.Services.Deposito
                     f.TipoMovimiento,
                     f.Material ?? "—",
                     f.Cantidad,
-                    f.BomberoApellido is not null || f.BomberoNombre is not null ? $"{f.BomberoApellido}, {f.BomberoNombre}"
-                    : f.TieneMovil ? $"Móvil {f.NumeroMovil}"
-                    : f.esComisionDirectiva ? "Comisión Directiva"
-                    : "No asignado"))
+                    Destino(f.BomberoApellido, f.BomberoNombre, f.TieneMovil, f.NumeroMovil, f.esComisionDirectiva)))
                 .ToList();
+        }
+
+        /// <summary>Todos los destinos del movimiento, que pueden ser más de uno, o "No asignado".</summary>
+        private static string Destino(string? apellido, string? nombre, bool tieneMovil, string? numeroMovil, bool comision)
+        {
+            var destinos = new List<string>();
+            if (apellido is not null || nombre is not null)
+                destinos.Add($"{apellido}, {nombre}");
+            if (tieneMovil)
+                destinos.Add($"Móvil {numeroMovil}");
+            if (comision)
+                destinos.Add("Comisión Directiva");
+            return destinos.Count == 0 ? "No asignado" : string.Join(" · ", destinos);
         }
 
         public async Task<Resultado<int>> RegistrarMovimientoAsync(DatosDeMovimiento datos)
@@ -215,6 +245,10 @@ namespace FireForce.Core.Services.Deposito
 
             // El stock se cambia en la base, solo si alcanza: dos movimientos simultáneos sobre el
             // mismo material no lo pueden dejar negativo.
+            if (diferencia > 0 && (long)material.Stock + diferencia > int.MaxValue)
+                return Problema.ReglaDeNegocio(CodigosDeDeposito.StockExcedido,
+                    "La cantidad supera el stock máximo que se puede registrar.", nameof(DatosDeMovimiento.Cantidad));
+
             if (diferencia != 0)
             {
                 var actualizados = await context.Materiales
