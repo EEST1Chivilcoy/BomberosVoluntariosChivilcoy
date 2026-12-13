@@ -26,8 +26,8 @@ namespace FireForce.Shared.Services
         /// <summary>Los datos de la unidad para el formulario de edición, o <c>vehiculos.no-encontrado</c>.</summary>
         Task<Resultado<VehiculoParaEditar>> ObtenerParaEditarAsync(int id);
 
-        /// <summary>Da de alta una unidad con su foto, que es obligatoria, y devuelve su id.</summary>
-        Task<Resultado<int>> AgregarAsync(DatosDeVehiculo datos, FotoDeVehiculo foto);
+        /// <summary>Da de alta una unidad con su foto, que es obligatoria (<c>vehiculos.sin-foto</c>), y devuelve su id.</summary>
+        Task<Resultado<int>> AgregarAsync(DatosDeVehiculo datos, FotoDeVehiculo? foto);
 
         /// <summary>
         /// Guarda los cambios de una unidad. Sin foto nueva conserva la que tiene. Si cambia de

@@ -159,6 +159,10 @@
         </div>
     </div>
 }
+else if (_noSePudoCargar)
+{
+    <Empty Description="@("No se pudo cargar la unidad.")" />
+}
 else
 {
     <div style="display: flex; justify-content: center; align-items: center; padding: 60px;">
@@ -173,6 +177,7 @@ else
     [Parameter, EditorRequired] public int VehiculoId { get; set; }
 
     private VehiculoDetalle? _detalle;
+    private bool _noSePudoCargar;
 
     // Textos para los campos de solo lectura.
     private VehiculoView vehiculoView = new();
@@ -217,6 +222,7 @@ else
             var resultado = await VehiculoService.ObtenerDetalleAsync(VehiculoId);
             if (!resultado.Exitoso)
             {
+                _noSePudoCargar = true;
                 Mensajes.Mostrar(resultado);
                 return;
             }
@@ -225,7 +231,7 @@ else
             var d = _detalle.Datos;
             vehiculoView = new VehiculoView
             {
-                ImageUrl = _detalle.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}" : null,
+                ImageUrl = _detalle.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}?v={DateTime.UtcNow.Ticks}" : null,
                 Tipo = d.Tipo,
                 Encargado = _detalle.EncargadoApellidoYNombre ?? "Sin encargado",
                 Marca = d.Marca,
@@ -258,6 +264,7 @@ else
         }
         catch (Exception ex)
         {
+            _noSePudoCargar = true;
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la unidad");
         }
     }

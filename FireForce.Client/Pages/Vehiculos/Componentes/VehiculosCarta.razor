@@ -9,7 +9,7 @@
 
 <card class="vehiculo-card">
     <div class="vehiculo-imagen-contenedor">
-        <img src="@(Vehiculo.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}" : null)" class="vehiculo-imagen" />
+        <img src="@(Vehiculo.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}?v={VersionDeLaFoto}" : null)" class="vehiculo-imagen" />
         <div class="numero-overlay"> @Vehiculo.NumeroMovil</div>
     </div>
 
@@ -63,6 +63,12 @@
 
 @code {
     [Parameter, EditorRequired] public VehiculoParaLista Vehiculo { get; set; } = null!;
+
+    /// <summary>
+    /// Cambia cada vez que la lista se recarga: la foto se reemplaza en la misma fila, con la misma
+    /// URL, y sin esto el navegador mostraría la copia vieja.
+    /// </summary>
+    [Parameter] public long VersionDeLaFoto { get; set; }
 
     /// <summary>Se llama cuando la unidad cambió, para recargar la lista.</summary>
     [Parameter] public EventCallback OnChange { get; set; }

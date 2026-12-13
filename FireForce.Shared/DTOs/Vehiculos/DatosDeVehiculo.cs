@@ -105,13 +105,37 @@ namespace FireForce.Shared.DTOs.Vehiculos
 
         [Range(0, int.MaxValue, ErrorMessage = "El kilometraje no puede ser negativo.")]
         public int? Kilometraje { get; set; }
+
+        /// <summary>
+        /// Una copia lista para validar y guardar: en una embarcación, sin la ficha técnica del
+        /// móvil, que el formulario oculta y no se guarda, así un valor viejo ahí no frena el guardado.
+        /// </summary>
+        public DatosDeVehiculo ParaGuardar()
+        {
+            var copia = (DatosDeVehiculo)MemberwiseClone();
+            if (!EsEmbarcacion)
+                return copia;
+
+            copia.NumeroMotor = copia.NumeroChasis = copia.ModeloBomba = null;
+            copia.TipoAceite = copia.MarcaAceite = copia.ModeloFiltroAire = null;
+            copia.MedidasCubiertas = copia.LibrasCubiertas = copia.MarcaBateria = null;
+            copia.CantidadLitros = copia.CantidadAceite = copia.Kilometraje = null;
+            copia.CajaVelocidades = null;
+            copia.TensionCElectrico = null;
+            copia.TipoDireccion = null;
+            copia.FechaUltCambioBateria = null;
+            return copia;
+        }
     }
 
     /// <summary>
     /// Una foto nueva para la unidad. Al editar, <c>null</c> conserva la que tiene.
     /// </summary>
-    public sealed class FotoDeVehiculo
+    public sealed class FotoDeVehiculo : IValidatableObject
     {
+        /// <summary>Tamaño máximo de la foto: 5 MB.</summary>
+        public const int TamanoMaximo = 5 * 1024 * 1024;
+
         [Required(ErrorMessage = "La foto no tiene nombre.")]
         [StringLength(255, ErrorMessage = "El nombre de la foto no puede superar los 255 caracteres.")]
         public string? Nombre { get; set; }
@@ -123,5 +147,17 @@ namespace FireForce.Shared.DTOs.Vehiculos
 
         [Required(ErrorMessage = "La foto está vacía.")]
         public string? Base64 { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (string.IsNullOrEmpty(Base64))
+                yield break;
+
+            var bytes = new byte[Base64.Length * 3 / 4 + 3];
+            if (!Convert.TryFromBase64String(Base64, bytes, out var largo) || largo == 0)
+                yield return new ValidationResult("No se pudo leer la foto.", new[] { nameof(Base64) });
+            else if (largo > TamanoMaximo)
+                yield return new ValidationResult("La foto no puede superar los 5 MB.", new[] { nameof(Base64) });
+        }
     }
 }

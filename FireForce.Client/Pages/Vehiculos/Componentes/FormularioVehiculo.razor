@@ -214,7 +214,10 @@ else
     // La foto recién elegida tiene prioridad sobre la guardada.
     private string? UrlDeLaFoto => _fotoNueva is not null
         ? $"data:{_fotoNueva.Tipo};base64,{_fotoNueva.Base64}"
-        : _imagenActual is int id ? $"/api/imagenes/{id}" : null;
+        : _imagenActual is int id ? $"/api/imagenes/{id}?v={_abierto}" : null;
+
+    // La foto se reemplaza en la misma fila, con la misma URL: el parámetro evita la copia vieja del navegador.
+    private readonly long _abierto = DateTime.UtcNow.Ticks;
 
     protected override async Task OnInitializedAsync()
     {
@@ -294,32 +297,29 @@ else
 
     private async Task GuardarAsync(EditContext _)
     {
-        if (_guardando || _datos is null)
+        // Mientras se lee la foto elegida, todavía no está en _fotoNueva.
+        if (_guardando || _leyendoFoto || _datos is null)
             return;
         _guardando = true;
 
         try
         {
-            IResultado resultado;
-            if (VehiculoId is int id)
-            {
-                resultado = await VehiculoService.EditarAsync(id, _datos, _fotoNueva);
-            }
-            else if (_fotoNueva is null)
-            {
-                Mensajes.Error("Cargá una foto de la unidad.");
-                return;
-            }
-            else
-            {
-                resultado = await VehiculoService.AgregarAsync(_datos, _fotoNueva);
-            }
+            IResultado resultado = VehiculoId is int id
+                ? await VehiculoService.EditarAsync(id, _datos, _fotoNueva)
+                : await VehiculoService.AgregarAsync(_datos, _fotoNueva);
 
             _problema = resultado.Problema;
             if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeVehiculos.NoEncontrado)
+            {
                 await TerminarAsync();
+            }
             else if (resultado.Problema?.Codigo == CodigosDeVehiculos.EncargadoInexistente)
+            {
+                // La lista se cargó al abrir: el encargado elegido ya no está y se quita.
                 _bomberos = await Selectores.ObtenerBomberosAsync();
+                if (_datos.EncargadoId is int encargadoId && _bomberos.All(b => b.Id != encargadoId))
+                    _datos.EncargadoId = null;
+            }
 
             Mensajes.Mostrar(resultado, VehiculoId is null ? "Unidad agregada." : "Unidad editada.");
         }

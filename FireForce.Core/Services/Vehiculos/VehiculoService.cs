@@ -85,10 +85,11 @@ namespace FireForce.Core.Services.Vehiculos
                 : Resultado.ConValor(new VehiculoParaEditar(ADatos(vehiculo), vehiculo.ImagenId));
         }
 
-        public async Task<Resultado<int>> AgregarAsync(DatosDeVehiculo datos, FotoDeVehiculo foto)
+        public async Task<Resultado<int>> AgregarAsync(DatosDeVehiculo datos, FotoDeVehiculo? foto)
         {
             ArgumentNullException.ThrowIfNull(datos);
 
+            datos = datos.ParaGuardar();
             if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
                 return invalido;
             if (foto is null)
@@ -108,7 +109,8 @@ namespace FireForce.Core.Services.Vehiculos
             VehiculoSalida vehiculo = datos.EsEmbarcacion ? new Embarcacion() : new Movil();
             Volcar(vehiculo, datos, numero);
             context.VehiculoSalidas.Add(vehiculo);
-            await context.SaveChangesAsync();
+            if (await GuardarAsync(context, numero) is { } problema)
+                return problema;
 
             await GuardarFotoAsync(context, vehiculo, foto);
 
@@ -121,6 +123,7 @@ namespace FireForce.Core.Services.Vehiculos
         {
             ArgumentNullException.ThrowIfNull(datos);
 
+            datos = datos.ParaGuardar();
             if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
                 return invalido;
             if (foto is not null && ValidationHelper.ProblemaDeValidacion(foto) is { } fotoInvalida)
@@ -145,9 +148,17 @@ namespace FireForce.Core.Services.Vehiculos
                 return NumeroRepetido(numero);
             if (await EncargadoInexistenteAsync(context, datos.EncargadoId))
                 return EncargadoInexistente();
-            if (foto is null && actual.ImagenId is null
-                && !await context.ImagenesVehiculo.AnyAsync(i => i.VehiculoId == id))
-                return SinFoto();
+            // Una foto que quedó sin enlazar (el código anterior podía guardarla así) se vuelve a enlazar.
+            int? fotoSinEnlazar = null;
+            if (foto is null && actual.ImagenId is null)
+            {
+                fotoSinEnlazar = await context.ImagenesVehiculo
+                    .Where(i => i.VehiculoId == id)
+                    .Select(i => (int?)i.ImagenId)
+                    .FirstOrDefaultAsync();
+                if (fotoSinEnlazar is null)
+                    return SinFoto();
+            }
 
             var eraEmbarcacion = actual.Discriminador == TipoVehiculo.Embarcacion;
             if (eraEmbarcacion != datos.EsEmbarcacion)
@@ -167,15 +178,11 @@ namespace FireForce.Core.Services.Vehiculos
             // Una embarcación que vuelve a ser móvil: el formulario no mostraba su ficha técnica,
             // que quedó guardada; solo se reemplaza lo que se cargó.
             Volcar(vehiculo, datos, numero, conservarFichaTecnica: eraEmbarcacion && !datos.EsEmbarcacion);
+            if (fotoSinEnlazar is not null)
+                vehiculo.ImagenId = fotoSinEnlazar;
 
-            try
-            {
-                await context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return NoEncontrado();
-            }
+            if (await GuardarAsync(context, numero) is { } problema)
+                return problema;
 
             if (foto is not null)
                 await GuardarFotoAsync(context, vehiculo, foto);
@@ -194,7 +201,8 @@ namespace FireForce.Core.Services.Vehiculos
             var cambiados = await context.VehiculoSalidas
                 .Where(v => v.VehiculoId == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(v => v.Estado, estado));
-            if (cambiados == 0)
+            // Según la conexión, MySQL cuenta 0 filas si el estado ya era ese: se confirma que exista.
+            if (cambiados == 0 && !await context.VehiculoSalidas.AnyAsync(v => v.VehiculoId == id))
                 return NoEncontrado();
 
             await RegistrarAutoriaAsync($"pasó a {estado}", id);
@@ -208,7 +216,8 @@ namespace FireForce.Core.Services.Vehiculos
         private static async Task<Problema?> UsadoComoMovilAsync(BomberosDbContext context, int id)
         {
             var motivos = new List<string>();
-            if (await context.MovilesSalida.AnyAsync(ms => ms.MovilId == id))
+            if (await context.MovilesSalida.AnyAsync(ms => ms.MovilId == id)
+                || await context.BomberosSalida.AnyAsync(bs => bs.MovilId == id))
                 motivos.Add("figura en salidas");
             if (await context.Movimientos.AnyAsync(m => EF.Property<int?>(m, "DestinoMovilVehiculoId") == id))
                 motivos.Add("es destino de movimientos de materiales");
@@ -228,8 +237,10 @@ namespace FireForce.Core.Services.Vehiculos
         /// </summary>
         private static async Task GuardarFotoAsync(BomberosDbContext context, VehiculoSalida vehiculo, FotoDeVehiculo foto)
         {
-            var imagen = await context.ImagenesVehiculo
-                .FirstOrDefaultAsync(i => i.ImagenId == vehiculo.ImagenId || i.VehiculoId == vehiculo.VehiculoId);
+            var imagen = vehiculo.ImagenId is int imagenId
+                ? await context.ImagenesVehiculo.FirstOrDefaultAsync(i => i.ImagenId == imagenId)
+                : null;
+            imagen ??= await context.ImagenesVehiculo.FirstOrDefaultAsync(i => i.VehiculoId == vehiculo.VehiculoId);
 
             if (imagen is null)
             {
@@ -337,8 +348,8 @@ namespace FireForce.Core.Services.Vehiculos
 
         /// <summary>
         /// Si otra unidad tiene el mismo número, sin distinguir mayúsculas ni espacios en los
-        /// extremos. La columna no tiene índice único, así que dos altas a la vez pueden repetirlo
-        /// (candidato a índice en la tanda de esquema).
+        /// extremos. El índice único de la columna frena además la carrera entre la comprobación y
+        /// el guardado (<see cref="GuardarAsync"/>).
         /// </summary>
         private static Task<bool> ExisteOtroConElNumeroAsync(BomberosDbContext context, string numero, int? idExcluido)
         {
@@ -347,6 +358,32 @@ namespace FireForce.Core.Services.Vehiculos
                 v.NumeroMovil != null &&
                 v.NumeroMovil.Trim().ToLower() == normalizado &&
                 (idExcluido == null || v.VehiculoId != idExcluido));
+        }
+
+        /// <summary>
+        /// Guarda los cambios y convierte en problema lo que la base rechaza por una carrera: el
+        /// número que otra operación cargó mientras tanto, el encargado que se borró, o la unidad
+        /// que ya no existe.
+        /// </summary>
+        private static async Task<Problema?> GuardarAsync(BomberosDbContext context, string numero)
+        {
+            try
+            {
+                await context.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return NoEncontrado();
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
+            {
+                return NumeroRepetido(numero);
+            }
+            catch (DbUpdateException ex) when (ErroresDeBase.EsReferenciaInexistente(ex))
+            {
+                return EncargadoInexistente();
+            }
         }
 
         private static async Task<bool> EncargadoInexistenteAsync(BomberosDbContext context, int? encargadoId) =>
