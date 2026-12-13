@@ -1,11 +1,15 @@
-﻿@using FireForce.Client.Data.Mappers
-@using FireForce.Client.Data.ViewModels.Incidentes
-@using FireForce.Client.Services
-@using FireForce.Data.Models.Grupos.Dependencias
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Incidentes
+@using FireForce.Shared.DTOs.Selectores
 @using FireForce.Shared.Enums.Firmas
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 
 @inject IIncidenteService IncidenteService
+@inject ISelectorService Selectores
 @inject IMessageService message
+@inject ILogger<DetalleIncidente> Logger
 
 @* Los estilos vienen de wwwroot/css/abm.css. *@
 
@@ -67,18 +71,18 @@ else
         <p class="abm-detalle-valor">@incidente.Descripcion</p>
     </div>
 
-    @if (!incidente.EstaResuelto && EsEncargadoDelIncidente)
+    @if (incidente.PuedeDerivar)
     {
         <div class="abm-detalle-seccion">
             <div class="abm-detalle-titulo"><Icon Type="thunderbolt" /> Acciones del encargado</div>
             <Space Wrap>
                 <SpaceItem>
-                    <Button Type="ButtonType.Primary" OnClick="AbrirAprobacion">
+                    <Button Type="ButtonType.Primary" OnClick="AbrirAprobacion" Disabled="@(!incidente.PuedeResolver)">
                         <Icon Type="check" /> Aprobar
                     </Button>
                 </SpaceItem>
                 <SpaceItem>
-                    <Button Danger OnClick="AbrirRechazo">
+                    <Button Danger OnClick="AbrirRechazo" Disabled="@(!incidente.PuedeResolver)">
                         <Icon Type="close" /> Rechazar
                     </Button>
                 </SpaceItem>
@@ -88,6 +92,16 @@ else
                     </Button>
                 </SpaceItem>
             </Space>
+            @if (!incidente.PuedeResolver && incidente.TareasAbiertas > 0)
+            {
+                <Alert Type="@AlertType.Info"
+                       Message="@(incidente.TareasAbiertas == 1
+                                  ? "Tiene una tarea abierta."
+                                  : $"Tiene {incidente.TareasAbiertas} tareas abiertas.")"
+                       Description="El incidente se aprueba o se rechaza cuando cada encargado cierra sus tareas."
+                       ShowIcon="true"
+                       Style="margin-top:12px;" />
+            }
         </div>
     }
 
@@ -121,7 +135,7 @@ else
                     <li class="abm-bitacora-item">
                         <span class="abm-bitacora-fecha">@movimiento.Fecha.ToString("dd/MM/yyyy HH:mm")</span>
                         <span class="abm-bitacora-texto">
-                            <strong>@movimiento.Tipo.GetDisplayName()</strong> — @movimiento.Descripcion
+                            <strong>@movimiento.TipoParaMostrar</strong> — @movimiento.Descripcion
                             <div class="abm-bitacora-autor">Por @movimiento.AutorNombre</div>
                         </span>
                     </li>
@@ -139,7 +153,8 @@ else
        WrapClassName="modal-abm modal-incidente"
        Visible="@modalAprobarVisible"
        OnCancel="CerrarSubModales">
-    <Form Model="@resolucion" Layout="@FormLayout.Vertical" OnFinish="OnAprobar">
+    <Form Model="@resolucion" Layout="@FormLayout.Vertical" OnFinish="OnAprobar" ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
         @if (incidente is not null && !incidente.PuedeRecibirFirmas)
         {
             <Alert Type="@AlertType.Info"
@@ -180,7 +195,8 @@ else
        WrapClassName="modal-abm modal-incidente"
        Visible="@modalRechazarVisible"
        OnCancel="CerrarSubModales">
-    <Form Model="@resolucion" Layout="@FormLayout.Vertical" OnFinish="OnRechazar">
+    <Form Model="@resolucion" Layout="@FormLayout.Vertical" OnFinish="OnRechazar" ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
         <FormItem Label="Motivo del rechazo (opcional)">
             <TextArea @bind-Value="@resolucion.Observaciones" Rows="3" MaxLength="500" ShowCount />
         </FormItem>
@@ -201,7 +217,8 @@ else
        WrapClassName="modal-abm modal-incidente"
        Visible="@modalDerivarVisible"
        OnCancel="CerrarSubModales">
-    <Form Model="@derivacion" Layout="@FormLayout.Vertical" OnFinish="OnDerivar">
+    <Form Model="@derivacion" Layout="@FormLayout.Vertical" OnFinish="OnDerivar" ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
         @if (derivacion.TareaPadreId.HasValue)
         {
             <Alert Type="@AlertType.Info"
@@ -212,12 +229,12 @@ else
         }
 
         <FormItem Label="Departamento destino">
-            <Select TItem="Dependencia"
-                    TItemValue="int"
+            <Select TItem="DependenciaParaSelector"
+                    TItemValue="int?"
                     DataSource="@dependencias"
                     @bind-Value="@derivacion.DependenciaDestinoId"
-                    LabelName="@nameof(Dependencia.NombreDependencia)"
-                    ValueName="@nameof(Dependencia.DependenciaId)"
+                    LabelName="@nameof(DependenciaParaSelector.Nombre)"
+                    ValueName="@nameof(DependenciaParaSelector.Id)"
                     Placeholder="Seleccioná el departamento"
                     EnableSearch
                     Style="width:100%" />
@@ -248,7 +265,8 @@ else
        WrapClassName="modal-abm modal-incidente"
        Visible="@modalEstadoVisible"
        OnCancel="CerrarSubModales">
-    <Form Model="@cambioEstado" Layout="@FormLayout.Vertical" OnFinish="OnCambiarEstado">
+    <Form Model="@cambioEstado" Layout="@FormLayout.Vertical" OnFinish="OnCambiarEstado" ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
         <FormItem Label="Nuevo estado">
             <Select TItem="EstadoTarea"
                     TItemValue="EstadoTarea"
@@ -290,13 +308,14 @@ else
     [Parameter] public EventCallback OnCambio { get; set; }
     [Parameter] public EventCallback OnCerrar { get; set; }
 
-    private IncidenteViewModel? incidente;
-    private List<Dependencia> dependencias = new();
+    private IncidenteDetalle? incidente;
+    private IReadOnlyList<DependenciaParaSelector> dependencias = Array.Empty<DependenciaParaSelector>();
 
-    private ResolucionIncidenteViewModel resolucion = new();
-    private DerivacionViewModel derivacion = new();
-    private CambioEstadoTareaViewModel cambioEstado = new();
-    private TareaViewModel? tareaEnCambio;
+    private DatosDeResolucion resolucion = new();
+    private DatosDeDerivacion derivacion = new();
+    private DatosDeCambioDeEstado cambioEstado = new();
+    private TareaDeIncidente? tareaEnCambio;
+    private Problema? problema;
 
     private bool estaCargando = true;
     private bool estaProcesando;
@@ -307,23 +326,19 @@ else
     private bool modalEstadoVisible;
 
     /// <summary>
-    /// Último incidente cargado <b>o en carga</b>. La distinción importa: mientras la primera
-    /// carga está en vuelo, el Modal re-renderiza este componente y OnParametersSetAsync vuelve a
-    /// dispararse; sin esta marca se lanzaba una segunda consulta concurrente sobre el mismo
-    /// DbContext scoped ("A second operation was started on this context instance").
+    /// Último incidente cargado <b>o en carga</b>: mientras la primera carga está en vuelo, el
+    /// Modal vuelve a renderizar este componente y OnParametersSetAsync se dispara de nuevo.
     /// </summary>
     private int? idEnCarga;
 
     /// <summary>
-    /// Se usa OnParametersSetAsync y no OnInitializedAsync porque el componente se reutiliza para
-    /// distintos incidentes: si el padre cambia IncidenteId hay que volver a cargar.
+    /// OnParametersSetAsync y no OnInitializedAsync: el componente se reutiliza para distintos
+    /// incidentes, y si el padre cambia IncidenteId hay que volver a cargar.
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
         if (idEnCarga == IncidenteId)
-        {
             return;
-        }
 
         idEnCarga = IncidenteId;
         await CargarAsync();
@@ -332,23 +347,24 @@ else
     private async Task CargarAsync()
     {
         estaCargando = true;
-
         try
         {
-            var entidad = await IncidenteService.ObtenerIncidentePorIdAsync(IncidenteId);
-            incidente = entidad.ToIncidenteViewModel();
+            var resultado = await IncidenteService.ObtenerDetalleAsync(IncidenteId);
+            if (!resultado.Exitoso)
+            {
+                message.Mostrar(resultado);
+                await OnCerrar.InvokeAsync();
+                return;
+            }
 
-            // Las acciones se muestran solo a quien corresponde; el servicio vuelve a validarlo.
-            actor ??= await IncidenteService.ObtenerActorAsync();
+            incidente = resultado.Valor;
 
             if (dependencias.Count == 0)
-            {
-                dependencias = await IncidenteService.ObtenerDependenciasAsync();
-            }
+                dependencias = await Selectores.ObtenerDependenciasAsync();
         }
         catch (Exception ex)
         {
-            message.Error($"No se pudo cargar el incidente: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudo cargar el incidente");
         }
         finally
         {
@@ -358,25 +374,35 @@ else
 
     private void AbrirAprobacion()
     {
-        resolucion = new ResolucionIncidenteViewModel();
+        resolucion = new DatosDeResolucion();
+        problema = null;
         modalAprobarVisible = true;
     }
 
     private void AbrirRechazo()
     {
-        resolucion = new ResolucionIncidenteViewModel();
+        resolucion = new DatosDeResolucion();
+        problema = null;
         modalRechazarVisible = true;
     }
 
     /// <summary>
-    /// Abre el modal de derivación. Sin tarea padre deriva el encargado del incidente; con tarea
-    /// padre deriva el encargado del departamento que recibió esa tarea (cadena de derivaciones),
-    /// y así queda registrado en la bitácora.
+    /// Sin tarea padre deriva el encargado del incidente; con tarea padre deriva el encargado de
+    /// la dependencia que recibió esa tarea (cadena de derivaciones).
     /// </summary>
-    private void AbrirDerivacion(TareaViewModel? tareaPadre)
+    private void AbrirDerivacion(TareaDeIncidente? tareaPadre)
     {
-        derivacion = new DerivacionViewModel { TareaPadreId = tareaPadre?.Id };
+        derivacion = new DatosDeDerivacion { TareaPadreId = tareaPadre?.Id };
+        problema = null;
         modalDerivarVisible = true;
+    }
+
+    private void AbrirCambioEstado(TareaDeIncidente tarea)
+    {
+        tareaEnCambio = tarea;
+        cambioEstado = new DatosDeCambioDeEstado { Estado = tarea.Estado };
+        problema = null;
+        modalEstadoVisible = true;
     }
 
     private void CerrarSubModales()
@@ -388,87 +414,73 @@ else
         tareaEnCambio = null;
     }
 
-    private async Task OnAprobar(EditContext contexto)
+    private Task OnAprobar(EditContext contexto)
     {
         if (incidente?.PuedeRecibirFirmas != true)
-        {
             resolucion.CantidadFirmas = 0;
-        }
 
-        await EjecutarAsync(
-            () => IncidenteService.AprobarIncidenteAsync(IncidenteId, resolucion),
-            "El incidente se aprobó correctamente.");
+        return EjecutarAsync(
+            async () => await IncidenteService.AprobarAsync(IncidenteId, resolucion),
+            "El incidente se aprobó correctamente.",
+            "No se pudo aprobar el incidente");
     }
 
-    private async Task OnRechazar(EditContext contexto)
+    private Task OnRechazar(EditContext contexto) =>
+        EjecutarAsync(
+            async () => await IncidenteService.RechazarAsync(IncidenteId, resolucion),
+            "El incidente se rechazó.",
+            "No se pudo rechazar el incidente");
+
+    private Task OnDerivar(EditContext contexto) =>
+        EjecutarAsync(
+            async () => await IncidenteService.DerivarAsync(IncidenteId, derivacion),
+            "El incidente se derivó correctamente.",
+            "No se pudo derivar el incidente");
+
+    private Task OnCambiarEstado(EditContext contexto)
     {
-        await EjecutarAsync(
-            () => IncidenteService.RechazarIncidenteAsync(IncidenteId, resolucion),
-            "El incidente se rechazó.");
-    }
+        if (tareaEnCambio is not { } tarea)
+            return Task.CompletedTask;
 
-    private async Task OnDerivar(EditContext contexto)
-    {
-        await EjecutarAsync(
-            () => IncidenteService.DerivarIncidenteAsync(IncidenteId, derivacion),
-            "El incidente se derivó correctamente.");
-    }
-
-    private void AbrirCambioEstado(TareaViewModel tarea)
-    {
-        tareaEnCambio = tarea;
-        cambioEstado = new CambioEstadoTareaViewModel { Estado = tarea.Estado };
-        modalEstadoVisible = true;
-    }
-
-    private async Task OnCambiarEstado(EditContext contexto)
-    {
-        if (tareaEnCambio is null)
-        {
-            return;
-        }
-
-        // El cambio de estado lo hace el encargado del departamento que tiene la tarea, y la
-        // observación queda en la bitácora para que cada paso de la cadena deje registro.
-        var tarea = tareaEnCambio;
-
-        await EjecutarAsync(
-            () => IncidenteService.CambiarEstadoTareaAsync(tarea.Id, cambioEstado),
-            "Se actualizó el estado de la tarea.");
+        return EjecutarAsync(
+            async () => await IncidenteService.CambiarEstadoDeTareaAsync(tarea.Id, cambioEstado),
+            "Se actualizó el estado de la tarea.",
+            "No se pudo cambiar el estado de la tarea");
     }
 
     /// <summary>
-    /// Centraliza el ciclo de las acciones: bandera de progreso, mensajes, recarga y aviso al padre.
+    /// El ciclo de las acciones: bandera de progreso, resultado, recarga y aviso al padre. Si el
+    /// incidente cambió mientras tanto, se recarga para mostrar cómo quedó.
     /// </summary>
-    /// <remarks>
-    /// Los toasts se disparan sin await: la Task de <c>IMessageService</c> se completa recién
-    /// cuando el mensaje desaparece (~3 segundos), y esperarla dejaba el modal abierto y la UI
-    /// congelada todo ese tiempo.
-    /// </remarks>
-    private async Task EjecutarAsync(Func<Task> accion, string mensajeExito)
+    private async Task EjecutarAsync(Func<Task<IResultado>> accion, string mensajeExito, string queFallo)
     {
         // Un Enter repetido o un doble clic llegan como dos envíos, y sin esto el segundo crea
-        // una tarea o un movimiento duplicado. El "Loading" del botón es solo visual.
+        // una tarea o un movimiento duplicado.
         if (estaProcesando)
-        {
             return;
-        }
 
         estaProcesando = true;
-
         try
         {
-            await accion();
+            var resultado = await accion();
+            problema = resultado.Problema;
+            message.Mostrar(resultado, mensajeExito);
 
-            CerrarSubModales();
-            await CargarAsync();
-            await OnCambio.InvokeAsync();
+            var desactualizado = resultado.Problema?.Codigo is CodigosDeIncidentes.CambioConcurrente
+                or CodigosDeIncidentes.YaResuelto
+                or CodigosDeIncidentes.TareasAbiertas
+                or CodigosDeIncidentes.NoEsEncargado;
 
-            message.Success(mensajeExito);
+            if (resultado.Exitoso || desactualizado)
+            {
+                CerrarSubModales();
+                await CargarAsync();
+                await OnCambio.InvokeAsync();
+            }
         }
         catch (Exception ex)
         {
-            message.Error(ex.Message);
+            message.ErrorInesperado(Logger, ex, queFallo);
         }
         finally
         {
@@ -476,12 +488,7 @@ else
         }
     }
 
-    /// <summary>Quién tiene la sesión iniciada; define qué acciones se le muestran.</summary>
-    private ActorDeIncidentes? actor;
-
-    private bool EsEncargadoDelIncidente => incidente is not null && actor?.EsEncargado(incidente.EncargadoId) == true;
-
-    private RenderFragment RenderTareas(List<TareaViewModel> tareas) =>@<text>
+    private RenderFragment RenderTareas(IReadOnlyList<TareaDeIncidente> tareas) =>@<text>
         @foreach (var tarea in tareas)
         {
             <div class="abm-tarea">
@@ -499,10 +506,10 @@ else
                     <Space Wrap>
                         <SpaceItem>
                             <span class="abm-badge @ClaseDeEstadoTarea(tarea.Estado)">
-                                @tarea.Estado.GetDisplayName()
+                                @tarea.EstadoParaMostrar
                             </span>
                         </SpaceItem>
-                        @if (incidente is not null && !incidente.EstaResuelto && actor?.EsEncargado(tarea.EncargadoId) == true)
+                        @if (tarea.PuedeGestionar)
                         {
                             <SpaceItem>
                                 <Button Size="@ButtonSize.Small" OnClick="() => AbrirCambioEstado(tarea)">

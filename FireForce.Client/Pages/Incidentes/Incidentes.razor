@@ -1,9 +1,9 @@
 ﻿@page "/fire-force/incidentes"
 
-@using FireForce.Client.Data.Mappers
-@using FireForce.Client.Data.ViewModels.Incidentes
 @using FireForce.Client.Pages.Incidentes.Componentes
-@using FireForce.Client.Services
+@using FireForce.Shared.DTOs.Incidentes
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @using FireForce.Shared.Enums.Firmas
 @using Microsoft.AspNetCore.Authorization
 
@@ -11,6 +11,7 @@
 
 @inject IIncidenteService IncidenteService
 @inject IMessageService message
+@inject ILogger<Incidentes> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar un bloque <style> acá. *@
 
@@ -74,7 +75,7 @@
             </div>
 
             <div class="abm-table-container">
-                <Table TItem="IncidenteViewModel"
+                <Table TItem="IncidenteParaLista"
                        DataSource="@incidentesFiltrados"
                        @bind-PageIndex="paginaActual"
                        @bind-PageSize="tamanioPagina"
@@ -83,7 +84,7 @@
                     <ColumnDefinitions>
                         <PropertyColumn Title="📅 Fecha" Property="i => i.Fecha" Format="dd/MM/yyyy HH:mm" Sortable />
                         <PropertyColumn Title="🚒 Afectado" Property="i => i.ObjetoAfectado" Sortable />
-                        <PropertyColumn Title="🏷️ Categoría" Property="@(i => i.Categoria.GetDisplayName())" Sortable />
+                        <PropertyColumn Title="🏷️ Categoría" Property="@(i => i.CategoriaParaMostrar)" Sortable />
                         <PropertyColumn Title="📝 Descripción" Property="i => i.Descripcion" Ellipsis />
                         <PropertyColumn Title="👤 Solicitante" Property="i => i.SolicitanteNombre" Sortable />
                         <PropertyColumn Title="🎖️ Encargado" Property="i => i.EncargadoNombre" Sortable />
@@ -154,8 +155,8 @@
 </Modal>
 
 @code {
-    private List<IncidenteViewModel> incidentes = new();
-    private List<IncidenteViewModel> incidentesFiltrados = new();
+    private List<IncidenteParaLista> incidentes = new();
+    private List<IncidenteParaLista> incidentesFiltrados = new();
 
     private string textoBusqueda = string.Empty;
     private EstadoIncidente? estadoFiltro;
@@ -179,13 +180,12 @@
 
         try
         {
-            var datos = await IncidenteService.ObtenerIncidentesAsync();
-            incidentes = datos.ToIncidenteViewModelList();
+            incidentes = (await IncidenteService.ObtenerTodosAsync()).ToList();
             Filtrar();
         }
         catch (Exception ex)
         {
-            message.Error($"No se pudieron cargar los incidentes: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudieron cargar los incidentes");
         }
         finally
         {
@@ -195,7 +195,7 @@
 
     private void Filtrar()
     {
-        IEnumerable<IncidenteViewModel> consulta = incidentes;
+        IEnumerable<IncidenteParaLista> consulta = incidentes;
 
         if (estadoFiltro.HasValue)
         {

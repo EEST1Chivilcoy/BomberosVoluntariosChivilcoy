@@ -1,15 +1,16 @@
-﻿@using FireForce.Client.Data.Mappers
-@using FireForce.Client.Data.ViewModels.Incidentes
-@using FireForce.Client.Services
-@using FireForce.Data.Models.Grupos.Dependencias
-@using FireForce.Data.Models.Personas
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Vehiculos.Flota
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Incidentes
+@using FireForce.Shared.DTOs.Selectores
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Firmas
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 
 @inject IIncidenteService IncidenteService
+@inject ISelectorService Selectores
 @inject IMessageService message
+@inject ILogger<AgregarIncidente> Logger
 
 @* Los estilos vienen de wwwroot/css/abm.css. *@
 
@@ -23,7 +24,9 @@ else
 {
     <Form Model="@modelo"
           Layout="@FormLayout.Vertical"
-          OnFinish="OnFinish">
+          OnFinish="OnFinish"
+          ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
 
         <FormItem Label="¿Sobre qué es el incidente?">
             <EnumSelect TEnum="TipoDeIncidente"
@@ -34,12 +37,12 @@ else
         @if (modelo.Tipo == TipoDeIncidente.Movil)
         {
             <FormItem Label="Móvil afectado">
-                <Select TItem="VehiculoSalida"
+                <Select TItem="MovilParaSelector"
                         TItemValue="int?"
                         DataSource="@moviles"
                         @bind-Value="@modelo.VehiculoId"
-                        LabelName="@nameof(VehiculoSalida.NumeroMovil)"
-                        ValueName="@nameof(VehiculoSalida.VehiculoId)"
+                        LabelName="@nameof(MovilParaSelector.NumeroMovil)"
+                        ValueName="@nameof(MovilParaSelector.Id)"
                         Placeholder="Seleccioná el móvil"
                         EnableSearch
                         Style="width:100%" />
@@ -57,12 +60,12 @@ else
         else
         {
             <FormItem Label="Dependencia afectada">
-                <Select TItem="Dependencia"
+                <Select TItem="DependenciaParaSelector"
                         TItemValue="int?"
                         DataSource="@dependencias"
                         @bind-Value="@modelo.DependenciaId"
-                        LabelName="@nameof(Dependencia.NombreDependencia)"
-                        ValueName="@nameof(Dependencia.DependenciaId)"
+                        LabelName="@nameof(DependenciaParaSelector.Nombre)"
+                        ValueName="@nameof(DependenciaParaSelector.Id)"
                         Placeholder="Seleccioná la dependencia"
                         EnableSearch
                         Style="width:100%" />
@@ -76,10 +79,11 @@ else
         <FormItem Label="Categoría">
             <EnumSelect TEnum="CategoriaIncidente"
                         @bind-Value="@modelo.Categoria"
+                        Disabled="@(actor is { EsBombero: false })"
                         Style="width:100%" />
         </FormItem>
 
-        @if (!estaCargando && actor is null)
+        @if (actor is null)
         {
             <Alert Type="@AlertType.Warning"
                    Message="Tu cuenta no tiene una ficha de personal."
@@ -87,12 +91,11 @@ else
                    ShowIcon="true"
                    Style="margin-bottom:16px;" />
         }
-
-        @if (modelo.SolicitanteId > 0 && !modelo.SolicitanteEsBombero)
+        else if (!actor.EsBombero)
         {
             <Alert Type="@AlertType.Info"
                    Message="No sos bombero."
-                   Description="Solo puede registrar novedades, y las novedades no otorgan firmas."
+                   Description="Solo podés registrar novedades, y las novedades no otorgan firmas."
                    ShowIcon="true"
                    Style="margin-bottom:16px;" />
         }
@@ -105,24 +108,8 @@ else
                       Placeholder="Por ejemplo: se limpió la caja del móvil 1" />
         </FormItem>
 
-        @if (erroresDeCoherencia.Count > 0)
-        {
-            <Alert Type="@AlertType.Error"
-                   ShowIcon="true"
-                   Style="margin-bottom:16px;">
-                <MessageTemplate>
-                    <ul style="margin:0; padding-left:18px;">
-                        @foreach (var error in erroresDeCoherencia)
-                        {
-                            <li>@error</li>
-                        }
-                    </ul>
-                </MessageTemplate>
-            </Alert>
-        }
-
         <div class="modal-footer-abm">
-            @* Regla del proyecto: el botón de submit no lleva OnClick; todo pasa por OnFinish. *@
+            @* El botón de envío no lleva OnClick: todo pasa por OnFinish. *@
             <Button Type="ButtonType.Primary" HtmlType="submit" Loading="@estaGuardando">
                 <Icon Type="save" /> Registrar incidente
             </Button>
@@ -134,32 +121,30 @@ else
     [Parameter] public EventCallback OnFinishCallback { get; set; }
     [Parameter] public EventCallback OnCancelar { get; set; }
 
-    private IncidenteFormViewModel modelo = new();
+    private DatosDeIncidente modelo = new();
+    private Problema? problema;
 
-    private List<VehiculoSalida> moviles = new();
-    private List<Dependencia> dependencias = new();
+    private IReadOnlyList<MovilParaSelector> moviles = Array.Empty<MovilParaSelector>();
+    private IReadOnlyList<DependenciaParaSelector> dependencias = Array.Empty<DependenciaParaSelector>();
     private ActorDeIncidentes? actor;
-    private List<string> erroresDeCoherencia = new();
 
     private bool estaCargando = true;
     private bool estaGuardando;
 
     protected override async Task OnInitializedAsync()
     {
-        estaCargando = true;
-
         try
         {
-            moviles = await IncidenteService.ObtenerMovilesDisponiblesAsync();
-            dependencias = await IncidenteService.ObtenerDependenciasAsync();
+            moviles = await IncidenteService.ObtenerMovilesConEncargadoAsync();
+            dependencias = await Selectores.ObtenerDependenciasAsync();
 
             // Quien reporta es quien tiene la sesión iniciada; no se elige.
             actor = await IncidenteService.ObtenerActorAsync();
-            AplicarActor();
+            modelo = NuevoModelo();
         }
         catch (Exception ex)
         {
-            message.Error($"No se pudieron cargar los datos del formulario: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudieron cargar los datos del formulario");
         }
         finally
         {
@@ -167,54 +152,32 @@ else
         }
     }
 
-    private void AplicarActor()
-    {
-        modelo.SolicitanteId = actor?.SolicitanteId ?? 0;
-        modelo.SolicitanteEsBombero = actor?.EsBombero ?? false;
-
-        // Si no es bombero solo puede reportar novedades: se ajusta la categoría en el momento
-        // para no dejar el formulario en un estado que el servicio va a rechazar.
-        if (actor is not null && !actor.EsBombero)
-        {
-            modelo.Categoria = CategoriaIncidente.Novedad;
-        }
-    }
+    /// <summary>Quien no es bombero solo puede reportar novedades: la categoría queda fija.</summary>
+    private DatosDeIncidente NuevoModelo() => new() { Categoria = CategoriaIncidente.Novedad };
 
     private async Task OnFinish(EditContext contexto)
     {
-        // Las validaciones que dependen de más de un campo no se pueden expresar con
-        // DataAnnotations, así que se resuelven acá antes de llamar al servicio.
-        erroresDeCoherencia = modelo.ObtenerErroresDeCoherencia().ToList();
-
-        if (erroresDeCoherencia.Count > 0)
-        {
-            return;
-        }
-
         // Un Enter repetido o un doble clic llegan como dos envíos: el segundo se descarta.
-        // El "Loading" del botón es solo visual y no lo impide.
         if (estaGuardando)
-        {
             return;
-        }
 
         estaGuardando = true;
-
         try
         {
-            await IncidenteService.CrearIncidenteAsync(modelo);
+            var resultado = await IncidenteService.RegistrarAsync(modelo);
+            problema = resultado.Problema;
 
-            modelo = new IncidenteFormViewModel();
-            AplicarActor();
-            await OnFinishCallback.InvokeAsync();
+            if (resultado.Exitoso)
+            {
+                modelo = NuevoModelo();
+                await OnFinishCallback.InvokeAsync();
+            }
 
-            // Sin await: esperar la Task del toast (~3 s hasta que desaparece) demoraba el
-            // cierre del modal y daba sensación de UI lenta.
-            message.Success("El incidente se registró correctamente.");
+            message.Mostrar(resultado, "El incidente se registró correctamente.");
         }
         catch (Exception ex)
         {
-            message.Error(ex.Message);
+            message.ErrorInesperado(Logger, ex, "No se pudo registrar el incidente");
         }
         finally
         {
