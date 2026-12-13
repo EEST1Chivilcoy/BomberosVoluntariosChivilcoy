@@ -15,6 +15,7 @@ using FireForce.Core.Services.PartesVehiculo;
 using FireForce.Core.Services.Selectores;
 using FireForce.Core.Services.Sanciones;
 using FireForce.Core.Services.Ascensos;
+using FireForce.Core.Services.Deposito;
 using FireForce.Core.Services.Incidentes;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
