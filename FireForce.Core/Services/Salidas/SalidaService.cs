@@ -74,12 +74,12 @@ namespace FireForce.Core.Services.Salidas
                 .AsNoTracking()
                 .Where(m => m.Estado == TipoEstadoMovil.Activo)
                 .OrderBy(m => m.NumeroMovil)
-                .Select(m => new MovilParaSalida(m.VehiculoId, m.NumeroMovil, m.Kilometraje))
+                .Select(m => new MovilParaSalida(m.VehiculoId, m.NumeroMovil ?? "", m.Kilometraje))
                 .ToListAsync();
             var fuerzas = await context.Fuerzas
                 .AsNoTracking()
                 .OrderBy(f => f.NombreFuerza)
-                .Select(f => new FuerzaParaSalida(f.Id, f.NombreFuerza))
+                .Select(f => new FuerzaParaSalida(f.Id, f.NombreFuerza ?? "Sin Nombre"))
                 .ToListAsync();
             return new OpcionesDeSalida(bomberos, moviles, fuerzas);
         }
@@ -203,7 +203,9 @@ namespace FireForce.Core.Services.Salidas
             catch (DbUpdateException ex) when (ErroresDeBase.EsReferenciaInexistente(ex))
             {
                 await using var otro = await _fabrica.CreateDbContextAsync();
-                return await ReferenciaInexistenteAsync(otro, salida) ?? throw ex;
+                if (await ReferenciaInexistenteAsync(otro, salida) is { } problema)
+                    return problema;
+                throw;
             }
             await transaccion.CommitAsync();
 
@@ -328,7 +330,9 @@ namespace FireForce.Core.Services.Salidas
             catch (DbUpdateException ex) when (ErroresDeBase.EsReferenciaInexistente(ex))
             {
                 await using var otro = await _fabrica.CreateDbContextAsync();
-                return await ReferenciaInexistenteAsync(otro, nueva) ?? throw ex;
+                if (await ReferenciaInexistenteAsync(otro, nueva) is { } problema)
+                    return problema;
+                throw;
             }
             await transaccion.CommitAsync();
 
