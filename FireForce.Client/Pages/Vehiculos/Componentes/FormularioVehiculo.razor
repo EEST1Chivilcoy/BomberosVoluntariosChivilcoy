@@ -1,0 +1,341 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Selectores
+@using FireForce.Shared.DTOs.Vehiculos
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IVehiculoService VehiculoService
+@inject ISelectorService Selectores
+@inject IMessageService Mensajes
+@inject ILogger<FormularioVehiculo> Logger
+
+@* Alta y edición de una unidad. Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá.
+   El título va en la barra roja del modal que lo contiene. *@
+
+@if (_datos is null)
+{
+    <Spin />
+}
+else
+{
+    <div class="modal-body-content">
+        <div class="modal-left-panel">
+            <Card Style="border: 1px solid #d9d9d9; border-radius: 20px;">
+                <div style="text-align: center;">
+                    @if (UrlDeLaFoto is string url)
+                    {
+                        <img src="@url" alt="Foto de la unidad" style="width: 100%; max-height: 150px; object-fit: contain;" />
+                    }
+                    else
+                    {
+                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 120px; background: #f0f2f5; color: #999; border-radius: 4px;">
+                            <Icon Type="picture" Theme="IconThemeType.Outline" Style="font-size: 2em; margin-bottom: 5px;" />
+                            <span>Ninguna foto seleccionada</span>
+                        </div>
+                    }
+                </div>
+                <div style="text-align: center; margin-top: 10px;">
+                    <Button Type="@ButtonType.Primary" Loading="_leyendoFoto">
+                        <label for="@_idDelInput" style="cursor: pointer; margin: 0;">
+                            <Icon Type="upload" /> @(UrlDeLaFoto is null ? "Cargar foto de la unidad" : "Cambiar foto")
+                            <InputFile OnChange="ElegirFotoAsync" id="@_idDelInput" accept=".jpg,.jpeg,.png" style="display: none;" />
+                        </label>
+                    </Button>
+                    @if (_fotoNueva is not null)
+                    {
+                        <h3>@_fotoNueva.Nombre</h3>
+                    }
+                </div>
+            </Card>
+        </div>
+
+        <div class="modal-right-panel">
+            <Form Model="@_datos"
+                  Layout="@FormLayout.Vertical"
+                  ValidateOnChange
+                  OnFinish="GuardarAsync"
+                  Loading="_guardando">
+                <ErroresDelServicio Problema="@_problema" />
+
+                <Card Title="Información Básica" Style="border-radius: 12px; margin-bottom: 20px;">
+                    <div class="form-grid-4-col">
+                        <FormItem Label="Nº de la Unidad">
+                            <Input Placeholder="Número de la unidad" @bind-Value="@context.NumeroMovil" AllowClear />
+                        </FormItem>
+                        <FormItem Label="Estado de la Unidad">
+                            <EnumSelect TEnum="TipoEstadoMovil?" Placeholder="Seleccione estado de la Unidad" @bind-Value="@context.Estado" />
+                        </FormItem>
+                        <FormItem Label="Encargado">
+                            <Select TItem="BomberoParaSelector"
+                                    TItemValue="int?"
+                                    DataSource="@_bomberos"
+                                    @bind-Value="@context.EncargadoId"
+                                    LabelName="@nameof(BomberoParaSelector.ApellidoYNombre)"
+                                    ValueName="@nameof(BomberoParaSelector.Id)"
+                                    Placeholder="Sin encargado"
+                                    AllowClear EnableSearch />
+                        </FormItem>
+                        <FormItem Label="Tipo">
+                            <Input Placeholder="Tipo" @bind-Value="@context.Tipo" AllowClear />
+                        </FormItem>
+                        <FormItem Label="Marca">
+                            <Input Placeholder="Marca" @bind-Value="@context.Marca" AllowClear />
+                        </FormItem>
+                        <FormItem Label="Modelo">
+                            <Input Placeholder="Modelo" @bind-Value="@context.Modelo" AllowClear />
+                        </FormItem>
+                        <FormItem Label="Año">
+                            <AntDesign.InputNumber TValue="int?" @bind-Value="@context.Año" Placeholder="Año" Min="1900" Max="2100" Style="width: 100%;" />
+                        </FormItem>
+                        <FormItem Label="Patente">
+                            <Input Placeholder="Patente" @bind-Value="@context.Patente" AllowClear />
+                        </FormItem>
+                        @if (!context.EsEmbarcacion)
+                        {
+                            <FormItem Label="Kilometraje">
+                                <AntDesign.InputNumber TValue="int?" @bind-Value="@context.Kilometraje" Placeholder="Km" Min="0" Style="width: 100%;" />
+                            </FormItem>
+                        }
+                        <FormItem Label="Observaciones" Class="full-width">
+                            <TextArea Placeholder="Observaciones" @bind-Value="@context.Observaciones" Rows="2" AllowClear />
+                        </FormItem>
+                        <FormItem Label="Es una embarcación" Class="full-width">
+                            <Switch @bind-Checked="@context.EsEmbarcacion" />
+                        </FormItem>
+                    </div>
+                </Card>
+
+                @if (!context.EsEmbarcacion)
+                {
+                    <Card Title="Ficha Técnica" Style="border-radius: 12px; margin-bottom: 20px;">
+                        <div class="form-grid-4-col">
+                            <FormItem Label="Nº Motor">
+                                <Input Placeholder="Número de motor" @bind-Value="@context.NumeroMotor" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Nº Chasis">
+                                <Input Placeholder="Número de chasis" @bind-Value="@context.NumeroChasis" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Modelo de bomba">
+                                <Input Placeholder="Modelo de bomba" @bind-Value="@context.ModeloBomba" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Tipo de Combustible">
+                                <Input Placeholder="Tipo de Combustible" @bind-Value="@context.Combustible" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Litros de Combustible">
+                                <AntDesign.InputNumber TValue="int?" @bind-Value="@context.CantidadLitros" Placeholder="Litros de Combustible" Min="0" Style="width: 100%;" />
+                            </FormItem>
+                            <FormItem Label="Tipo de aceite">
+                                <Input Placeholder="Tipo de aceite" @bind-Value="@context.TipoAceite" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Marca de aceite">
+                                <Input Placeholder="Marca de aceite" @bind-Value="@context.MarcaAceite" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Litros de aceite">
+                                <AntDesign.InputNumber TValue="int?" @bind-Value="@context.CantidadAceite" Placeholder="Litros de aceite" Min="0" Style="width: 100%;" />
+                            </FormItem>
+                            <FormItem Label="Modelo de filtro de aire">
+                                <Input Placeholder="Modelo de filtro de aire" @bind-Value="@context.ModeloFiltroAire" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Medidas de cubiertas">
+                                <Input Placeholder="Medidas de las cubiertas" @bind-Value="@context.MedidasCubiertas" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Presión de cubiertas">
+                                <Input Placeholder="Presión de Cubiertas" @bind-Value="@context.LibrasCubiertas" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Tipo de caja de velocidades">
+                                <EnumSelect TEnum="TipoCajaVelocidades?" Placeholder="Seleccione tipo de caja de velocidades" @bind-Value="@context.CajaVelocidades" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Tipo de tensión eléctrica">
+                                <EnumSelect TEnum="TipoTension?" Placeholder="Seleccione tipo de tensión eléctrica" @bind-Value="@context.TensionCElectrico" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Tipo de dirección">
+                                <EnumSelect TEnum="TipoDireccionUnidades?" Placeholder="Seleccione tipo de dirección" @bind-Value="@context.TipoDireccion" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Marca de batería">
+                                <Input Placeholder="Marca de batería" @bind-Value="@context.MarcaBateria" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Fecha del último cambio de batería">
+                                <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" @bind-Value="@context.FechaUltCambioBateria" Style="width: 100%;" />
+                            </FormItem>
+                            <FormItem Label="Fecha del último service">
+                                <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" @bind-Value="@context.FechaUltimoService" Style="width: 100%;" />
+                            </FormItem>
+                            <FormItem Label="Fecha del próximo service">
+                                <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" @bind-Value="@context.FechaProximoService" Style="width: 100%;" />
+                            </FormItem>
+                        </div>
+                    </Card>
+                }
+                else
+                {
+                    <Card Title="Ficha Técnica" Style="border-radius: 12px; margin-bottom: 20px;">
+                        <div class="form-grid-4-col">
+                            <FormItem Label="Tipo de Combustible">
+                                <Input Placeholder="Tipo de Combustible" @bind-Value="@context.Combustible" AllowClear />
+                            </FormItem>
+                            <FormItem Label="Fecha del último service">
+                                <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" @bind-Value="@context.FechaUltimoService" Style="width: 100%;" />
+                            </FormItem>
+                            <FormItem Label="Fecha del próximo service">
+                                <DatePicker TValue="DateTime?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" @bind-Value="@context.FechaProximoService" Style="width: 100%;" />
+                            </FormItem>
+                        </div>
+                    </Card>
+                }
+                <div class="modal-footer">
+                    <Button Type="@ButtonType.Primary" Loading="@_guardando" HtmlType="submit">
+                        Guardar Vehículo
+                    </Button>
+                </div>
+            </Form>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>La unidad que se edita, o <c>null</c> para dar de alta una nueva.</summary>
+    [Parameter] public int? VehiculoId { get; set; }
+
+    /// <summary>Se llama cuando la unidad quedó guardada, o si la que se editaba ya no existe.</summary>
+    [Parameter] public EventCallback OnTerminado { get; set; }
+
+    private const long TamanoMaximoDeLaFoto = 5 * 1024 * 1024;
+    private static readonly string[] ExtensionesPermitidas = { ".jpg", ".jpeg", ".png" };
+
+    private readonly string _idDelInput = $"foto-unidad-{Guid.NewGuid():N}";
+    private DatosDeVehiculo? _datos;
+    private int? _imagenActual;
+    private FotoDeVehiculo? _fotoNueva;
+    private IReadOnlyList<BomberoParaSelector> _bomberos = Array.Empty<BomberoParaSelector>();
+    private Problema? _problema;
+    private bool _guardando;
+    private bool _leyendoFoto;
+
+    // La foto recién elegida tiene prioridad sobre la guardada.
+    private string? UrlDeLaFoto => _fotoNueva is not null
+        ? $"data:{_fotoNueva.Tipo};base64,{_fotoNueva.Base64}"
+        : _imagenActual is int id ? $"/api/imagenes/{id}?v={_abierto}" : null;
+
+    // La foto se reemplaza en la misma fila, con la misma URL: el parámetro evita la copia vieja del navegador.
+    private readonly long _abierto = DateTime.UtcNow.Ticks;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _bomberos = await Selectores.ObtenerBomberosAsync();
+
+            if (VehiculoId is not int id)
+            {
+                _datos = new DatosDeVehiculo();
+                return;
+            }
+
+            var resultado = await VehiculoService.ObtenerParaEditarAsync(id);
+            if (resultado.Exitoso)
+            {
+                _datos = resultado.Valor!.Datos;
+                _imagenActual = resultado.Valor.ImagenId;
+                return;
+            }
+
+            Mensajes.Mostrar(resultado);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la unidad");
+        }
+
+        await TerminarAsync();
+    }
+
+    private async Task ElegirFotoAsync(InputFileChangeEventArgs e)
+    {
+        var archivo = e.File;
+        var extension = Path.GetExtension(archivo.Name).ToLowerInvariant();
+
+        if (!ExtensionesPermitidas.Contains(extension))
+        {
+            Mensajes.Error("Solo se permiten fotos JPG o PNG.");
+            return;
+        }
+
+        if (archivo.Size > TamanoMaximoDeLaFoto)
+        {
+            Mensajes.Error("La foto no puede superar los 5 MB.");
+            return;
+        }
+
+        _leyendoFoto = true;
+        try
+        {
+            using var stream = archivo.OpenReadStream(TamanoMaximoDeLaFoto);
+            var base64 = await Base64Helper.StreamToBase64(stream);
+            if (string.IsNullOrWhiteSpace(base64))
+            {
+                Mensajes.Error("No se pudo leer la foto.");
+                return;
+            }
+
+            // El tipo sale de la extensión ya validada, no de lo que declara el navegador.
+            _fotoNueva = new FotoDeVehiculo
+            {
+                Nombre = archivo.Name,
+                Tipo = extension == ".png" ? "image/png" : "image/jpeg",
+                Base64 = base64,
+            };
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo leer la foto");
+        }
+        finally
+        {
+            _leyendoFoto = false;
+        }
+    }
+
+    private async Task GuardarAsync(EditContext _)
+    {
+        // Mientras se lee la foto elegida, todavía no está en _fotoNueva.
+        if (_guardando || _leyendoFoto || _datos is null)
+            return;
+        _guardando = true;
+
+        try
+        {
+            IResultado resultado = VehiculoId is int id
+                ? await VehiculoService.EditarAsync(id, _datos, _fotoNueva)
+                : await VehiculoService.AgregarAsync(_datos, _fotoNueva);
+
+            _problema = resultado.Problema;
+            if (resultado.Exitoso || resultado.Problema?.Codigo == CodigosDeVehiculos.NoEncontrado)
+            {
+                await TerminarAsync();
+            }
+            else if (resultado.Problema?.Codigo == CodigosDeVehiculos.EncargadoInexistente)
+            {
+                // La lista se cargó al abrir: el encargado elegido ya no está y se quita.
+                _bomberos = await Selectores.ObtenerBomberosAsync();
+                if (_datos.EncargadoId is int encargadoId && _bomberos.All(b => b.Id != encargadoId))
+                    _datos.EncargadoId = null;
+            }
+
+            Mensajes.Mostrar(resultado, VehiculoId is null ? "Unidad agregada." : "Unidad editada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la unidad");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (OnTerminado.HasDelegate)
+            await OnTerminado.InvokeAsync();
+    }
+}
