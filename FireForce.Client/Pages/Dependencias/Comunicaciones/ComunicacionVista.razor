@@ -1,24 +1,12 @@
-﻿@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel
-@using AntDesign.TableModels
-@using System.Text.Json
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Grupos.Dependencias.Comunicaciones
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-
-@*Servicios Utilizados*@
-
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService message
-
-@*Direccion de la Pagina*@
-@page "/fire-force/Dependencias/Comunicacion"
-
-@using Microsoft.AspNetCore.Authorization
+﻿@page "/fire-force/Dependencias/Comunicacion"
 @attribute [Authorize(Policy = "AdminOnly")]
+@using AntDesign.TableModels
+@using FireForce.Shared.DTOs.Comunicaciones
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IComunicacionService ComunicacionService
+@inject IMessageService Mensajes
+@inject ILogger<ComunicacionVista> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -42,10 +30,10 @@
                 <div class="filters-section">
                     <div class="actions-row">
                         <div class="search-container">
-                            <Search Placeholder="Buscar por N° equipo, N° serie o apellido" WrapperStyle="width: 500px;" AllowClear EnterButton="true" @bind-Value="searchString" OnChange="() => this.Search(new ChangeEventArgs { Value = searchString })" Size="InputSize.Large" />
+                            <Search Placeholder="Buscar por N° equipo, N° serie o apellido" WrapperStyle="width: 500px;" AllowClear EnterButton="true" @bind-Value="_busqueda" Size="InputSize.Large" />
                         </div>
                         <div class="button-wrapper">
-                            <Button OnClick="() => ShowModalAgregar()"
+                            <Button OnClick="AbrirAlta"
                                     Type="ButtonType.Primary"
                                     Class="modern-button add-button">
                                 <Icon Type="plus" /> Nueva Comunicacion
@@ -55,13 +43,12 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="filteredComunicaciones"
+                <Table DataSource="Filtradas"
+                       TItem="ComunicacionParaLista"
                        PageSize="10"
                        Responsive
-                       TItem="ComunicacionViewModel"
-                       Loading="@loading"
+                       Loading="_cargando"
                        ScrollX="800px">
-
                     <ColumnDefinitions Context="comunicacion">
                         <PropertyColumn Title="📡 N° Equipo"
                                         Property="c => c.NroEquipo"
@@ -79,8 +66,13 @@
                                         Sortable
                                         Width="150px" />
 
+                        <PropertyColumn Title="👤 Bombero"
+                                        Property="c => c.BomberoApellidoYNombre"
+                                        Sortable
+                                        Width="200px" />
+
                         <PropertyColumn Title="📋 N° Legajo"
-                                        Property="c => c.NroLegajo"
+                                        Property="c => c.NumeroLegajo"
                                         Sortable
                                         Width="120px" />
 
@@ -92,40 +84,12 @@
                         <PropertyColumn Title="📊 Estado"
                                         Property="c => c.Estado"
                                         Sortable
-                                        Width="120px"
-                                        Filters="DiscriminadorFilter"
-                                        OnFilter="((value, name) => Enum.GetName(typeof(TipoEstadoHandie), name).StartsWith(Enum.GetName(typeof(TipoEstadoHandie), value)))">
-                            <Template>
-                                @{
-                                    string statusClass = "";
-                                    string icon = "";
-
-                                    switch (comunicacion.Estado)
-                                    {
-                                        case TipoEstadoHandie.Activo:
-                                            statusClass = "abm-badge--aprobado";
-                                            break;
-                                        case TipoEstadoHandie.Stock:
-                                            statusClass = "abm-badge--proceso";
-                                            break;
-                                        case TipoEstadoHandie.Baja:
-                                            statusClass = "abm-badge--rechazado";
-                                            break;
-                                        case TipoEstadoHandie.Reparacion:
-                                            statusClass = "abm-badge--alerta";
-                                            break;
-                                        default:
-                                            statusClass = "abm-badge--rechazado";
-                                            break;
-                                    }
-                                }
-                                <Space>
-                                    <Icon Type="@icon" />
-                                    <span class="abm-badge @statusClass">
-                                        @comunicacion.Estado.ToString()
-                                    </span>
-                                </Space>
-                            </Template>
+                                        Width="140px"
+                                        Filters="_filtrosDeEstado"
+                                        OnFilter="(valor, estado) => estado == valor">
+                            <span class="abm-badge @ClaseDelEstado(comunicacion.Estado)">
+                                @comunicacion.EstadoParaMostrar
+                            </span>
                         </PropertyColumn>
 
                         <ActionColumn Title="⚙️ Acciones"
@@ -135,8 +99,7 @@
                             <Space>
                                 <SpaceItem>
                                     <Popconfirm Title="¿Estás seguro que deseas borrar el handie?"
-                                                OnConfirm="()=>Delete(comunicacion.NroEquipo)"
-                                                OnCancel="Cancel"
+                                                OnConfirm="() => EliminarAsync(comunicacion.Id)"
                                                 OkText="Si"
                                                 CancelText="No">
                                         <Button Danger>
@@ -146,17 +109,17 @@
                                 </SpaceItem>
                                 <SpaceItem>
                                     <Popconfirm Title="¿Estás seguro que deseas desasignar el handie?"
-                                                OnConfirm="()=>Desasignar(comunicacion.NroEquipo)"
-                                                OnCancel="Cancel"
+                                                OnConfirm="() => DesasignarAsync(comunicacion.Id)"
                                                 OkText="Si"
-                                                CancelText="No">
-                                        <Button>
+                                                CancelText="No"
+                                                Disabled="@(!comunicacion.EstaAsignado)">
+                                        <Button Disabled="@(!comunicacion.EstaAsignado)">
                                             <Icon Type="disconnect" />
                                         </Button>
                                     </Popconfirm>
                                 </SpaceItem>
                                 <SpaceItem>
-                                    <Button Type="@ButtonType.Primary" OnClick="() => ShowModalEditar(comunicacion.NroEquipo)" Ghost>
+                                    <Button Type="@ButtonType.Primary" OnClick="() => AbrirEdicion(comunicacion.Id)" Ghost>
                                         <Icon Type="edit" />
                                     </Button>
                                 </SpaceItem>
@@ -169,509 +132,143 @@
     </div>
 </div>
 
-<Modal Footer="null" Title="@("Nueva Comunicación")"
-       Centered
-       Visible="@_visibleAgregar"
-       OnCancel="@HandleCancelAgregar"
-       Width="800"
-       WrapClassName="modal-abm modal-crear-comunicacion">
-    <AgregarComunicacion OnFinishCallback="OnFinishAdd" />
-</Modal>
-
-<Modal Title="@("Editar Comunicación")"
-       Visible="@_visible"
-       Footer="null"
-       OnCancel="@HandleCancel"
-       Width="800"
-       Centered
-       WrapClassName="modal-abm modal-crear-comunicacion">
-    <div class="modal-content-abm">
-        <Form Loading="loading" Model="@ComunicacionVM"
-              OnFinish="OnFinish"
-              OnFinishFailed="OnFinishFailed"
-              @ref="@_form">
-
-            <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                <AntDesign.Col Span="12">
-                    <FormItem Label="Nro Equipo" Class="modal-form-item-abm">
-                        <Input DefaultValue="@ComunicacionVM.NroEquipo" @bind-Value="@ComunicacionVM.NroEquipo" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <FormItem Label="Modelo" Class="modal-form-item-abm">
-                        <Input DefaultValue="@ComunicacionVM.Modelo" @bind-Value="@ComunicacionVM.Modelo" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                <AntDesign.Col Span="12">
-                    <FormItem Label="Marca" Class="modal-form-item-abm">
-                        <Input DefaultValue="@ComunicacionVM.Marca" @bind-Value="@ComunicacionVM.Marca" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <FormItem Label="Nro Serie" Class="modal-form-item-abm">
-                        <Input DefaultValue="@ComunicacionVM.NroSerie" @bind-Value="@ComunicacionVM.NroSerie" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                <AntDesign.Col Span="24">
-                    <FormItem Label="Estado" Class="modal-form-item-abm">
-                        <EnumSelect DefaultValue="@ComunicacionVM.Estado" TEnum="TipoEstadoHandie" @bind-Value="@ComunicacionVM.Estado" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            @if (ComunicacionVM.Estado == TipoEstadoHandie.Activo)
-            {
-                <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                    <AntDesign.Col Span="24">
-                        <FormItem Label="Seleccione una opción" Class="modal-form-item-abm">
-                            <Checkbox @bind-Checked="@selectBombero" OnChange="() => HandleCheckboxChange(true, checkboxBomberoLabel)">Elija el bombero</Checkbox>
-                            <Checkbox @bind-Checked="@selectMovil" OnChange="() => HandleCheckboxChange(true, checkboxMovilLabel)">Elija el móvil</Checkbox>
-                        </FormItem>
-                    </AntDesign.Col>
-                </Row>
-                @if (selectBombero)
-                {
-                    <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                        <AntDesign.Col Span="24">
-                            <FormItem Label="@nameof(BomberoVM.NombreYApellido)" Class="modal-form-item-abm">
-                                <Select TItem="BomberoViewModel"
-                                        TItemValue="int?"
-                                        DataSource="@BomberosViewModel"
-                                        @bind-Value="@ComunicacionVM.NroLegajo"
-                                        LabelName="@nameof(BomberoVM.NombreYApellido)"
-                                        ValueName="@nameof(BomberoVM.NumeroLegajo)"
-                                        Placeholder="Seleccione a un bombero"
-                                        EnableSearch
-                                        AllowClear="true">
-                                </Select>
-                            </FormItem>
-                        </AntDesign.Col>
-                    </Row>
-                }
-                else if (selectMovil)
-                {
-                    <Row Class="modal-crear-comunicacion-row" Gutter="24">
-                        <AntDesign.Col Span="24">
-                            <FormItem Label="@nameof(MovilVM.NumeroMovil)" Class="modal-form-item-abm">
-                                <Select TItem="MovilViewModel"
-                                        TItemValue="string"
-                                        DataSource="@MovilesViewModel"
-                                        @bind-Value="@ComunicacionVM.NumeroMovil"
-                                        LabelName="@nameof(MovilVM.NumeroMovil)"
-                                        ValueName="@nameof(MovilVM.NumeroMovil)"
-                                        Placeholder="Seleccione un móvil"
-                                        EnableSearch
-                                        AllowClear="true">
-                                </Select>
-                            </FormItem>
-                        </AntDesign.Col>
-                    </Row>
-                }
-            }
-            <div class="modal-footer-abm">
-                <Button Type="@ButtonType.Primary" HtmlType="submit" Size="ButtonSize.Large">
-                    Guardar
-                </Button>
-            </div>
-        </Form>
-    </div>
-</Modal>
+@if (_formularioAbierto)
+{
+    <Modal Footer="null"
+           Title="@(_idEnEdicion is null ? "Nueva Comunicación" : "Editar Comunicación")"
+           Centered
+           Visible="true"
+           DestroyOnClose
+           OnCancel="CerrarFormulario"
+           Width="800"
+           WrapClassName="modal-abm modal-crear-comunicacion">
+        <FormularioComunicacion ComunicacionId="@_idEnEdicion" OnTerminado="AlTerminarAsync" />
+    </Modal>
+}
 
 @code {
+    private IReadOnlyList<ComunicacionParaLista> _comunicaciones = Array.Empty<ComunicacionParaLista>();
+    private bool _cargando = true;
+    // El buscador la deja en null al limpiarlo con la cruz.
+    private string? _busqueda;
+    private bool _procesando;
 
+    private bool _formularioAbierto;
+    private int? _idEnEdicion;
 
+    private readonly TableFilter<TipoEstadoHandie>[] _filtrosDeEstado = Enum.GetValues<TipoEstadoHandie>()
+        .Select(e => new TableFilter<TipoEstadoHandie> { Text = e.GetDisplayName(), Value = e })
+        .ToArray();
 
-    private class ComunicacionViewModel
+    // Búsqueda sobre la lista ya cargada: es solo lo que se muestra, no cambia ningún dato.
+    private IEnumerable<ComunicacionParaLista> Filtradas
     {
-
-        public int EquipoId { get; set; }
-        [Required, StringLength(255)]
-        public string NroEquipo { get; set; }
-        public string? Modelo { get; set; }
-        public string? Marca { get; set; }
-        public string? NroSerie { get; set; }
-        public TipoEstadoHandie Estado { get; set; }
-
-
-        //Propiedades a mostrar de un movil
-        public Movil? Movil { get; set; }
-        public string? NumeroMovil = " ";
-        //Propiedades a mostrar de un bombero
-        public Bombero? Bombero { get; set; }
-        public string? Nombre = " ";
-        public string? Apellido = " ";
-        public int? NroLegajo;
-    }
-
-    private class BomberoViewModel
-    {
-        public string Nombre { get; set; }
-        public string Apellido { get; set; }
-        public int NumeroLegajo { get; set; }
-        public int? EquipoId { get; set; }
-        public string? NombreYApellido { get { return Nombre + ", " + Apellido; } }
-        public Comunicacion? Handie { get; set; }
-    }
-
-    public class MovilViewModel
-    {
-        public string NumeroMovil { get; set; }
-        public Comunicacion? HandieMovil { get; set; }
-    }
-
-    IEnumerable<ComunicacionViewModel> selectedRows;
-    TipoEstadoHandie discriminadoresHandies;
-    List<string> discriminadores = new List<string>();
-    private TableFilter<TipoEstadoHandie>[] DiscriminadorFilter;
-    List<Comunicacion>? comunicaciones { get; set; } = new();
-    List<Movil> moviles { get; set; } = new();
-    List<Bombero> bomberos { get; set; } = new List<Bombero>();
-    private ComunicacionViewModel ComunicacionVM { get; set; } = new();
-    List<ComunicacionViewModel> ComunicacionesViewModel { get; set; } = new();
-    private MovilViewModel MovilVM { get; set; } = new();
-    List<MovilViewModel> MovilesViewModel { get; set; } = new();
-    private BomberoViewModel BomberoVM { get; set; } = new();
-    List<BomberoViewModel> BomberosViewModel { get; set; } = new();
-    BomberosDbContext Context { get; set; }
-    public ITable _table;
-    int _pageIndex = 1;
-    int _pageSize = 6;
-    int _total = 0;
-    private string searchString = "";
-    private List<ComunicacionViewModel>? filteredComunicaciones;
-    private List<ComunicacionViewModel>? dataSource;
-    private bool selectBombero = false;
-    private bool selectMovil = false;
-    string checkboxMovilLabel = "Elija el móvil";
-    string checkboxBomberoLabel = "Elija el bombero";
-
-    private void HandleCheckboxChange(bool value, string checkboxName)
-    {
-        if (checkboxName == "Elija el bombero" && value)
+        get
         {
-            selectMovil = false; // Desactivar el otro checkbox
-            selectBombero = true; // Activar el checkbox actual
-        }
-        else if (checkboxName == "Elija el móvil" && value)
-        {
-            selectBombero = false; // Desactivar el otro checkbox
-            selectMovil = true; // Activar el checkbox actual
+            if (string.IsNullOrWhiteSpace(_busqueda))
+                return _comunicaciones;
+
+            var texto = _busqueda.Trim().ToLower();
+
+            return _comunicaciones.Where(c =>
+                c.NroEquipo.ToLower().Contains(texto) ||
+                (c.NroSerie?.ToLower().Contains(texto) ?? false) ||
+                (c.BomberoApellidoYNombre?.ToLower().Contains(texto) ?? false));
         }
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
     {
-        await Init();
-        filteredComunicaciones = ComunicacionesViewModel;
-        //Filtro del discriminador, le asigno un valor de un enum a cada numero discriminador
-        DiscriminadorFilter = new TableFilter<TipoEstadoHandie>[Enum.GetValues(typeof(TipoEstadoHandie)).Length];
-        int i = 0;
-        foreach (TipoEstadoHandie value in Enum.GetValues(typeof(TipoEstadoHandie)))
-        {
-            DiscriminadorFilter[i] = new() { Text = Enum.GetName(typeof(TipoEstadoHandie), value), Value = value };
-            i++;
-        }
-    }
-
-    private async Task Init()
-    {
-        ComunicacionVM = new();
-        BomberoVM = new();
-        Context = DbFactory.CreateDbContext();
-        await CargarBomberoViewModel();
-        await CargarMovilViewModel();
-        await CargarComunicacionVM();
-    }
-
-
-    public async Task CargarComunicacionVM()
-    {
-        int contador = 0;
-        ComunicacionesViewModel.Clear();
-        var bomberos = await Context.Bomberos.ToArrayAsync();
-        var moviles = await Context.Moviles.ToArrayAsync();
-        var comunicacionesDB = await Context.Comunicacion.ToListAsync();
-
-        foreach (Comunicacion c in comunicacionesDB)
-        {
-            ComunicacionViewModel comunicacion = new()
-            {
-                NroEquipo = c.NroEquipo,
-                Marca = c.Marca,
-                Modelo = c.Modelo,
-                NroSerie = c.NroSerie,
-                Nombre = c.Bombero?.Usuario.Nombre,
-                Apellido = c.Bombero?.Usuario.Apellido,
-                NumeroMovil = c.Movil?.NumeroMovil,
-                NroLegajo = c.Bombero?.NumeroLegajo,
-                Estado = c.Estado
-            };
-            ComunicacionesViewModel.Add(comunicacion);
-        }
-
-    }
-
-    public async Task CargarBomberoViewModel()
-    {
-        BomberosViewModel = new();
-        var bomberos = await Context.Bomberos.Where(b => b.EquipoId == null).ToArrayAsync();
-
-        foreach (Bombero b in bomberos)
-        {
-            BomberoViewModel bomberoVM = new()
-            {
-                Nombre = b.Usuario.Nombre,
-                Apellido = b.Usuario.Apellido,
-                NumeroLegajo = b.NumeroLegajo,
-                EquipoId = b.EquipoId,
-            };
-            BomberosViewModel.Add(bomberoVM);
-        }
-    }
-
-    public async Task CargarMovilViewModel()
-    {
-        MovilesViewModel = new();
-        var moviles = await Context.Moviles.Where(b => b.EquipoId == null).ToArrayAsync();
-
-        foreach (Movil m in moviles)
-        {
-            MovilViewModel movilVM = new()
-            {
-                NumeroMovil = m.NumeroMovil,
-                HandieMovil = m.HandieMovil
-            };
-            MovilesViewModel.Add(movilVM);
-        }
-    }
-
-    void OnRowClick(RowData<ComunicacionViewModel> row)
-    {
-        ShowModalEditar(row.Data.NroEquipo);
-    }
-
-    private async Task HandleKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            this.Search(new ChangeEventArgs { Value = searchString }); // Call the search method when the Enter key is pressed
-        }
-    }
-
-    private void Search(ChangeEventArgs e)
-    {
-        searchString = e.Value?.ToString()?.Trim()?.ToLower() ?? "";
-        filteredComunicaciones = ComunicacionesViewModel?
-            .Where(c =>
-                string.IsNullOrWhiteSpace(searchString) ||
-                (c.NroEquipo?.ToLower() ?? "").Contains(searchString) ||
-                (c.NroSerie?.ToLower() ?? "").Contains(searchString) ||
-                (c.Apellido?.ToLower() ?? "").Contains(searchString)
-            )
-            .ToList();
-    }
-
-    public void RemoveSelection(string NroEquipoBorrar)
-    {
-        var selected = selectedRows.Where(x => x.NroEquipo != NroEquipoBorrar);
-        selectedRows = selected;
-    }
-
-    private async Task Delete(string NroEquipoBorrar)
-    {
+        _cargando = true;
         try
         {
-            Comunicacion? comunicacion = await Context.Comunicacion.FirstOrDefaultAsync(c => c.NroEquipo == NroEquipoBorrar);
-            Context.Remove(comunicacion);
-            await Context.SaveChangesAsync();
-
-            // Actualiza ComunicacionesViewModel sin el handie borrado
-            ComunicacionesViewModel = ComunicacionesViewModel.Where(x => x.NroEquipo != NroEquipoBorrar).ToList();
-
-            // Actualiza la lista filtrada utilizada como origen de datos de la tabla
-            filteredComunicaciones = ComunicacionesViewModel;
-
-            // Forzar una actualización de la interfaz de usuario
-            await Init();
-            StateHasChanged();
-
-            await message.SuccessAsync("Handie eliminado correctamente.");
+            _comunicaciones = await ComunicacionService.ObtenerTodasAsync();
         }
         catch (Exception ex)
         {
-            await Init();
-            StateHasChanged();
-            if (ex.InnerException != null)
-                await message.ErrorAsync(ex.InnerException.Message, 5);
-            else
-                await message.ErrorAsync(ex.Message, 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los equipos de comunicación");
+        }
+        finally
+        {
+            _cargando = false;
         }
     }
 
-    private async Task Desasignar(string NroEquipoDesasignar)
+    private static string ClaseDelEstado(TipoEstadoHandie estado) => estado switch
     {
+        TipoEstadoHandie.Activo => "abm-badge--aprobado",
+        TipoEstadoHandie.Stock => "abm-badge--proceso",
+        TipoEstadoHandie.Reparacion => "abm-badge--alerta",
+        _ => "abm-badge--rechazado",
+    };
+
+    private void AbrirAlta()
+    {
+        _idEnEdicion = null;
+        _formularioAbierto = true;
+    }
+
+    private void AbrirEdicion(int id)
+    {
+        _idEnEdicion = id;
+        _formularioAbierto = true;
+    }
+
+    private void CerrarFormulario()
+    {
+        _formularioAbierto = false;
+        _idEnEdicion = null;
+    }
+
+    private async Task AlTerminarAsync()
+    {
+        CerrarFormulario();
+        await CargarAsync();
+    }
+
+    private async Task EliminarAsync(int id)
+    {
+        if (_procesando)
+            return;
+        _procesando = true;
+
         try
         {
-            Bombero? bombero = await Context.Bomberos
-                .Include(b => b.Handie)
-                .Where(x => x.Handie.NroEquipo == NroEquipoDesasignar)
-                .SingleOrDefaultAsync();
-            Movil? movil = await Context.Moviles
-                .Include(b => b.HandieMovil)
-                .Where(x => x.HandieMovil.NroEquipo == NroEquipoDesasignar)
-                .SingleOrDefaultAsync();
-
-            if (bombero != null)
-            {
-                bombero.Handie = null;
-                await Context.SaveChangesAsync();
-                await Init();
-                StateHasChanged();
-                await message.SuccessAsync("Bombero desasignado correctamente.");
-            }
-            else if (movil != null)
-            {
-                movil.HandieMovil = null;
-                await Context.SaveChangesAsync();
-            }
-            // Vuelve a cargar los datos de la tabla
-            await Init();
-
-            // Forza una actualización de la interfaz de usuario
-            StateHasChanged();
-
-            await message.SuccessAsync("Móvil desasignado correctamente.");
+            var resultado = await ComunicacionService.EliminarAsync(id);
+            await CargarAsync();
+            Mensajes.Mostrar(resultado, "Handie eliminado.");
         }
         catch (Exception ex)
         {
-            await Init();
-            StateHasChanged();
-            if (ex.InnerException != null)
-                await message.ErrorAsync(ex.InnerException.Message, 5);
-            else
-                await message.ErrorAsync(ex.Message, 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo eliminar el equipo de comunicación");
+        }
+        finally
+        {
+            _procesando = false;
         }
     }
 
-    private async void EditarHandie(string NroEquipoEdit)
+    private async Task DesasignarAsync(int id)
     {
+        if (_procesando)
+            return;
+        _procesando = true;
+
         try
         {
-            Comunicacion? comunicacion = await Context.Comunicacion.SingleOrDefaultAsync(b => b.NroEquipo == NroEquipoEdit);
-
-            // Antes de hacer cualquier cambio, verifica si el tipo ha cambiado
-            if (selectBombero && comunicacion.Movil != null)
-            {
-                // Si se cambió de móvil a bombero, desvincula el móvil
-                comunicacion.Movil = null;
-            }
-            else if (selectMovil && comunicacion.Bombero != null)
-            {
-                // Si se cambió de bombero a móvil, desvincula el bombero
-                comunicacion.Bombero = null;
-            }
-
-            if (selectBombero)
-            {
-                Bombero? bombero = await Context.Bomberos.SingleOrDefaultAsync(b => b.NumeroLegajo == ComunicacionVM.NroLegajo);
-                comunicacion.Bombero = bombero;
-            }
-            else if (selectMovil)
-            {
-                Movil? movil = await Context.Moviles.SingleOrDefaultAsync(b => b.NumeroMovil == ComunicacionVM.NumeroMovil);
-                comunicacion.Movil = movil;
-            }
-
-            comunicacion.NroEquipo = ComunicacionVM.NroEquipo;
-            comunicacion.Modelo = ComunicacionVM.Modelo;
-            comunicacion.Marca = ComunicacionVM.Marca;
-            comunicacion.NroSerie = ComunicacionVM.NroSerie;
-            comunicacion.Estado = ComunicacionVM.Estado;
-
-            await Context.SaveChangesAsync();
-            StateHasChanged();
-            await message.SuccessAsync("Handie editado correctamente.");
+            var resultado = await ComunicacionService.DesasignarAsync(id);
+            await CargarAsync();
+            Mensajes.Mostrar(resultado, "Handie desasignado.");
         }
         catch (Exception ex)
         {
-            StateHasChanged();
-            if (ex.InnerException != null)
-                await message.ErrorAsync(ex.InnerException.Message, 5);
-            else
-                await message.ErrorAsync(ex.Message, 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo desasignar el equipo de comunicación");
         }
-    }
-
-    string NroEquipoEdit;
-    private void ShowModalEditar(string NroEquipo)
-    {
-        NroEquipoEdit = NroEquipo;
-        GetComunicacionViewModel(NroEquipo);
-        _visible = true;
-    }
-    private void OnFinishFailed(EditContext editContext)
-    {
-        Console.WriteLine($"Failed:{JsonSerializer.Serialize(ComunicacionVM)}");
-    }
-
-    bool loading = false;
-
-    void toggle(bool value) => loading = value;
-
-    bool _visible = false;
-    bool _visibleAgregar = false;
-
-
-    private void ShowModalAgregar()
-    {
-        _visibleAgregar = true;
-    }
-    private void HandleCancel(MouseEventArgs e)
-    {
-        Console.WriteLine("e");
-        _visible = false;
-    }
-
-
-    private async Task OnFinishAdd()
-    {
-        _visibleAgregar = false;
-        await Init();
-        StateHasChanged();
-    }
-
-    public void HandleCancelAgregar(MouseEventArgs e)
-    {
-        Console.WriteLine(e);
-        _visibleAgregar = false;
-    }
-
-    private Form<ComunicacionViewModel> _form;
-
-    // Guardado de la edición: antes vivía en el OnOk nativo del Modal
-    // (HandleOk); ahora lo dispara el submit del Form.
-    private void OnFinish(EditContext editContext)
-    {
-        EditarHandie(NroEquipoEdit);
-        _visible = false;
-    }
-
-    private void NevigateToYourUrl()
-    {
-        navigationManager.NavigateTo($"/Comunicacion", true);
-    }
-
-    private async void GetComunicacionViewModel(string NroEquipo)
-    {
-        ComunicacionVM = ComunicacionesViewModel.Single(c => c.NroEquipo == NroEquipo);
-        StateHasChanged();
-    }//Se obtienen los valores de la base de datos al view model
-
-    private void Cancel()
-    {
-        message.Error("Operación cancelada.");
+        finally
+        {
+            _procesando = false;
+        }
     }
 }
