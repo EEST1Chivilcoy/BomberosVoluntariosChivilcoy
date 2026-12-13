@@ -55,6 +55,10 @@ de nada de la interfaz ni entregarle entidades de EF.
     (`CategoriaParaMostrar => Categoria.GetDisplayName()`), así la pantalla no arma un ViewModel.
   - **Lecturas:** una lista devuelve la lista, sin `Resultado`. Una lectura por id devuelve
     `Resultado<T>`, con `NoEncontrado` si no existe.
+  - **Consultas sobre un record:** un `OrderBy`, `Where` o `Select` encadenado después de
+    proyectar a un `record` posicional (`new XParaLista(...)`) no se traduce a SQL y falla recién
+    al ejecutar: ordená y filtrá antes de proyectar, o proyectá con inicializador de
+    propiedades. La compilación no lo detecta, así que cada consulta nueva se prueba una vez.
 - **Un contexto por operación.** El servicio inyecta `IDbContextFactory<BomberosDbContext>` y
   crea el contexto en cada método (`await using var context = await
   _fabrica.CreateDbContextAsync()`). En Blazor Server el contexto scoped se comparte entre todos
@@ -100,8 +104,7 @@ de nada de la interfaz ni entregarle entidades de EF.
   error de programación) llega como excepción. La pantalla envuelve cada llamada al servicio en
   `try`/`catch` y avisa con `Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la parte")`
   (`MensajesDeResultado`, con `@inject ILogger<Componente> Logger`): la persona ve un texto fijo
-  y el detalle queda en el registro. Los servicios sin migrar avisan sus reglas de negocio con
-  excepciones, así que cada sesión pasa sus pantallas a este aviso al llevar el módulo al patrón.
+  y el detalle queda en el registro. Cada `catch` de una pantalla del patrón usa este aviso.
 - **Envío del formulario.** El botón de guardar no se deshabilita con `IsModified`: el campo de
   texto marca el cambio recién al perder el foco, así que el primer clic después de tipear y la
   tecla Enter no hacían nada. El doble envío se frena con una bandera (`guardando`) en la
@@ -187,7 +190,11 @@ no lo usa.
 4. **Abrir en el navegador `http://<nombre>.localhost:<puerto>`, nunca `http://localhost`.** Las
    cookies no distinguen puertos: con `localhost`, ingresar en una instancia cierra la sesión de
    la otra. Con un subdominio de `localhost` cada instancia tiene su cookie (probado con dos
-   instancias a la vez). Se ingresa como siempre en desarrollo (ver "Otros detalles").
+   instancias a la vez). Se ingresa como siempre en desarrollo (ver "Otros detalles"). Para
+   probar con dos personas a la vez en la misma instancia, la segunda entra por
+   `http://b.<nombre>.localhost:<puerto>`: cada subdominio guarda su propia sesión.
+   `.\scripts\sesion.ps1 sql <nombre> "<consulta>"` consulta la copia, para comprobar lo que
+   se guardó o armar un escenario.
 5. **Esquema sin cambios:** `.\scripts\sesion.ps1 pendientes <nombre>`.
 6. **Al terminar:** detener la app que levantaste y `.\scripts\sesion.ps1 borrar <nombre>`.
 

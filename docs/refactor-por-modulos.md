@@ -65,6 +65,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
   ```
 
 - **Autoría de los pagos:** agregar a `PagoSocio` una columna que apunte al usuario que aprueba o rechaza, y llenarla desde `IUsuarioActual`. El registro arranca completo desde ese momento. Es el único cambio de este plan sobre autoría: la auditoría general del sistema queda para un plan aparte.
+- **SQL escrito a mano:** `IncidenteService.BloquearIncidenteAsync` nombra la tabla `Incidentes` y las columnas `Estado` e `Id` en un `SELECT ... FOR UPDATE`. Un renombre de cualquiera de ellas tiene que cambiarlo también.
 - **Enums: no se tocan.** `TipoDotaciones`, `Apercebimiento` y las conversiones de enum quedan fuera de este plan. Si algún día se migra a PostgreSQL, se guardan como entero con un número fijo en cada valor.
 
 ## 3. Módulos: distancia al patrón y tamaño
@@ -236,7 +237,7 @@ Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven
 El proyecto no tiene tests. Cada sesión cierra con estos pasos:
 
 1. Compilar con `dotnet build`, sin advertencias nuevas.
-2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` ni `ex.Message` (`_Imports.razor` les da a todos los `using` de EF y de `FireForce.Data`, así que buscar solo el `using` no alcanza); en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client`, salvo `IUsuarioActual`.
+2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` (`_Imports.razor` les da a todos los `using` de EF y de `FireForce.Data`, así que buscar solo el `using` no alcanza); cada `catch` de una pantalla usa `ErrorInesperado`; en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client`, salvo `IUsuarioActual`.
 3. Probar el módulo de punta a punta en el navegador integrado, con la app en el puerto de la sesión y contra su copia de `bomberos2`: un alta, una edición, un envío inválido que frene el formulario y otro que frene el servicio. Corregir los errores que salgan, incluidos los de la sección 6 que correspondan al módulo.
 4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core` (`.\scripts\sesion.ps1 pendientes <nombre>` lo corre contra la copia de la sesión).
 5. Pedir una revisión adversarial del diff antes del PR a Gemini 4 Neon (High), con el conector Gemini Sidekick (`gemini-4-neon-high`), en modo de solo lectura. El encargo lleva el diff y los requisitos con su texto original, porque Gemini no ve la conversación. Reproducir cada hallazgo antes de corregirlo.
