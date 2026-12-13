@@ -128,7 +128,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public bool Trasvase { get; set; }
         public bool OtraAccionesMateriales { get; set; }
 
-        [Required]
+        [StringLength(255)]
         public string? DetallesAccionesMateriales { get; set; }
 
         [Required(ErrorMessage = "Elegí la evacuación.")]
@@ -139,7 +139,7 @@ namespace FireForce.Shared.DTOs.Salidas
         public bool SinAccion { get; set; }
         public bool OtraAccionesPersonas { get; set; }
 
-        [Required]
+        [StringLength(255)]
         public string? DetallesAccionesPersonas { get; set; }
 
         [Required(ErrorMessage = "Elegí la superficie.")]
@@ -267,7 +267,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [EnumDataType(typeof(TipoIncendioEstablecimientoPublico))]
         public TipoIncendioEstablecimientoPublico? EstablecimientoPublico { get; set; }
 
-        [Required, StringLength(255)]
+        [StringLength(255)]
         public string? NombreEstablecimiento { get; set; }
 
         [StringLength(255)]

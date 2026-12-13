@@ -104,7 +104,7 @@ namespace FireForce.Data
         public DbSet<ServicioEspecialColocacionDriza> ServicioEspecialColocacionDriza { get; set; }
         public DbSet<ServicioEspecialSuministroAgua> ServicioEspecialSuministroAgua { get; set; }
         public DbSet<ServicioEspecialFalsaAlarma> ServicioEspecialFalsaAlarma { get; set; }
-        public DbSet<ServicioEspecialColaboraciónFuerzasSeguridad> ServicioEspecialColaboraciónFuerzasSeguridad { get; set; }
+        public DbSet<ServicioEspecialColaboracionFuerzasSeguridad> ServicioEspecialColaboracionFuerzasSeguridad { get; set; }
         public DbSet<MovilSalida> MovilesSalida { get; set; }
         public DbSet<BomberoSalida> BomberosSalida { get; set; }
         public DbSet<AnimalSalida> AnimalesSalida { get; set; }
@@ -547,7 +547,7 @@ namespace FireForce.Data
                 .HasValue<ServicioEspecialSuministroAgua>(TipoDeEmergencia.ServicioEspecialSuministroAgua)
                 .HasValue<ServicioEspecialFalsaAlarma>(TipoDeEmergencia.ServicioEspecialFalsaAlarma)
                 .HasValue<ServicioEspecialRetiradoDeObito>(TipoDeEmergencia.ServicioEspecialRetiradoDeObito)
-                .HasValue<ServicioEspecialColaboraciónFuerzasSeguridad>(TipoDeEmergencia.ServicioEspecialColaboracionFuerzasSeguridad);
+                .HasValue<ServicioEspecialColaboracionFuerzasSeguridad>(TipoDeEmergencia.ServicioEspecialColaboracionFuerzasSeguridad);
 
             modelBuilder.Entity<Vehiculo>()
                 .HasDiscriminator(v => v.Discriminador)

@@ -2,7 +2,7 @@
 
 namespace FireForce.Data.Models.Salidas.Planillas.Servicios
 {
-    public class ServicioEspecialColaboraciónFuerzasSeguridad : ServicioEspecial
+    public class ServicioEspecialColaboracionFuerzasSeguridad : ServicioEspecial
     {
         [StringLength(255)]
         public string? DetallesColaboFuerzasSeguridad { get; set; }

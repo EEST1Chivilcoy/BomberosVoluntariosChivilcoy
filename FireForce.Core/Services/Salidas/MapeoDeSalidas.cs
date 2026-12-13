@@ -54,18 +54,18 @@ namespace FireForce.Core.Services.Salidas
                     NivelDeCapacitacion = d.NivelDeCapacitacion,
                     TipoCapacitacion = d.TipoCapacitacion,
                     DiaHora = d.DiaHora ?? DateTime.MinValue,
-                    TipoCapacitacionOtra = d.TipoCapacitacionOtra!,
-                    NivelDeCapacitacionOtro = d.NivelDeCapacitacionOtro!
+                    TipoCapacitacionOtra = d.TipoCapacitacionOtra,
+                    NivelDeCapacitacionOtro = d.NivelDeCapacitacionOtro
                 },
                 DatosDeServicioEspecialColocacionDriza d => new ServicioEspecialColocacionDriza
                 {
-                    NombreEstablecimiento = d.NombreEstablecimiento!,
-                    Detalles = d.Detalles!
+                    NombreEstablecimiento = d.NombreEstablecimiento,
+                    Detalles = d.Detalles
                 },
                 DatosDeServicioEspecialSuministroAgua => new ServicioEspecialSuministroAgua(),
                 DatosDeServicioEspecialFalsaAlarma => new ServicioEspecialFalsaAlarma(),
                 DatosDeServicioEspecialRetiradoDeObito => new ServicioEspecialRetiradoDeObito(),
-                DatosDeServicioEspecialColaboracionFuerzasSeguridad d => new ServicioEspecialColaboraciónFuerzasSeguridad
+                DatosDeServicioEspecialColaboracionFuerzasSeguridad d => new ServicioEspecialColaboracionFuerzasSeguridad
                 {
                     DetallesColaboFuerzasSeguridad = d.DetallesColaboFuerzasSeguridad
                 },
@@ -88,13 +88,13 @@ namespace FireForce.Core.Services.Salidas
             Neutralizacion = d.Neutralizacion,
             Trasvase = d.Trasvase,
             OtraAccionesMateriales = d.OtraAccionesMateriales,
-            DetallesAccionesMateriales = d.DetallesAccionesMateriales!,
+            DetallesAccionesMateriales = d.DetallesAccionesMateriales,
             Evacuacion = d.Evacuacion!.Value,
             Descontaminacion = d.Descontaminacion,
             Confinamiento = d.Confinamiento,
             SinAccion = d.SinAccion,
             OtraAccionesPersonas = d.OtraAccionesPersonas,
-            DetallesAccionesPersonas = d.DetallesAccionesPersonas!,
+            DetallesAccionesPersonas = d.DetallesAccionesPersonas,
             TipoSuperficie = d.TipoSuperficie!.Value,
             CantidadAfectadaMaterialPeligroso = d.Cantidad!.Value,
             TipoSituacion = d.TipoSituacion!.Value
@@ -297,7 +297,7 @@ namespace FireForce.Core.Services.Salidas
                 ServicioEspecialSuministroAgua => new DatosDeServicioEspecialSuministroAgua { Tipo = ServicioEspecialTipo.SuministroAgua },
                 ServicioEspecialFalsaAlarma => new DatosDeServicioEspecialFalsaAlarma { Tipo = ServicioEspecialTipo.FalsaAlarma },
                 ServicioEspecialRetiradoDeObito => new DatosDeServicioEspecialRetiradoDeObito { Tipo = ServicioEspecialTipo.RetiradoDeObito },
-                ServicioEspecialColaboraciónFuerzasSeguridad s => new DatosDeServicioEspecialColaboracionFuerzasSeguridad
+                ServicioEspecialColaboracionFuerzasSeguridad s => new DatosDeServicioEspecialColaboracionFuerzasSeguridad
                 {
                     Tipo = ServicioEspecialTipo.ColaboracionFuerzasSeguridad,
                     DetallesColaboFuerzasSeguridad = s.DetallesColaboFuerzasSeguridad
