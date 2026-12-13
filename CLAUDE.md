@@ -350,6 +350,14 @@ en `BomberosDbContext.OnModelCreating`. Jerarquías principales:
   `DropTable` + `CreateTable`**, que pierde los datos. Revisá siempre la migración generada: si
   aparece eso, hay que reescribirla con `RenameTable` y `RenameColumn`.
 
+Dos más, de MySQL, vistas en la tanda de esquema:
+
+- **Una migración no es una transacción.** Si falla a mitad de camino, lo anterior queda
+  aplicado y la migración no figura en el historial, así que al reintentar repite todo. Dejá en
+  cada migración un solo paso que pueda fallar por los datos (un índice único, por ejemplo).
+- **MySQL no deja borrar el índice que usa una clave foránea**, y EF genera el `DropIndex` sin
+  quitarla. Si una migración cambia ese índice, quitá antes la clave y volvé a ponerla después.
+
 ### Convenciones de enums
 
 - Los enums se persisten como **int** (`HasConversion<int>()`) o como **string**

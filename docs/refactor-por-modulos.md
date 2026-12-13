@@ -27,6 +27,8 @@ Los dos pilotos comparten únicamente las líneas de registro de `Program.cs`, a
 
 El piloto y el orden de las tandas están aprobados. La migración a PostgreSQL queda fuera de este plan.
 
+**Tanda 6 cerrada.** Una migración por cambio, todas probadas sobre una copia local del backup, con datos sembrados en cada tabla tocada y comparados antes y después: renombres de columnas mal escritas (`NombresBienEscritos`), tres índices únicos (uno por migración), la autoría de los pagos (`AutorDeLaResolucionDelPago`) y los vehículos afectados con su salida (`SalidaDeLosVehiculosAfectados` y `UnSoloEnlaceEntreVehiculoYSeguro`). Los servicios especiales que no se podían guardar no necesitaron migración: las columnas ya admitían vacío y lo que frenaba era el `[Required]` de las entidades. Quedan afuera, para que decida el responsable del proyecto: los nombres de tabla en singular (`Comunicacion`, `Imagen`, `Seguro`, `Vehiculo`, `PagoSocio`), las abreviaturas (`DetallesColaboFuerzasSeguridad`, `NroEquipo`, `FechaUltCambioBateria`) y los enums.
+
 **Tanda 5 cerrada.** Todos los módulos cumplen el patrón. Se borraron los servicios anteriores sin llamadores, `ValidationHelper.Validar`, los ViewModels y mappers que quedaban en `FireForce.Client/Data` y los `using` de EF de `_Imports.razor`; `IUsuarioActual`, `IUsuarioService` e `IImagenService` están en `FireForce.Shared`, y Usuarios devuelve el `Resultado` común. Los paquetes se actualizaron (Microsoft.Identity.Web 4.19.0, y MySqlConnector y Microsoft.Bcl.Cryptography fijados en versiones más nuevas). Lo que sigue es la tanda 6, de esquema.
 
 **Tanda 1 cerrada.** Los dos pilotos e Incidentes cumplen el patrón. Lo que se aprendió (nombres de DTO, `EnumDataType`, reglas entre campos, errores inesperados en la pantalla, valores que no se repiten, concurrencia) está en "Patrón de un módulo" de `CLAUDE.md`, que es lo que lee cada sesión.
@@ -261,6 +263,8 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
 - **Equipos autónomos:** ¿un equipo dado de baja puede volver a moverse? Mientras tanto, se permite cualquier movimiento salvo desde prueba hidráulica, que solo admite la baja o la vuelta al stock, como antes.
 - **Equipos autónomos:** ¿el número de serie se puede repetir? Mientras tanto, no se controla.
+- **Salidas:** ¿la falsa alarma, el retirado de óbito, el suministro de agua y la colocación de driza piden datos propios (los detalles, el establecimiento, el lugar)? ¿Los detalles de "otra" acción en materiales peligrosos y los "otro" de capacitación son obligatorios cuando se elige esa opción? Mientras tanto, todos son opcionales y el formulario no los pide en esos cuatro servicios.
+- **Depósito:** el código de un material nuevo se genera con su número, y uno editado a mano puede coincidir con el que toca. ¿Se renumera, se saltea o se prohíbe editar el código con ese formato? Mientras tanto, el alta avisa y no guarda; la siguiente genera otro código.
 - **Sitio público:** ¿los aspirantes se muestran también en la pestaña Cuerpo activo, además de en la suya? Hoy aparecen en las dos, y el número de cada pestaña los cuenta dos veces. Mientras tanto, queda así.
 
 ### 6.2 Fuera de este plan
