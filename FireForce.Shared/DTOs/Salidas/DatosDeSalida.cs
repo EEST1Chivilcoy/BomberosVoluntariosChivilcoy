@@ -108,6 +108,7 @@ namespace FireForce.Shared.DTOs.Salidas
 
         public List<DepartamentoDeSalida> Departamentos { get; set; } = new();
 
+        [Required(ErrorMessage = "Elegí el tipo de zona.")]
         public TipoZona? TipoZona { get; set; }
 
         [StringLength(255, ErrorMessage = "El nombre no puede superar los 255 caracteres.")]

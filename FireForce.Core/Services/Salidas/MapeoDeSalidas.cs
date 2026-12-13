@@ -1,3 +1,4 @@
+using FireForce.Data.Models.Personas;
 using FireForce.Data.Models.Salidas.Componentes;
 using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Data.Models.Salidas.Planillas.Incendios;
@@ -129,8 +130,10 @@ namespace FireForce.Core.Services.Salidas
             destino.HoraLlegada = origen.HoraLLegada;
             destino.Descripcion = origen.Descripcion!;
             destino.Direccion = origen.Direccion;
-            destino.PisoNumero = origen.PisoNumero;
-            destino.Depto = origen.Depto;
+            // La salida guarda un solo piso y departamento: el primero de la lista del formulario.
+            var departamento = origen.Departamentos.FirstOrDefault();
+            destino.PisoNumero = departamento is null ? origen.PisoNumero : departamento.PisoNumero;
+            destino.Depto = departamento is null ? origen.Depto : departamento.Depto;
             destino.TipoZona = origen.TipoZona!.Value;
             destino.Latitud = origen.Latitud;
             destino.Longitud = origen.Longitud;
@@ -141,6 +144,10 @@ namespace FireForce.Core.Services.Salidas
             destino.TipoServicio = origen.TipoServicio!.Value;
             destino.EncargadoId = origen.BomberoEncargadoId;
             destino.QuienLlenoId = origen.BomberoPlanillaId;
+            // El receptor se guarda como "Apellido, Nombre", que es como se lee al editar.
+            destino.NombreYApellidoReceptor = string.IsNullOrWhiteSpace(origen.ApellidoReceptor) && string.IsNullOrWhiteSpace(origen.NombreReceptor)
+                ? null
+                : $"{origen.ApellidoReceptor?.Trim()}, {origen.NombreReceptor?.Trim()}";
 
             destino.Animales = origen.AnimalesDamnificados.Select(a => new AnimalSalida
             {
@@ -186,6 +193,31 @@ namespace FireForce.Core.Services.Salidas
                 EncargadoApellidoyNombre = f.EncargadoApellidoyNombre!,
                 NumeroUnidad = f.NumeroUnidad!
             }).ToList();
+
+            // Un damnificado atendido por una fuerza apunta a la fila de esa fuerza en la salida.
+            destino.Damnificados = origen.Damnificados.Select(d => new DamnificadoSalida
+            {
+                DamnificadoSalidaId = d.Id,
+                Nombre = d.Nombre,
+                Apellido = d.Apellido,
+                Documento = int.TryParse(d.Dni?.Trim(), out var documento) ? documento : null,
+                Sexo = d.Sexo,
+                LugarNacimiento = d.LugarDeNacimiento,
+                Edad = d.Edad,
+                Estado = d.Estado,
+                Destino = d.Destino,
+                FuerzaInterviniente = FilaDeLaFuerza(origen, destino, d.FuerzaInterviniente)
+            }).ToList();
+        }
+
+        private static FuerzaIntervinienteSalida? FilaDeLaFuerza(DatosDeSalida origen, Salida destino, FuerzaEnSalida? fuerza)
+        {
+            if (fuerza is null)
+                return null;
+            var indice = origen.FuerzasIntervinientes.IndexOf(fuerza);
+            if (indice < 0)
+                indice = origen.FuerzasIntervinientes.FindIndex(f => f.FuerzaIntervinienteId == fuerza.FuerzaIntervinienteId && f.NumeroUnidad == fuerza.NumeroUnidad);
+            return indice < 0 ? null : destino.FuerzasIntervinientes[indice];
         }
 
         /// <summary>Los datos de una salida para el formulario, en la clase de su tipo de emergencia.</summary>
@@ -318,6 +350,53 @@ namespace FireForce.Core.Services.Salidas
             datos.NombreReceptor = salida.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).LastOrDefault()?.Trim();
             datos.ApellidoReceptor = salida.NombreYApellidoReceptor?.Split(new[] { ',' }, 2).FirstOrDefault()?.Trim();
             datos.TipoServicio = salida.TipoServicio;
+            datos.BomberoEncargadoId = salida.EncargadoId;
+            datos.BomberoPlanillaId = salida.QuienLlenoId;
+
+            datos.FuerzasIntervinientes = salida.FuerzasIntervinientes.Select(f => new FuerzaEnSalida
+            {
+                Id = f.Id,
+                FuerzaIntervinienteId = f.FuerzaIntervinienteId,
+                NombreFuerza = f.Fuerzainterviniente?.NombreFuerza,
+                NumeroUnidad = f.NumeroUnidad,
+                EncargadoApellidoyNombre = f.EncargadoApellidoyNombre
+            }).ToList();
+
+            datos.Damnificados = salida.Damnificados.Select((d, i) =>
+            {
+                var fuerza = datos.FuerzasIntervinientes.FirstOrDefault(f => f.Id == d.FuerzaIntervinienteId);
+                return new DamnificadoEnSalida
+                {
+                    Id = d.DamnificadoSalidaId,
+                    Numero = i + 1,
+                    Nombre = d.Nombre,
+                    Apellido = d.Apellido,
+                    Dni = d.Documento?.ToString(),
+                    Sexo = d.Sexo,
+                    LugarDeNacimiento = d.LugarNacimiento,
+                    Edad = d.Edad,
+                    Estado = d.Estado,
+                    Destino = d.Destino,
+                    FuerzaIntervinienteId = fuerza?.Id,
+                    FuerzaInterviniente = fuerza
+                };
+            }).ToList();
+
+            datos.AnimalesDamnificados = salida.Animales.Select((a, i) => new AnimalEnSalida
+            {
+                Id = a.AnimalSalidaId,
+                NumeroOrden = i + 1,
+                Tipo = a.Tipo,
+                TipoOtro = a.TipoOtro,
+                Estado = a.Estado,
+                Cantidad = a.Cantidad,
+                Nombre = a.Nombre,
+                Observaciones = a.Observaciones,
+                NombreResponsable = a.NombreResponsable,
+                ApellidoResponsable = a.ApellidoResponsable,
+                DniResponsable = a.DocumentoResponsable,
+                SeConoceResponsable = !string.IsNullOrEmpty($"{a.NombreResponsable}{a.ApellidoResponsable}{a.DocumentoResponsable}")
+            }).ToList();
 
             datos.CuerpoParticipante = salida.CuerpoParticipante.Select(b => new BomberoEnSalida
             {

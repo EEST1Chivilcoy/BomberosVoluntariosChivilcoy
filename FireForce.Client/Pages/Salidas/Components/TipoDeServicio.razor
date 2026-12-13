@@ -64,6 +64,28 @@
         }
 
         @* --- MATERIALES PELIGROSOS --- *@
+        @* --- RESCATES --- (rescatado del PR 312) *@
+        @if (Model is DatosDeRescate)
+        {
+            <div class="ts-block">
+                <div class="ts-section-title">Datos del Rescate</div>
+
+                @if (Model is DatosDeRescatePersona rescatePersonaView)
+                {
+                    <FormItem Label="Lugar de donde se rescató a la persona" Required>
+                        <EnumSelect TEnum="TipoLugarRescatePersona?" @bind-Value="@rescatePersonaView.TipoRescatePersona" />
+                    </FormItem>
+                }
+
+                @if (Model is DatosDeRescateAnimal rescateAnimalView)
+                {
+                    <FormItem Label="Lugar de donde se rescató al animal" Required>
+                        <EnumSelect TEnum="TipoLugarRescateAnimal?" @bind-Value="@rescateAnimalView.TipoRescateAnimal" />
+                    </FormItem>
+                }
+            </div>
+        }
+
         @if (Model is DatosDeMaterialPeligroso matpelView)
         {
             <div class="ts-block">

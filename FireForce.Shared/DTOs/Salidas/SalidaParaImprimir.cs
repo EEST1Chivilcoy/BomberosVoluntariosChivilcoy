@@ -52,7 +52,7 @@ namespace FireForce.Shared.DTOs.Salidas
 
         public string Confecciono => ApellidoConfecciono + ", " + NombreConfecciono;
 
-        public string GraduadoCargo => ApellidoConfecciono + ", " + GraduadoNombre;
+        public string GraduadoCargo => GraduadoApellido + ", " + GraduadoNombre;
 
         public string? SuperficieTotal =>
             string.IsNullOrEmpty(CantidadDeSuperficie) || string.IsNullOrEmpty(UnidadDeSuperficie)

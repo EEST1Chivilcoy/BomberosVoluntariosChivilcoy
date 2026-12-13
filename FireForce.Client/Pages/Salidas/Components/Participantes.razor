@@ -61,7 +61,7 @@
                 {
                     <AntDesign.Col Span="24">
                         <FormItem Label="Ingrese el bombero receptor">
-                            <Select Value="@Model.BomberoReceptor"
+                            <Select @bind-Value="@Model.BomberoReceptor"
                                     Placeholder="Seleccione un bombero"
                                     TItemValue="int?"
                                     TItem="BomberoParaSalida"

@@ -70,6 +70,11 @@
                                     </Button>
                                 </SpaceItem>
                                 <SpaceItem>
+                                    <Button OnClick="() => ImprimirSalida(context)">
+                                        <Icon Type="printer" />
+                                    </Button>
+                                </SpaceItem>
+                                <SpaceItem>
                                     <Button Type="@ButtonType.Primary" OnClick="() => VerEditarSalida(context)" Ghost>
                                         <Icon Type="edit" />
                                     </Button>
@@ -230,6 +235,12 @@
             return;
         }
         NavigationManager.NavigateTo(ruta);
+    }
+
+    // Botón rescatado del PR 312: abre la planilla de intervención para imprimir.
+    private void ImprimirSalida(SalidaParaLista salida)
+    {
+        NavigationManager.NavigateTo($"/fire-force/PlanillasIntervencion/Imprimir/{salida.AnioNumeroParte}/{salida.NumeroParte}/{true}", true);
     }
 
     private static ServicioEspecialTipo TipoDeServicioEspecial(TipoDeEmergencia tipo) => tipo switch

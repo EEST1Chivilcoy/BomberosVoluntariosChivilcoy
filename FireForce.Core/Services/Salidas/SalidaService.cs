@@ -5,6 +5,7 @@ using FireForce.Data.Models.Salidas.Componentes;
 using FireForce.Data.Models.Salidas.Planillas;
 using FireForce.Shared.DTOs.Salidas;
 using FireForce.Shared.Enums;
+using FireForce.Shared.Enums.Salidas;
 using FireForce.Shared.Resultados;
 using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
@@ -125,14 +126,16 @@ namespace FireForce.Core.Services.Salidas
                 Fecha = salida.HoraSalida.Date,
                 HoraSalida = salida.HoraSalida.ToString(@"HH\:mm\:ss"),
                 HoraLlegada = salida.HoraLlegada.ToString(@"HH\:mm\:ss"),
-                AvisadoPor = salida.NombreSolicitante + "," + salida.ApellidoSolicitante,
+                AvisadoPor = string.IsNullOrWhiteSpace(salida.NombreSolicitante) && string.IsNullOrWhiteSpace(salida.ApellidoSolicitante)
+                    ? "No se registró solicitante."
+                    : salida.NombreSolicitante + "," + salida.ApellidoSolicitante,
                 NombreConfecciono = quienLleno?.Usuario.Nombre,
                 ApellidoConfecciono = quienLleno?.Usuario.Apellido,
                 ConfeccionoRango = quienLleno?.Grado.ToString(),
                 GraduadoNombre = encargado?.Usuario.Nombre,
                 GraduadoApellido = encargado?.Usuario.Apellido,
-                GraduadoRango = quienLleno?.Grado.ToString(),
-                Recepcionista = salida.NombreYApellidoReceptor ?? "No se registro recepcionista.",
+                GraduadoRango = encargado?.Grado.ToString(),
+                Recepcionista = string.IsNullOrWhiteSpace(salida.NombreYApellidoReceptor?.Trim(' ', ',')) ? "No se registro recepcionista." : salida.NombreYApellidoReceptor,
                 TipoServicio = "" + salida.TipoServicio,
                 Direccion = salida.Direccion ?? "Dirección Desconocida",
                 DetallesSalida = salida.Descripcion,
@@ -160,7 +163,7 @@ namespace FireForce.Core.Services.Salidas
 
         public async Task<Resultado<NumeroDeParte>> AgregarAsync(DatosDeSalida datos)
         {
-            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+            if ((ValidationHelper.ProblemaDeValidacion(datos) ?? DocumentoInvalido(datos)) is { } invalido)
                 return invalido;
 
             Salida salida;
@@ -190,6 +193,7 @@ namespace FireForce.Core.Services.Salidas
 
             if (await ReferenciaInexistenteAsync(context, salida) is { } inexistente)
                 return inexistente;
+            await CompletarReceptorAsync(context, datos, salida);
 
             context.Salidas.Add(salida);
             try
@@ -209,7 +213,7 @@ namespace FireForce.Core.Services.Salidas
 
         public async Task<Resultado<NumeroDeParte>> EditarAsync(int salidaId, DatosDeSalida datos)
         {
-            if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
+            if ((ValidationHelper.ProblemaDeValidacion(datos) ?? DocumentoInvalido(datos)) is { } invalido)
                 return invalido;
 
             Salida nueva;
@@ -243,7 +247,10 @@ namespace FireForce.Core.Services.Salidas
                 return entidadInvalida;
             if (await ReferenciaInexistenteAsync(context, nueva) is { } inexistente)
                 return inexistente;
+            await CompletarReceptorAsync(context, datos, nueva);
 
+            // El seguro no se carga en el formulario: se conserva el que tenga la salida.
+            nueva.SeguroId = existente.SeguroId;
             context.Entry(existente).CurrentValues.SetValues(nueva);
 
             Sincronizar(context, existente.CuerpoParticipante, nueva.CuerpoParticipante, b => b.BomberoSalidaId, (fila, dato) =>
@@ -257,12 +264,57 @@ namespace FireForce.Core.Services.Salidas
                 fila.ChoferId = dato.ChoferId;
                 fila.MovilId = dato.MovilId;
                 fila.KmLlegada = dato.KmLlegada;
+                fila.CargoCombustible = dato.CargoCombustible;
+                fila.NumeroFactura = dato.NumeroFactura;
+                fila.FechaFactura = dato.FechaFactura;
+                fila.TipoConbustible = dato.TipoConbustible;
+                fila.CantidadLitros = dato.CantidadLitros;
+                fila.QuienLleno = dato.QuienLleno;
+                fila.TelefonoQuienLleno = dato.TelefonoQuienLleno;
             });
             Sincronizar(context, existente.FuerzasIntervinientes, nueva.FuerzasIntervinientes, f => f.Id, (fila, dato) =>
             {
                 fila.EncargadoApellidoyNombre = dato.EncargadoApellidoyNombre;
                 fila.NumeroUnidad = dato.NumeroUnidad;
                 fila.FuerzaIntervinienteId = dato.FuerzaIntervinienteId;
+            });
+
+            // Un damnificado de una fuerza que ya estaba apunta a la fila de la base; uno de una
+            // fuerza nueva, a la fila que se acaba de agregar.
+            foreach (var damnificado in nueva.Damnificados)
+            {
+                if (damnificado.FuerzaInterviniente is { Id: not 0 } fuerza)
+                {
+                    damnificado.FuerzaIntervinienteId = fuerza.Id;
+                    damnificado.FuerzaInterviniente = null;
+                }
+            }
+            Sincronizar(context, existente.Damnificados, nueva.Damnificados, d => d.DamnificadoSalidaId, (fila, dato) =>
+            {
+                fila.Nombre = dato.Nombre;
+                fila.Apellido = dato.Apellido;
+                fila.Documento = dato.Documento;
+                fila.Sexo = dato.Sexo;
+                fila.LugarNacimiento = dato.LugarNacimiento;
+                fila.Edad = dato.Edad;
+                fila.Estado = dato.Estado;
+                fila.Destino = dato.Destino;
+                // La navegación y la clave tienen que coincidir: EF ya enlazó la fila con su fuerza.
+                fila.FuerzaInterviniente = dato.FuerzaInterviniente
+                    ?? existente.FuerzasIntervinientes.FirstOrDefault(f => f.Id == dato.FuerzaIntervinienteId && context.Entry(f).State != EntityState.Deleted);
+                fila.FuerzaIntervinienteId = fila.FuerzaInterviniente is { Id: not 0 } enlazada ? enlazada.Id : null;
+            });
+            Sincronizar(context, existente.Animales, nueva.Animales, a => a.AnimalSalidaId, (fila, dato) =>
+            {
+                fila.Tipo = dato.Tipo;
+                fila.TipoOtro = dato.TipoOtro;
+                fila.Estado = dato.Estado;
+                fila.Cantidad = dato.Cantidad;
+                fila.Nombre = dato.Nombre;
+                fila.Observaciones = dato.Observaciones;
+                fila.NombreResponsable = dato.NombreResponsable;
+                fila.ApellidoResponsable = dato.ApellidoResponsable;
+                fila.DocumentoResponsable = dato.DocumentoResponsable;
             });
 
             try
@@ -310,7 +362,9 @@ namespace FireForce.Core.Services.Salidas
             .Include(s => s.Moviles).ThenInclude(m => m.Movil)
             .Include(s => s.CuerpoParticipante).ThenInclude(c => c.Bombero)
             .Include(s => s.CuerpoParticipante).ThenInclude(c => c.MovilAsignado)
-            .Include(s => s.FuerzasIntervinientes).ThenInclude(f => f.Fuerzainterviniente);
+            .Include(s => s.FuerzasIntervinientes).ThenInclude(f => f.Fuerzainterviniente)
+            .Include(s => s.Damnificados)
+            .Include(s => s.Animales);
 
         private static Task<int> UltimoNumeroAsync(BomberosDbContext context, int anio) => context.Salidas
             .Where(s => s.AnioNumeroParte == anio)
@@ -351,6 +405,29 @@ namespace FireForce.Core.Services.Salidas
                     "Una de las fuerzas intervinientes elegidas ya no existe: volvé a elegirla.");
 
             return null;
+        }
+
+        /// <summary>El documento de un damnificado se guarda como número: tiene que serlo.</summary>
+        private static Problema? DocumentoInvalido(DatosDeSalida datos)
+        {
+            var invalido = datos.Damnificados.FirstOrDefault(d => !string.IsNullOrWhiteSpace(d.Dni) && !int.TryParse(d.Dni.Trim(), out _));
+            return invalido is null ? null : Problema.Validacion(new Dictionary<string, string[]>
+            {
+                [nameof(DatosDeSalida.Damnificados)] = new[] { $"El documento del damnificado {invalido.NombreYApellido} tiene que ser un número." }
+            });
+        }
+
+        /// <summary>Si el receptor fue un bombero, se guarda su apellido y nombre.</summary>
+        private static async Task CompletarReceptorAsync(BomberosDbContext context, DatosDeSalida datos, Salida salida)
+        {
+            if (datos.TipoReceptoria != TipoReceptoria.Bombero || datos.BomberoReceptor is not int bomberoId)
+                return;
+            var receptor = await context.Bomberos
+                .Where(b => b.FichaId == bomberoId)
+                .Select(b => b.Usuario.Apellido + ", " + b.Usuario.Nombre)
+                .FirstOrDefaultAsync();
+            if (receptor is not null)
+                salida.NombreYApellidoReceptor = receptor;
         }
 
         private static Problema NoEncontrada() =>

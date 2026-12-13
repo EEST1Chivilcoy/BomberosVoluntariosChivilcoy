@@ -377,6 +377,9 @@
         Model.Departamentos.Remove(depto);
         if (Model.Departamentos.Count == 0)
         {
+            // Sin departamentos, la salida no guarda piso ni departamento.
+            Model.PisoNumero = null;
+            Model.Depto = null;
             esDepartamento = false;
         }
         StateHasChanged();

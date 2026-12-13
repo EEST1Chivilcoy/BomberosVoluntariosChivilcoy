@@ -5,7 +5,8 @@ using FireForce.Shared.Enums.Salidas;
 namespace FireForce.Shared.DTOs.Salidas
 {
     // Los datos específicos de cada tipo de emergencia. Cada clase corresponde a un subtipo de
-    // Salida en la base y tiene las mismas validaciones que tenía su ViewModel.
+    // Salida en la base. Los campos que la base exige son obligatorios: sin ellos, la salida
+    // no se podía guardar.
 
     /// <summary>Lo común a todos los incendios.</summary>
     public class DatosDeIncendio : DatosDeSalida
@@ -18,6 +19,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public TipoEvacuacion TipoEvacuacion { get; set; } = TipoEvacuacion.NoEvacuo;
 
+        [Required(ErrorMessage = "Elegí la unidad de la superficie afectada.")]
         public TipoSuperficie? TipoSuperficieAfectada { get; set; }
         public double? SuperficieAfectadaIncendio { get; set; }
         public string? DetalleSuperficieAfectadaIncendio { get; set; }
@@ -113,6 +115,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public string? DetallesAccionesMateriales { get; set; }
 
+        [Required(ErrorMessage = "Elegí la evacuación.")]
         public TipoEvacuacion? Evacuacion { get; set; }
         public bool Descontaminacion { get; set; }
         public bool Confinamiento { get; set; }
@@ -122,8 +125,13 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public string? DetallesAccionesPersonas { get; set; }
 
+        [Required(ErrorMessage = "Elegí la superficie.")]
         public TipoSuperficie? TipoSuperficie { get; set; }
+
+        [Required(ErrorMessage = "La cantidad es obligatoria.")]
         public int? Cantidad { get; set; }
+
+        [Required(ErrorMessage = "Elegí la situación.")]
         public TipoSituacionExplosion? TipoSituacion { get; set; }
     }
 
@@ -132,6 +140,7 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public TipoAccidente? Tipo { get; set; } = TipoAccidente.Transito;
 
+        [Required(ErrorMessage = "Elegí las condiciones climáticas.")]
         public TipoCondicionesClimaticas? CondicionesClimaticas { get; set; }
     }
 
@@ -140,8 +149,13 @@ namespace FireForce.Shared.DTOs.Salidas
         [Required]
         public TipoFactoresClimaticos Tipo { get; set; }
 
+        [Required(ErrorMessage = "Elegí la evacuación.")]
         public TipoEvacuacion? Evacuacion { get; set; }
+
+        [Required(ErrorMessage = "Elegí la superficie.")]
         public TipoSuperficie? Superficie { get; set; }
+
+        [Required(ErrorMessage = "La cantidad afectada es obligatoria.")]
         public int? CantidadAfectada { get; set; }
     }
 
@@ -153,11 +167,13 @@ namespace FireForce.Shared.DTOs.Salidas
 
     public class DatosDeRescatePersona : DatosDeRescate
     {
+        [Required(ErrorMessage = "Elegí el lugar del rescate.")]
         public TipoLugarRescatePersona? TipoRescatePersona { get; set; }
     }
 
     public class DatosDeRescateAnimal : DatosDeRescate
     {
+        [Required(ErrorMessage = "Elegí el lugar del rescate.")]
         public TipoLugarRescateAnimal? TipoRescateAnimal { get; set; }
     }
 
