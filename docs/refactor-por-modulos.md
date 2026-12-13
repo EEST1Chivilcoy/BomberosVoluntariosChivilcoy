@@ -80,7 +80,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Hecho** (tanda 2) |
 | Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Hecho** (tanda 1) |
 | Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Hecho** (tanda 1) |
-| Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Chico** |
+| Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Hecho** (tanda 2) |
 | Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | Mediano |
 | Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
 | Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | Mediano |
@@ -126,7 +126,7 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
 | `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
-| `IDependenciaService` | `ObtenerDependenciaPorIdAsync` | `MovimientoEquipoAutonomoService` |
+| `IDependenciaService` | `ObtenerDependenciaPorIdAsync`, `ObtenerTodasLasDependenciasAsync` | `MovimientoEquipoAutonomoService`, `MovimientoCrearEquipoAutonomo`. Es lo único que queda del servicio anterior; Dependencias usa `IDependenciaAbmService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
 | | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
 
@@ -221,6 +221,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Sanciones y Ascensos:** ¿se puede sancionar o ascender a un bombero que está de baja, en reserva o fallecido? Mientras tanto, los formularios muestran a todos los bomberos.
 - **Sanciones:** ¿una sanción de tipo Baja sobre un bombero fallecido tiene sentido, o se rechaza? Mientras tanto, se registra sin cambiar su estado.
 - **Ascensos:** ¿la fecha de un ascenso puede ser anterior a la del ascenso anterior del mismo bombero? Mientras tanto, no se controla.
+- **Dependencias:** ¿el encargado tiene que ser un bombero en actividad, y puede haber dos dependencias con el mismo nombre? Mientras tanto, el encargado puede ser cualquier bombero y el nombre no se controla, como antes.
 - **Depósito:** ¿qué movimientos descuentan stock? Hay materiales que no se descuentan. La pantalla trata el movimiento de entrada y salida como una salida (`MovimientoMaterialesVista.razor:339`) y el servicio no le mueve el stock (`DepositoService.cs:118`). Mientras tanto, la sesión conserva el comportamiento del servicio.
 - **Listados impresos de socios:** ¿qué socios salen en cada uno, según su estado? La lista de socios excluye a los inactivos e incluye a los suspendidos, aunque el botón dice "Solo activos" (`ListaDeSocios.razor:707`). La lista de cobranza anual no excluye a nadie (`ListaCobranzaAnualSocios.razor:317`). Los bonos excluyen a los inactivos (`BonosSocio.razor:393`). Mientras tanto, la sesión conserva cada filtro como está.
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
