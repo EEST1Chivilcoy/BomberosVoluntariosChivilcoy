@@ -1,28 +1,18 @@
 @page "/fire-force/personal/{TipoFicha}"
 
-@using Microsoft.AspNetCore.Components.Forms
-@using System.ComponentModel
 @using AntDesign.TableModels
-@using System.Text.Json
-@using FireForce.Data.Models.Imagenes
-@using FireForce.Shared.Enums.Personal.ComisionDirectiva
-@using FireForce.Shared.Enums.Personal.Cobrador
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
 @using FireForce.Client.Pages.Personal.ABM.Componentes
-@using FireForce.Client.Data.Mappers
-
-@*Servicios utilizados*@
-
-@using FireForce.Client.Services
-@inject IMessageService message
-@inject NavigationManager navigationManager
-
-@inject IBomberoService BomberoService
-@inject IComisionDirectivaService ComisionDirectivaService
-@inject ICobradorService CobradorService
-
+@using FireForce.Shared.DTOs.Personal
+@using FireForce.Shared.Enums.Personal.Cobrador
+@using FireForce.Shared.Enums.Personal.ComisionDirectiva
+@using FireForce.Shared.Services
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Logging
+@inject IPersonalService PersonalService
+@inject IMessageService Mensajes
+@inject NavigationManager Navegacion
+@inject ILogger<Personal> Logger
+
 @attribute [Authorize(Policy = "AdminOnly")]
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
@@ -40,505 +30,314 @@
                 </div>
                 <div class="title-container">
                     <h1 class="main-title">
-                        @if (TipoFicha.ToLower() == "comisiondirectiva")
+                        @switch (lista)
                         {
-                            <Icon Type="team" Class="title-icon" />
-                            <span>COMISIÓN DIRECTIVA</span>
-                        }
-                        else if (TipoFicha.ToLower() == "bomberos")
-                        {
-                            <Icon Type="fire" Class="title-icon" />
-                            <span>BOMBEROS</span>
-                        }
-                        else if (TipoFicha.ToLower() == "cobradores")
-                        {
-                            <Icon Type="transaction" Class="title-icon" />
-                            <span>COBRADORES</span>
+                            case Lista.Comision:
+                                <Icon Type="team" Class="title-icon" />
+                                <span>COMISIÓN DIRECTIVA</span>
+                                break;
+                            case Lista.Cobradores:
+                                <Icon Type="transaction" Class="title-icon" />
+                                <span>COBRADORES</span>
+                                break;
+                            default:
+                                <Icon Type="fire" Class="title-icon" />
+                                <span>BOMBEROS</span>
+                                break;
                         }
                     </h1>
                 </div>
                 <div class="filters-section">
                     <div class="actions-row">
-                        @if (TipoFicha.ToLower() == "bomberos")
+                        @switch (lista)
                         {
-                            <EnumSelect DefaultValue="EstadoBombero.CuerpoActivo"
-                                        ValueChanged="(EstadoBombero estado) => searchB(searchString, estado)"
-                                        TEnum="EstadoBombero"
-                                        Class="abm-select-estado" />
-                            <div class="search-container">
-                                <Search Placeholder="Buscar Bombero"
-                                        @bind-Value="@searchString"
-                                        OnSearch="()=>searchB(searchString, EstadoB)"
-                                        BindOnInput />
-                            </div>
+                            case Lista.Comision:
+                                <EnumSelect TEnum="EstadoComisionDirectiva"
+                                            Value="estadoComision"
+                                            ValueChanged="@((EstadoComisionDirectiva estado) => CambiarEstadoAsync(() => estadoComision = estado))"
+                                            Disabled="cargando"
+                                            Class="abm-select-estado" />
+                                break;
+                            case Lista.Cobradores:
+                                <EnumSelect TEnum="EstadoCobrador"
+                                            Value="estadoCobrador"
+                                            ValueChanged="@((EstadoCobrador estado) => CambiarEstadoAsync(() => estadoCobrador = estado))"
+                                            Disabled="cargando"
+                                            Class="abm-select-estado" />
+                                break;
+                            default:
+                                <EnumSelect TEnum="EstadoBombero"
+                                            Value="estadoBombero"
+                                            ValueChanged="@((EstadoBombero estado) => CambiarEstadoAsync(() => estadoBombero = estado))"
+                                            Disabled="cargando"
+                                            Class="abm-select-estado" />
+                                break;
                         }
-                        else if (TipoFicha.ToLower() == "comisiondirectiva")
-                        {
-                            <EnumSelect DefaultValue="EstadoComisionDirectiva.Activo"
-                                        ValueChanged="(EstadoComisionDirectiva estado) => searchCD(searchString, estado)"
-                                        TEnum="EstadoComisionDirectiva"
-                                        Class="abm-select-estado" />
-                            <div class="search-container">
-                                <Search Placeholder="Buscar Miembro"
-                                        @bind-Value="@searchString"
-                                        OnSearch="()=>searchCD(searchString, EstadoCD)"
-                                        BindOnInput />
-                            </div>
-                        }
-                        else if (TipoFicha.ToLower() == "cobradores")
-                        {
-                            <EnumSelect DefaultValue="EstadoCobrador.Activo"
-                                        ValueChanged="(EstadoCobrador estado) => searchC(searchString, estado)"
-                                        TEnum="EstadoCobrador"
-                                        Class="abm-select-estado" />
-
-                            <div class="search-container">
-                                <Search Placeholder="Buscar Cobrador"
-                                        @bind-Value="@searchString"
-                                        OnSearch="()=>searchC(searchString, EstadoC)"
-                                        BindOnInput />
-                            </div>
-                        }
+                        <div class="search-container">
+                            <Search Placeholder="@TextoDeBusqueda"
+                                    @bind-Value="busqueda"
+                                    OnSearch="BuscarAsync"
+                                    Loading="cargando"
+                                    BindOnInput />
+                        </div>
                     </div>
                 </div>
             </div>
-            @if (TipoFicha.ToLower() == "bomberos")
-            {
-                <Table @ref="table"
-                       TItem="BomberoViweModel"
-                       DataSource="@bomberos"
-                       OnRow="@OnRowClick"
-                       @bind-PageIndex="_pageIndex"
-                       @bind-PageSize="_pageSize"
-                       Loading="isLoading"
-                       Responsive>
-                    <ColumnDefinitions>
-                        <Column TData="Bombero" Title="Foto" Width="100">
-                            @if (context.UrlImagen != null)
-                            {
-                                <Avatar Size="AvatarSize.Large" Src="@(context.UrlImagen)" />
-                            }
-                            else
-                            {
-                                <Avatar Size="AvatarSize.Large" Icon="user" />
-                            }
-                        </Column>
-                        <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable>
-                        </PropertyColumn>
-                        <PropertyColumn Title="🆔 Legajo" Property="c => c.NumeroLegajo" Sortable>
-                        </PropertyColumn>
-                        <PropertyColumn Title="🎖️ Jerarquía"
-                                        Property="@(c => c.Grado)"
-                                        SorterCompare="@((x, y) => ((EscalafonJerarquico)x).CompareTo((EscalafonJerarquico)y))"
-                                        Sortable
-                                        DefaultSortOrder="SortDirection.Ascending">
-                            <Template>
-                                @context.Grado.GetDisplayName()
-                            </Template>
-                        </PropertyColumn>
-                        <PropertyColumn Title="📊 Estado" Property="@(c => c.Estado.GetDisplayName())" Sortable>
 
-                        </PropertyColumn>
-                        <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center>
-                            <div class="abm-action-buttons" @onclick:stopPropagation>
-                                <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
-                                    <Icon Type="user" /> Gestionar
-                                </Button>
-                            </div>
-                        </ActionColumn>
-                    </ColumnDefinitions>
-                </Table>
-            }
-            else if (TipoFicha.ToLower() == "comisiondirectiva")
+            @switch (lista)
             {
-                <Table @ref="table"
-                       TItem="ComisionDirectivaViewModel"
-                       DataSource="@comisionDirectiva"
-                       OnRow="@OnRowClick"
-                       @bind-PageIndex="_pageIndex"
-                       @bind-PageSize="_pageSize"
-                       Loading="isLoading"
-                       Responsive>
-                    <ColumnDefinitions>
-                        <Column TData="ComisionDirectiva" Title="Foto" Width="100">
-                            @if (context.UrlImagen != null)
-                            {
-                                <Avatar Size="AvatarSize.Large" Src="@(context.UrlImagen)" />
-                            }
-                            else
-                            {
-                                <Avatar Size="AvatarSize.Large" Icon="user" />
-                            }
-                        </Column>
-                        <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable>
-                        </PropertyColumn>
-                        <PropertyColumn Title="🆔 Documento" Property="c => c.Documento" Sortable>
-                        </PropertyColumn>
-                        <PropertyColumn Title="🎖️ Jerarquía"
-                                        Property="@(c => c.Grado)"
-                                        SorterCompare="@((x, y) => ((GradoComisionDirectiva)x).CompareTo((GradoComisionDirectiva)y))"
-                                        Sortable
-                                        DefaultSortOrder="SortDirection.Ascending">
-                            <Template>
-                                @context.Grado.GetDisplayName()
-                            </Template>
-                        </PropertyColumn>
-                        <PropertyColumn Title="📊 Estado" Property="@(c => c.Estado.GetDisplayName())" Sortable>
+                case Lista.Comision:
+                    <Table TItem="MiembroDeComisionParaLista"
+                           DataSource="@comision"
+                           OnRow="@(fila => AlHacerClic(fila.Data.Id))"
+                           @bind-PageIndex="pagina"
+                           PageSize="6"
+                           Loading="cargando"
+                           Responsive>
+                        <ColumnDefinitions>
+                            <PropertyColumn Property="c => c.ImagenId" Title="Foto" Width="100">
+                                <Avatar Size="AvatarSize.Large" Src="@Foto(context.ImagenId)" Icon="user" />
+                            </PropertyColumn>
+                            <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable />
+                            <PropertyColumn Property="c => c.Documento" Title="🆔 Documento" Sortable />
+                            <PropertyColumn Property="c => c.Grado" Title="🎖️ Jerarquía" Sortable DefaultSortOrder="SortDirection.Ascending">
+                                @context.GradoParaMostrar
+                            </PropertyColumn>
+                            <PropertyColumn Property="c => c.EstadoParaMostrar" Title="📊 Estado" Sortable />
+                            <ActionColumn Title="⚙️ Acciones" Align="ColumnAlign.Center">
+                                <div class="abm-action-buttons" @onclick:stopPropagation>
+                                    <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
+                                        <Icon Type="user" /> Gestionar
+                                    </Button>
+                                </div>
+                            </ActionColumn>
+                        </ColumnDefinitions>
+                    </Table>
+                    break;
 
-                        </PropertyColumn>
-                        <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center>
-                            <div class="abm-action-buttons" @onclick:stopPropagation>
-                                <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
-                                    <Icon Type="user" /> Gestionar
-                                </Button>
-                            </div>
-                        </ActionColumn>
-                    </ColumnDefinitions>
-                </Table>
-            }
-            else if (TipoFicha.ToLower() == "cobradores")
-            {
-                <Table @ref="table"
-                       TItem="CobradorViewModel"
-                       DataSource="@cobradores"
-                       OnRow="@OnRowClick"
-                       @bind-PageIndex="_pageIndex"
-                       @bind-PageSize="_pageSize"
-                       Loading="isLoading"
-                       Responsive>
-                    <ColumnDefinitions>
-                        <Column TData="CobradorViewModel" Title="Foto" Width="100">
-                            @if (context.UrlImagen != null)
-                            {
-                                <Avatar Size="AvatarSize.Large" Src="@(context.UrlImagen)" />
-                            }
-                            else
-                            {
-                                <Avatar Size="AvatarSize.Large" Icon="user" />
-                            }
-                        </Column>
-                        <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable />
-                        <PropertyColumn Title="🆔 Documento" Property="c => c.Documento" Sortable />
-                        <PropertyColumn Title="🏘️ Zonas Asignadas" Property="c => c.ZonasAsignadasAsString" Sortable />
-                        <PropertyColumn Title="📊 Estado" Property="@(c => c.Estado.GetDisplayName())" Sortable />
+                case Lista.Cobradores:
+                    <Table TItem="CobradorParaLista"
+                           DataSource="@cobradores"
+                           OnRow="@(fila => AlHacerClic(fila.Data.Id))"
+                           @bind-PageIndex="pagina"
+                           PageSize="6"
+                           Loading="cargando"
+                           Responsive>
+                        <ColumnDefinitions>
+                            <PropertyColumn Property="c => c.ImagenId" Title="Foto" Width="100">
+                                <Avatar Size="AvatarSize.Large" Src="@Foto(context.ImagenId)" Icon="user" />
+                            </PropertyColumn>
+                            <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable />
+                            <PropertyColumn Property="c => c.Documento" Title="🆔 Documento" Sortable />
+                            <PropertyColumn Property="c => c.ZonasParaMostrar" Title="🏘️ Zonas Asignadas" Sortable />
+                            <PropertyColumn Property="c => c.EstadoParaMostrar" Title="📊 Estado" Sortable />
+                            <ActionColumn Title="⚙️ Acciones" Align="ColumnAlign.Center">
+                                <div class="abm-action-buttons" @onclick:stopPropagation>
+                                    <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
+                                        <Icon Type="user" /> Gestionar
+                                    </Button>
+                                </div>
+                            </ActionColumn>
+                        </ColumnDefinitions>
+                    </Table>
+                    break;
 
-                        <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center>
-                            <div class="abm-action-buttons" @onclick:stopPropagation>
-                                <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
-                                    <Icon Type="user" /> Gestionar
-                                </Button>
-                            </div>
-                        </ActionColumn>
-                    </ColumnDefinitions>
-                </Table>
+                default:
+                    <Table TItem="BomberoParaLista"
+                           DataSource="@bomberos"
+                           OnRow="@(fila => AlHacerClic(fila.Data.Id))"
+                           @bind-PageIndex="pagina"
+                           PageSize="6"
+                           Loading="cargando"
+                           Responsive>
+                        <ColumnDefinitions>
+                            <PropertyColumn Property="c => c.ImagenId" Title="Foto" Width="100">
+                                <Avatar Size="AvatarSize.Large" Src="@Foto(context.ImagenId)" Icon="user" />
+                            </PropertyColumn>
+                            <PropertyColumn Property="c => c.ApellidoYNombre" Title="👤 Apellido y Nombre" Sortable />
+                            <PropertyColumn Property="c => c.NumeroLegajo" Title="🆔 Legajo" Sortable />
+                            <PropertyColumn Property="c => c.Grado" Title="🎖️ Jerarquía" Sortable DefaultSortOrder="SortDirection.Ascending">
+                                @context.GradoParaMostrar
+                            </PropertyColumn>
+                            <PropertyColumn Property="c => c.EstadoParaMostrar" Title="📊 Estado" Sortable />
+                            <ActionColumn Title="⚙️ Acciones" Align="ColumnAlign.Center">
+                                <div class="abm-action-buttons" @onclick:stopPropagation>
+                                    <Button Type="default" OnClick="() => GestionarEnUsuarios(context.Id)">
+                                        <Icon Type="user" /> Gestionar
+                                    </Button>
+                                </div>
+                            </ActionColumn>
+                        </ColumnDefinitions>
+                    </Table>
+                    break;
             }
         </Card>
     </div>
 </div>
 
-@{
-    RenderFragment footer = @<Template>
-        <Button OnClick="@CloseModals" @key="@("back")">Cerrar</Button>
-    </Template>;
-}
-
-<Modal Visible="@DetallesVisible" OnCancel="@CloseModals" Footer="@footer" Centered="@true" DefaultMaximized="@true">
-    @if (PersonalId > 0)
+<Modal Visible="@(fichaAbierta is not null)"
+       OnCancel="CerrarDetalle"
+       Centered
+       DefaultMaximized
+       DestroyOnClose
+       Footer="@pieDelDetalle">
+    @if (fichaAbierta is int fichaId)
     {
-        @if (TipoFicha.ToLower() == "comisiondirectiva")
-        {
-            <DetallePersonal @key="@($"detalle-comision-{PersonalId}")" PersonalId="@PersonalId" Tipo="FireForce.Shared.Enums.Discriminadores.TipoFicha.ComisionDirectiva" OnFinishCallback="CloseModals" />
-        }
-        else if (TipoFicha.ToLower() == "bomberos")
-        {
-            <DetallePersonal @key="@($"detalle-bombero-{PersonalId}")" PersonalId="@PersonalId" Tipo="FireForce.Shared.Enums.Discriminadores.TipoFicha.Bombero" OnFinishCallback="CloseModals" />
-        }
-        else if (TipoFicha.ToLower() == "cobradores")
-        {
-            <DetallePersonal @key="@($"detalle-cobrador-{PersonalId}")" PersonalId="@PersonalId" Tipo="FireForce.Shared.Enums.Discriminadores.TipoFicha.Cobrador" OnFinishCallback="CloseModals" />
-        }
+        <DetallePersonal @key="fichaId" FichaId="fichaId" OnNoDisponible="FichaNoDisponibleAsync" />
     }
 </Modal>
 
 @code {
-    [Parameter] public string TipoFicha { get; set; } = null!; // Parámetro para el tipo de personal (comisión directiva o bombero)
+    /// <summary>bomberos, comisiondirectiva o cobradores.</summary>
+    [Parameter] public string TipoFicha { get; set; } = null!;
 
-    string? searchString;
+    private enum Lista { Bomberos, Comision, Cobradores }
 
-    // Método para remover acentos/diacríticos de una cadena
-    private static string RemoverAcentos(string texto)
-    {
-        if (string.IsNullOrEmpty(texto))
-            return texto;
-
-        var normalizado = texto.Normalize(System.Text.NormalizationForm.FormD);
-        var sb = new System.Text.StringBuilder();
-
-        foreach (var c in normalizado)
-        {
-            var categoria = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
-            if (categoria != System.Globalization.UnicodeCategory.NonSpacingMark)
-                sb.Append(c);
-        }
-
-        return sb.ToString().Normalize(System.Text.NormalizationForm.FormC);
-    }
-
-    // Método para comparar cadenas ignorando acentos y mayúsculas
-    private static bool ContieneIgnorandoAcentos(string texto, string busqueda)
-    {
-        if (string.IsNullOrEmpty(texto) || string.IsNullOrEmpty(busqueda))
-            return false;
-
-        return RemoverAcentos(texto).Contains(RemoverAcentos(busqueda), StringComparison.OrdinalIgnoreCase);
-    }
-
-    // Referencia a la tabla
-    ITable table;
-
-    // Cobradores
-
-    // Listas (arrancan vacías: los EnumSelect disparan la búsqueda durante el primer render,
-    // antes de que termine la carga asincrónica)
-    List<CobradorViewModel> cobradores = new();
-    List<CobradorViewModel> SinFiltrarC = new();
-
-    // Estado seleccionado
-    public EstadoCobrador EstadoC = EstadoCobrador.Activo;
-
-    // Comisión Directiva
-
-    // Listas
-    List<ComisionDirectivaViewModel> comisionDirectiva = new();
-    List<ComisionDirectivaViewModel> SinFiltrarCD = new();
-
-    // Estado seleccionado
-    public EstadoComisionDirectiva EstadoCD = EstadoComisionDirectiva.Activo;
-
-    // Filtros de la Tabla de Comisión Directiva
-    private TableFilter<GradoComisionDirectiva>[] GradoComisionDirectivaFilter;
-
-    // Bomberos
-
-    // Listas
-    List<BomberoViweModel> bomberos = new();
-    List<BomberoViweModel> SinFiltrarB = new();
-
-    // Estado seleccionado
-    public EstadoBombero EstadoB = EstadoBombero.CuerpoActivo;
-
-    // Tamaño de la tabla
-    int _pageIndex = 1;
-    int _pageSize = 6;
-
-    // ID del personal seleccionado para editar o ver detalles
-    private int PersonalId { get; set; }
-
-    // Variables para controlar la visibilidad de los modales
-    private bool DetallesVisible { get; set; }
-
-    // Variable de Carga
-    private bool isLoading { get; set; } = true; // <-- AÑADIDO
-
-    // Estas listas son de consulta. Las fichas se cargan y se modifican en Usuarios, que es
-    // donde vive la persona: se abre ahí, ubicada en la ficha elegida.
-    private void GestionarEnUsuarios(int fichaId) =>
-        navigationManager.NavigateTo($"/fire-force/usuarios/ficha/{fichaId}");
-
-    private void DetallePersonal(int ID)
-    {
-        PersonalId = ID;
-        DetallesVisible = true;
-    }
-
-    private async void CloseModals()
-    {
-        var wasVisible = DetallesVisible;
-
-        DetallesVisible = false;
-
-        // Resetear el ID para forzar la destrucción del componente modal
-        if (wasVisible)
-        {
-            PersonalId = 0;
-            await InvokeAsync(StateHasChanged);
-            await Task.Delay(100); // Pequeño delay para asegurar que el componente se destruya
-        }
-
-        await RefreshData();
-    }
-
-    // Último tipo de personal cargado, para detectar el cambio de pestaña
+    private Lista lista;
     private string? tipoCargado;
 
-    // Carga de datos. Va en OnParametersSetAsync y no en OnInitializedAsync porque TipoFicha
-    // es un parámetro de ruta: al navegar entre pestañas Blazor reutiliza esta misma instancia
-    // del componente, así que la inicialización tiene que repetirse en cada cambio de parámetro.
+    private EstadoBombero estadoBombero = EstadoBombero.CuerpoActivo;
+    private EstadoComisionDirectiva estadoComision = EstadoComisionDirectiva.Activo;
+    private EstadoCobrador estadoCobrador = EstadoCobrador.Activo;
+    private string? busqueda;
+
+    private IReadOnlyList<BomberoParaLista> bomberos = Array.Empty<BomberoParaLista>();
+    private IReadOnlyList<MiembroDeComisionParaLista> comision = Array.Empty<MiembroDeComisionParaLista>();
+    private IReadOnlyList<CobradorParaLista> cobradores = Array.Empty<CobradorParaLista>();
+
+    private bool cargando = true;
+    private int pagina = 1;
+
+    // Cada carga lleva un número: si la persona cambia el estado o la búsqueda antes de que
+    // termine la anterior, la respuesta vieja se descarta.
+    private int cargaActual;
+
+    private int? fichaAbierta;
+
+    private RenderFragment pieDelDetalle => @<Button OnClick="CerrarDetalle">Cerrar</Button>;
+
+    private string TextoDeBusqueda => lista switch
+    {
+        Lista.Comision => "Buscar por nombre, jerarquía o documento",
+        Lista.Cobradores => "Buscar por nombre o documento",
+        _ => "Buscar por nombre, jerarquía o legajo"
+    };
+
+    private static string? Foto(int? imagenId) => imagenId is int id ? $"/api/imagenes/{id}" : null;
+
+    // TipoFicha es un parámetro de ruta: al pasar de una lista a otra, Blazor reutiliza esta
+    // instancia, así que la carga va acá y no en OnInitializedAsync.
     protected override async Task OnParametersSetAsync()
     {
         if (string.Equals(TipoFicha, tipoCargado, StringComparison.OrdinalIgnoreCase))
             return;
 
-        var tipo = TipoFicha.ToLower();
-        if (tipo is not ("bomberos" or "comisiondirectiva" or "cobradores"))
+        Lista? elegida = TipoFicha.ToLowerInvariant() switch
         {
-            navigationManager.NavigateTo("/fire-force/personal/bomberos", true);
+            "bomberos" => Lista.Bomberos,
+            "comisiondirectiva" => Lista.Comision,
+            "cobradores" => Lista.Cobradores,
+            _ => null
+        };
+        if (elegida is null)
+        {
+            Navegacion.NavigateTo("/fire-force/personal/bomberos", true);
             return;
         }
 
+        // Cada lista arranca como si se abriera de nuevo: estado por defecto, sin búsqueda, en la
+        // primera página y sin las filas de la última visita.
+        lista = elegida.Value;
         tipoCargado = TipoFicha;
-        searchString = null;
-        _pageIndex = 1;
+        estadoBombero = EstadoBombero.CuerpoActivo;
+        estadoComision = EstadoComisionDirectiva.Activo;
+        estadoCobrador = EstadoCobrador.Activo;
+        busqueda = null;
+        fichaAbierta = null;
+        pagina = 1;
+        bomberos = Array.Empty<BomberoParaLista>();
+        comision = Array.Empty<MiembroDeComisionParaLista>();
+        cobradores = Array.Empty<CobradorParaLista>();
+        await CargarAsync();
+    }
 
-        if (tipo == "comisiondirectiva" && GradoComisionDirectivaFilter == null)
+    private async Task CambiarEstadoAsync(Action cambiar)
+    {
+        var (bombero, miembro, cobrador) = (estadoBombero, estadoComision, estadoCobrador);
+        cambiar();
+        // Si la carga falla, el selector vuelve al estado que muestra la tabla: así no queda
+        // desfasado y se puede volver a elegir el mismo estado para reintentar.
+        if (!await CargarAsync())
+            (estadoBombero, estadoComision, estadoCobrador) = (bombero, miembro, cobrador);
+    }
+
+    private Task BuscarAsync() => CargarAsync();
+
+    /// <summary>Carga la lista elegida. Devuelve <c>false</c> si falló.</summary>
+    private async Task<bool> CargarAsync()
+    {
+        var numero = ++cargaActual;
+        cargando = true;
+        try
         {
-            GradoComisionDirectivaFilter = new TableFilter<GradoComisionDirectiva>[Enum.GetValues(typeof(GradoComisionDirectiva)).Length];
-
-            int i = 0;
-            foreach (GradoComisionDirectiva value in Enum.GetValues(typeof(GradoComisionDirectiva)))
+            switch (lista)
             {
-                GradoComisionDirectivaFilter[i] = new() { Text = Enum.GetName(typeof(GradoComisionDirectiva), value), Value = value };
-                i++;
+                case Lista.Comision:
+                    var miembros = await PersonalService.ObtenerMiembrosDeComisionAsync(estadoComision, busqueda);
+                    if (numero == cargaActual)
+                        comision = miembros;
+                    break;
+                case Lista.Cobradores:
+                    var encontrados = await PersonalService.ObtenerCobradoresAsync(estadoCobrador, busqueda);
+                    if (numero == cargaActual)
+                        cobradores = encontrados;
+                    break;
+                default:
+                    var delEstado = await PersonalService.ObtenerBomberosAsync(estadoBombero, busqueda);
+                    if (numero == cargaActual)
+                        bomberos = delEstado;
+                    break;
             }
+            if (numero == cargaActual)
+                pagina = 1;
+            return true;
         }
-
-        await RefreshData();
-    }
-
-    private async Task RefreshData()
-    {
-        isLoading = true; // <-- AÑADIDO
-
-        if (TipoFicha.ToLower() == "bomberos")
+        catch (Exception ex)
         {
-            var bomberos = await BomberoService.ObtenerTodosLosBomberosAsync(ConImagenes: true, ConTodasLasDemasRelaciones: false, b => b.Ascensos);
-            SinFiltrarB = bomberos.ToBomberoViewModelList();
-
-            searchB(searchString, EstadoB);
+            // Una carga que ya quedó vieja no cuenta como falla: la que vino después manda.
+            if (numero != cargaActual)
+                return true;
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el personal");
+            return false;
         }
-        else if (TipoFicha.ToLower() == "comisiondirectiva")
+        finally
         {
-            var comisionDirectiva = await ComisionDirectivaService.ObtenerTodosLosMiembrosDeComisionDirectivaAsync(ConImagenes: true);
-            SinFiltrarCD = comisionDirectiva.ToComisionDirectivaViewModelList();
-
-            searchCD(searchString, EstadoCD);
+            if (numero == cargaActual)
+                cargando = false;
         }
-        else if (TipoFicha.ToLower() == "cobradores")
-        {
-            var cobradores = await CobradorService.ObtenerTodosLosCobradoresAsync(ConImagenes: true);
-            SinFiltrarC = cobradores.ToCobradorViewModelList();
-
-            searchC(searchString, EstadoC);
-        }
-
-        isLoading = false;
-        StateHasChanged();
     }
 
-    // Función para manejar el clic en una fila de la tabla de bomberos
-    private Dictionary<string, object> OnRowClick(RowData<BomberoViweModel> rowData)
+    private Dictionary<string, object> AlHacerClic(int fichaId) => new()
     {
-        return new Dictionary<string, object>
-        {
-            ["onclick"] = Microsoft.AspNetCore.Components.EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => DetallePersonal(rowData.Data.Id))
-        };
-    }
+        ["onclick"] = EventCallback.Factory.Create<MouseEventArgs>(this, () => fichaAbierta = fichaId)
+    };
 
-    // Función para manejar el clic en una fila de la tabla de comisión directiva
-    private Dictionary<string, object> OnRowClick(RowData<ComisionDirectivaViewModel> rowData)
+    private void CerrarDetalle() => fichaAbierta = null;
+
+    /// <summary>
+    /// La ficha que se abrió no se pudo mostrar (se borró mientras tanto o falló la carga): se
+    /// cierra el detalle, si sigue abierto en esa ficha, y se recarga la lista.
+    /// </summary>
+    private async Task FichaNoDisponibleAsync(int fichaId)
     {
-        return new Dictionary<string, object>
-        {
-            ["onclick"] = Microsoft.AspNetCore.Components.EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => DetallePersonal(rowData.Data.Id))
-        };
-    }
-
-    // Función para manejar el clic en una fila de la tabla de cobradores
-    private Dictionary<string, object> OnRowClick(RowData<CobradorViewModel> rowData)
-    {
-        return new Dictionary<string, object>
-        {
-            ["onclick"] = Microsoft.AspNetCore.Components.EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.MouseEventArgs>(this, () => DetallePersonal(rowData.Data.Id))
-        };
-    }
-
-    private void searchB(string value, EstadoBombero estado)
-    {
-        int number;
-
-        EstadoB = estado;
-
-        bomberos = SinFiltrarB.Where(d => d.Estado == EstadoB).OrderBy(d => d.Grado).ThenBy(d => d.FechaAscenso).ThenByDescending(d => d.FechaAceptacion).ToList();
-
-        if (string.IsNullOrEmpty(value))
-        {
-            StateHasChanged();
+        if (fichaAbierta != fichaId)
             return;
-        }
-
-        bomberos = bomberos.Where(d =>
-        ContieneIgnorandoAcentos(d.Nombre, value) ||
-        ContieneIgnorandoAcentos(Enum.GetName(typeof(EscalafonJerarquico), d.Grado), value) ||
-        ContieneIgnorandoAcentos(d.Apellido, value))
-        .ToList();
-        if (int.TryParse(value, out number))
-        {
-            bomberos = bomberos.Where(d =>
-            d.NumeroLegajo.Equals(number)).ToList();
-        }
-        StateHasChanged();
+        fichaAbierta = null;
+        await CargarAsync();
     }
 
-    private void searchCD(string value, EstadoComisionDirectiva estado)
-    {
-        int number;
-
-        EstadoCD = estado;
-
-        comisionDirectiva = SinFiltrarCD.Where(d => d.Estado == EstadoCD).ToList();
-
-        if (string.IsNullOrEmpty(value))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        comisionDirectiva = comisionDirectiva.Where(d =>
-        ContieneIgnorandoAcentos(d.Nombre, value) ||
-        ContieneIgnorandoAcentos(Enum.GetName(typeof(EscalafonJerarquico), d.Grado), value) ||
-        ContieneIgnorandoAcentos(d.Apellido, value))
-        .ToList();
-        if (int.TryParse(value, out number))
-        {
-            comisionDirectiva = comisionDirectiva.Where(d =>
-            d.Documento.Equals(number)).ToList();
-        }
-        StateHasChanged();
-    }
-
-    private void searchC(string value, EstadoCobrador estado)
-    {
-        int number;
-
-        EstadoC = estado;
-
-        cobradores = SinFiltrarC.Where(d => d.Estado == EstadoC).ToList();
-
-        if (string.IsNullOrEmpty(value))
-        {
-            StateHasChanged();
-            return;
-        }
-
-        cobradores = cobradores.Where(d =>
-        ContieneIgnorandoAcentos(d.Nombre, value) ||
-        ContieneIgnorandoAcentos(d.Apellido, value))
-        .ToList();
-        if (int.TryParse(value, out number))
-        {
-            cobradores = cobradores.Where(d =>
-            d.Documento.Equals(number)).ToList();
-        }
-        StateHasChanged();
-    }
+    // Estas listas son de consulta. Las fichas se cargan y se modifican en Usuarios, que es
+    // donde vive la persona: se abre ahí, ubicada en la ficha elegida.
+    private void GestionarEnUsuarios(int fichaId) =>
+        Navegacion.NavigateTo($"/fire-force/usuarios/ficha/{fichaId}");
 }

@@ -1,12 +1,13 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using FireForce.Data.Models.Fichas.Componentes;
-using FireForce.Client.Helpers;
 using FireForce.Data.Models.Fichas;
-using FireForce.Data.Models.Imagenes;
 using FireForce.Data;
 
 namespace FireForce.Client.Services
 {
+    /// <summary>
+    /// Lo que queda del servicio anterior de cobradores: los métodos que usan Pagos (sección 4.2 del
+    /// plan). Se borra en la tanda 5. La lista de Personal usa <c>IPersonalService</c>.
+    /// </summary>
     public interface ICobradorService
     {
         Task<List<Cobrador>> ObtenerTodosLosCobradoresAsync(bool ConImagenes = false);
@@ -16,12 +17,10 @@ namespace FireForce.Client.Services
     public class CobradorService : ICobradorService
     {
         private readonly BomberosDbContext _context;
-        private readonly IImagenService _imagenService;
 
-        public CobradorService(BomberosDbContext context, IImagenService imagenService)
+        public CobradorService(BomberosDbContext context)
         {
             _context = context;
-            _imagenService = imagenService;
         }
 
         public async Task<List<Cobrador>> ObtenerTodosLosCobradoresAsync(bool ConImagenes = false)

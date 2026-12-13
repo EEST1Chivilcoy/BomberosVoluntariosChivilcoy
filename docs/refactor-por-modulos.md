@@ -216,6 +216,8 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 
 **Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
 
+**Corregidos en Personal y sitio público (tanda 3):** buscar por legajo o por documento encuentra a la persona. La página pública Cuerpo activo dejó de cortar la conexión al abrirse: con los 77 bomberos de la copia de producción, el estado que la página manda del primer render al circuito pasaba los 32 KB que admite un mensaje del circuito, y las pestañas Reserva, Comisión directiva y Aspirantes no respondían.
+
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
@@ -240,6 +242,7 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
 - **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
 - **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
+- **Sitio público:** ¿los aspirantes se muestran también en la pestaña Cuerpo activo, además de en la suya? Hoy aparecen en las dos, y el número de cada pestaña los cuenta dos veces. Mientras tanto, queda así.
 
 ### 6.2 Fuera de este plan
 

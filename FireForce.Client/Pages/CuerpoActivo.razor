@@ -1,12 +1,12 @@
 @page "/cuerpo-activo"
 @layout InicioLayout
-@inject IBomberoService BomberoService
-@inject IComisionDirectivaService ComisionDirectivaService
+@inject ISitioPublicoService SitioPublico
 @inject PersistentComponentState EstadoPersistido
+@inject ILogger<CuerpoActivo> Logger
 @implements IDisposable
-@using FireForce.Data.Models.Fichas
-@using FireForce.Shared.Enums.Personal.ComisionDirectiva
-@using FireForce.Client.Services
+@using FireForce.Shared.DTOs.SitioPublico
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Authorization
 @attribute [AllowAnonymous]
 
@@ -69,9 +69,9 @@
                         {
                             <article class="sp-pc">
                                 <div class="sp-pc-photo">
-                                    @if (!string.IsNullOrEmpty(p.Foto))
+                                    @if (p.FotoId is int fotoId)
                                     {
-                                        <img src="@p.Foto" alt="Foto de @p.Nombre" loading="lazy" />
+                                        <img src="/api/Imagenes/publica/@fotoId" alt="Foto de @p.Nombre" loading="lazy" />
                                     }
                                     else
                                     {
@@ -81,9 +81,9 @@
                                 <div class="sp-pc-body">
                                     <div class="sp-pc-rank">@p.Rango</div>
                                     <div class="sp-pc-name">@p.Nombre</div>
-                                    @if (p.MostrarAnios)
+                                    @if (p.AniosDeServicio is int anios)
                                     {
-                                        <div class="sp-pc-years">@(p.AniosServicio == 1 ? "1 año de servicio" : $"{p.AniosServicio} años de servicio")</div>
+                                        <div class="sp-pc-years">@(anios == 1 ? "1 año de servicio" : $"{anios} años de servicio")</div>
                                     }
                                 </div>
                             </article>
@@ -105,17 +105,6 @@
 
     private record CategoriaInfo(Categoria Categoria, string Clave, string Nombre);
 
-    public class PersonaViewModel
-    {
-        public string Nombre { get; set; } = "";
-        public string Rango { get; set; } = "";
-        public string Grupo { get; set; } = "";
-        public int Orden { get; set; }
-        public int AniosServicio { get; set; }
-        public bool MostrarAnios { get; set; } = true;
-        public string Foto { get; set; } = "";
-    }
-
     private static readonly CategoriaInfo[] categorias =
     {
         new(Categoria.CuerpoActivo, "activo", "Cuerpo activo"),
@@ -124,22 +113,30 @@
         new(Categoria.Aspirantes, "aspirantes", "Aspirantes"),
     };
 
-    private List<PersonaViewModel> bomberosActivos = new();
-    private List<PersonaViewModel> bomberosReserva = new();
-    private List<PersonaViewModel> comisionDirectiva = new();
-    private List<PersonaViewModel> aspirantes = new();
+    private PersonalDelSitioPublico personal = new(
+        Array.Empty<PersonaDelSitioPublico>(), Array.Empty<PersonaDelSitioPublico>(),
+        Array.Empty<PersonaDelSitioPublico>(), Array.Empty<PersonaDelSitioPublico>());
 
     private Categoria seleccionada = Categoria.CuerpoActivo;
     private bool cargando = true;
     private bool error;
 
-    /// <summary>Las cuatro listas, tal como viajan del primer render al circuito.</summary>
-    public record PersonalPublico(
-        List<PersonaViewModel> Activos, List<PersonaViewModel> Reserva,
-        List<PersonaViewModel> Comision, List<PersonaViewModel> Aspirantes);
-
     private const string ClaveDeEstado = "cuerpo-activo";
     private PersistingComponentStateSubscription suscripcion;
+
+    /// <summary>
+    /// Lo que viaja del primer render al circuito. Los aspirantes también están en el cuerpo
+    /// activo: viajan como posiciones en esa lista, para no mandar dos veces a las mismas personas.
+    /// </summary>
+    public sealed record EstadoDeLaPagina(PersonalDelSitioPublico Personal, int[] Aspirantes);
+
+    /// <summary>
+    /// Largo máximo, en caracteres de JSON, del estado que viaja con la página. El navegador lo
+    /// devuelve al conectar el circuito, protegido y en base64 (casi el doble de largo), dentro de
+    /// un mensaje que no puede pasar de 32 KB: si lo pasa, el circuito se cae y la página deja de
+    /// responder. Con más datos no se manda, y el circuito vuelve a consultar la base.
+    /// </summary>
+    private const int LargoMaximoDelEstado = 14_000;
 
     protected override async Task OnInitializedAsync()
     {
@@ -148,62 +145,28 @@
         // vuelve a consultar la base ni reemplaza la lista por "Cargando…" durante un instante.
         suscripcion = EstadoPersistido.RegisterOnPersisting(() =>
         {
-            if (!error)
-                EstadoPersistido.PersistAsJson(ClaveDeEstado,
-                    new PersonalPublico(bomberosActivos, bomberosReserva, comisionDirectiva, aspirantes));
+            if (!error && EstadoParaGuardar() is { } estado)
+                EstadoPersistido.PersistAsJson(ClaveDeEstado, estado);
             return Task.CompletedTask;
         });
 
-        if (EstadoPersistido.TryTakeFromJson<PersonalPublico>(ClaveDeEstado, out var guardado) && guardado is not null)
+        if (EstadoPersistido.TryTakeFromJson<EstadoDeLaPagina>(ClaveDeEstado, out var guardado) && guardado is not null)
         {
-            bomberosActivos = guardado.Activos;
-            bomberosReserva = guardado.Reserva;
-            comisionDirectiva = guardado.Comision;
-            aspirantes = guardado.Aspirantes;
+            var activos = guardado.Personal.CuerpoActivo;
+            personal = guardado.Personal with { Aspirantes = guardado.Aspirantes.Select(i => activos[i]).ToList() };
             cargando = false;
             return;
         }
 
         try
         {
-            var todosBomberos = await BomberoService.ObtenerBomberosParaSitioPublicoAsync();
-
-            bomberosActivos = todosBomberos
-                .Where(b => b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
-                .Select(DeBombero)
-                .ToList();
-
-            bomberosReserva = todosBomberos
-                .Where(b => b.Estado == EstadoBombero.Reserva)
-                .OrderBy(b => b.Grado).ThenBy(b => b.Apellido)
-                .Select(DeBombero)
-                .ToList();
-
-            aspirantes = todosBomberos
-                .Where(b => b.Grado == EscalafonJerarquico.Aspirante && b.Estado == EstadoBombero.CuerpoActivo)
-                .OrderBy(b => b.Apellido)
-                .Select(DeBombero)
-                .ToList();
-
-            var todosComision = await ComisionDirectivaService.ObtenerComisionParaSitioPublicoAsync();
-            comisionDirectiva = todosComision
-                .OrderBy(c => c.Grado)
-                .Select(c => new PersonaViewModel
-                {
-                    Nombre = $"{c.Nombre} {c.Apellido}",
-                    Rango = c.Grado.GetDisplayName(),
-                    Grupo = c.Grado <= GradoComisionDirectiva.IntendenteDeSede ? "Mesa directiva" : "Vocales y revisores de cuentas",
-                    Orden = (int)c.Grado,
-                    MostrarAnios = false,
-                    Foto = c.ImagenId is int foto ? $"/api/Imagenes/publica/{foto}" : ""
-                })
-                .ToList();
+            personal = await SitioPublico.ObtenerPersonalAsync();
         }
         catch (Exception ex)
         {
+            // El sitio público no usa los mensajes de Ant Design: el error se muestra en la página.
             error = true;
-            Console.WriteLine($"Error al cargar el personal: {ex.Message}");
+            Logger.LogError(ex, "No se pudo cargar el personal del sitio público");
         }
         finally
         {
@@ -211,45 +174,41 @@
         }
     }
 
-    private static PersonaViewModel DeBombero(BomberoPublico b) => new()
-    {
-        Nombre = $"{b.Nombre} {b.Apellido}",
-        Rango = b.Grado.GetDisplayName(),
-        Grupo = GrupoJerarquico(b.Grado),
-        Orden = (int)b.Grado,
-        AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
-        // Sin fecha de ingreso cargada no se muestra la antigüedad: "0 años" sería inventarla.
-        MostrarAnios = b.FechaAceptacion is not null,
-        Foto = b.ImagenId is int foto ? $"/api/Imagenes/publica/{foto}" : ""
-    };
-
     public void Dispose() => suscripcion.Dispose();
 
-    private static string GrupoJerarquico(EscalafonJerarquico grado) => grado switch
+    /// <summary>El estado que viaja con la página, o <c>null</c> si es demasiado largo.</summary>
+    private EstadoDeLaPagina? EstadoParaGuardar()
     {
-        EscalafonJerarquico.Jefe or EscalafonJerarquico.Segundojefe => "Jefatura",
-        EscalafonJerarquico.PrimerOficial or EscalafonJerarquico.SegundoOficial or EscalafonJerarquico.TercerOficial => "Oficiales",
-        EscalafonJerarquico.Bombero => "Bomberos",
-        EscalafonJerarquico.Aspirante => "Aspirantes",
-        _ => "Suboficiales"
-    };
+        // Cada aspirante toma la primera posición igual que todavía no usó otro: dos personas
+        // con los mismos datos visibles no terminan en la misma.
+        var activos = personal.CuerpoActivo;
+        var usadas = new bool[activos.Count];
+        var posiciones = new int[personal.Aspirantes.Count];
+        for (var a = 0; a < posiciones.Length; a++)
+        {
+            posiciones[a] = -1;
+            for (var i = 0; i < activos.Count && posiciones[a] < 0; i++)
+            {
+                if (!usadas[i] && activos[i] == personal.Aspirantes[a])
+                {
+                    usadas[i] = true;
+                    posiciones[a] = i;
+                }
+            }
+            if (posiciones[a] < 0)
+                return null;
+        }
 
-    private static int CalcularAniosServicio(DateTime? fechaAceptacion)
-    {
-        if (fechaAceptacion == null) return 0;
-        var hoy = DateTime.Today;
-        var ingreso = fechaAceptacion.Value;
-        var anios = hoy.Year - ingreso.Year;
-        if (ingreso.Date > hoy.AddYears(-anios)) anios--;
-        return anios;
+        var estado = new EstadoDeLaPagina(personal with { Aspirantes = Array.Empty<PersonaDelSitioPublico>() }, posiciones);
+        return System.Text.Json.JsonSerializer.Serialize(estado).Length <= LargoMaximoDelEstado ? estado : null;
     }
 
-    private List<PersonaViewModel> Lista(Categoria categoria) => categoria switch
+    private IReadOnlyList<PersonaDelSitioPublico> Lista(Categoria categoria) => categoria switch
     {
-        Categoria.Reserva => bomberosReserva,
-        Categoria.ComisionDirectiva => comisionDirectiva,
-        Categoria.Aspirantes => aspirantes,
-        _ => bomberosActivos
+        Categoria.Reserva => personal.Reserva,
+        Categoria.ComisionDirectiva => personal.ComisionDirectiva,
+        Categoria.Aspirantes => personal.Aspirantes,
+        _ => personal.CuerpoActivo
     };
 
     private string ClaveSeleccionada => categorias.First(c => c.Categoria == seleccionada).Clave;
