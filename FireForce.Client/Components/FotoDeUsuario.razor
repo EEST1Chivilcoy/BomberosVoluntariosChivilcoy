@@ -1,6 +1,8 @@
 @using FireForce.Client.Helpers
+@using Microsoft.Extensions.Logging
 
 @inject IMessageService Mensajes
+@inject ILogger<FotoDeUsuario> Logger
 
 @* Foto de una persona: muestra la actual (o un ícono) y permite elegir una nueva.
    Solo elige y previsualiza; guardarla es responsabilidad del formulario que lo contiene.
@@ -84,7 +86,7 @@
         }
         catch (Exception ex)
         {
-            Mensajes.Error($"No se pudo cargar la foto: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la foto");
         }
         finally
         {
