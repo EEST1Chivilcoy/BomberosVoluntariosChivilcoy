@@ -1,328 +1,129 @@
-﻿@implements IDisposable
-@using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Client.Services
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Ascensos
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@inject IAscensoService AscensoService
+@inject IMessageService Mensajes
 
-@inject IBomberoService BomberoService
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService message
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-<Modal Visible="@Visible"
-       Title="Nuevo Ascenso"
-       Width=@("100%")
-       Style="max-width: 800px;"
-       Footer="null"
-       DestroyOnClose
-       Centered
-       WrapClassName="modal-abm modal-crear-ascenso"
-       OnCancel="@(() => OnClose.InvokeAsync())">
-    <div class="modal-content-abm">
-        <Form Model="AscensoVM"
-              Layout="FormLayout.Vertical"
-              OnFinish="OnFinish"
-              OnFinishFailed="OnFinishFailed">
-            <DataAnnotationsValidator />
-            <ValidationSummary />
-            <Row Gutter="16">
-                <AntDesign.Col Span="12">
-                    <FormItem Label="👤 Personal Afectado" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="int"
-                                DataSource="@BomberoTodos"
-                                @bind-Value="@Bombero"
-                                LabelName="@nameof(BomberoViweModel.NombreYApellido)"
-                                ValueName="@nameof(BomberoViweModel.NumeroLegajo)"
-                                Placeholder="Seleccione Bombero Encargado"
-                                DefaultActiveFirstOption="false"
-                                OnSelectedItemChanged="HandleChange"
-                                EnableSearch />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <FormItem Label="📅 Fecha de Ascenso" Required Class="modal-form-item-abm">
-                        <DatePicker Mask="dd/MM/yyyy" TValue="DateTime" DefaultValue="DateTime.Now" @bind-Value="AscensoVM.FechaAscenso" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <AntDesign.Col Span="24" Class="modal-form-full-width-abm">
-                <FormItem Label="📝 Descripción" Class="modal-form-item-abm">
-                    <TextArea @bind-Value="AscensoVM.Descripcion" 
-                              Rows="4"
-                              ShowCounts
-                              MaxLength="500"/>
-                </FormItem>
-            </AntDesign.Col>
-            <Row Gutter="16">
-                <AntDesign.Col Span="12">
-                    <FormItem Label="🎖️ Grado anterior" Class="modal-form-item-abm">
-                        <Input Value="@AscensoVM.GradoAntiguo.GetDisplayName()" ReadOnly />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <FormItem Label="🎖️ Grado ascenso" Required Class="modal-form-item-abm">
-                        <Select TItem="EscalafonJerarquico"
-                                TItemValue="EscalafonJerarquico"
-                                DataSource="@GradosDisponiblesParaAscenso"
-                                @bind-Value="@AscensoVM.GradoAscenso"
-                                Placeholder="Seleccione grado de ascenso"
-                                DefaultActiveFirstOption="false"
-                                Disabled="@(AscensoVM.GradoAntiguo == EscalafonJerarquico.Jefe)"
-                                OnSelectedItemChanged="@OnGradoAscensoChange">
-                            <LabelTemplate Context="item">
-                                @item.GetDisplayName()
-                            </LabelTemplate>
-                            <ItemTemplate Context="item">
-                                @item.GetDisplayName()
-                            </ItemTemplate>
-                        </Select>
-                        @if (AscensoVM.GradoAntiguo == EscalafonJerarquico.Jefe)
-                        {
-                            <div class="grado-error">Ya se encuentra en el grado máximo</div>
-                        }
-                        @if (!string.IsNullOrEmpty(gradoAscensoError))
-                        {
-                            <div class="grado-error">@gradoAscensoError</div>
-                        }
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <Row Gutter="16">
-                <AntDesign.Col Span="12">
-                    <FormItem Label="📚 Número de libro" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="AscensoVM.NumeroLibro" />
-                        <ValidationMessage For="() => AscensoVM.NumeroLibro" />
-                    </FormItem>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <FormItem Label="📄 Número de acta" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="AscensoVM.NumeroActa" />
-                        <ValidationMessage For="() => AscensoVM.NumeroActa" />
-                    </FormItem>
-                </AntDesign.Col>
-            </Row>
-            <div class="modal-footer-abm">
-                <Button Class="ant-btn-primary" HtmlType="submit">
-                    Ascender Bombero
-                </Button>
-            </div>
-        </Form>
+<Form Model="ascenso"
+      Layout="FormLayout.Vertical"
+      ValidateOnChange
+      OnFinish="GuardarAsync"
+      Loading="guardando">
+    <ErroresDelServicio Problema="@problema" />
+    <Row Gutter="16">
+        <AntDesign.Col Span="12">
+            <FormItem Label="👤 Personal afectado" Class="modal-form-item-abm">
+                <Select TItem="BomberoParaAscenso"
+                        TItemValue="int?"
+                        DataSource="@bomberos"
+                        @bind-Value="context.BomberoId"
+                        LabelName="@nameof(BomberoParaAscenso.ApellidoYNombre)"
+                        ValueName="@nameof(BomberoParaAscenso.Id)"
+                        Placeholder="Seleccioná el bombero"
+                        DefaultActiveFirstOption="false"
+                        OnSelectedItemChanged="AlElegirBombero"
+                        AllowClear
+                        EnableSearch />
+            </FormItem>
+        </AntDesign.Col>
+        <AntDesign.Col Span="12">
+            <FormItem Label="📅 Fecha de ascenso" Class="modal-form-item-abm">
+                <DatePicker TValue="DateOnly?" Mask="dd/MM/yyyy" Format="dd/MM/yyyy" AllowClear="false"
+                            @bind-Value="context.Fecha" Style="width: 100%;" />
+            </FormItem>
+        </AntDesign.Col>
+    </Row>
+    <AntDesign.Col Span="24" Class="modal-form-full-width-abm">
+        <FormItem Label="📝 Descripción" Class="modal-form-item-abm">
+            <TextArea @bind-Value="context.Descripcion"
+                      Rows="4"
+                      ShowCount
+                      MaxLength="255" />
+        </FormItem>
+    </AntDesign.Col>
+    <Row Gutter="16">
+        <AntDesign.Col Span="12">
+            <FormItem Label="🎖️ Grado actual" Class="modal-form-item-abm">
+                <Input TValue="string" Value="@elegido?.GradoActual.GetDisplayName()" ReadOnly />
+            </FormItem>
+        </AntDesign.Col>
+        <AntDesign.Col Span="12">
+            <FormItem Label="🎖️ Grado al que asciende" Class="modal-form-item-abm"
+                      Help="@(elegido is { GradoSiguiente: null } ? "Ya tiene el grado más alto." : null)">
+                <EnumSelect TEnum="EscalafonJerarquico?" @bind-Value="context.GradoNuevo" Disabled />
+            </FormItem>
+        </AntDesign.Col>
+    </Row>
+    <Row Gutter="16">
+        <AntDesign.Col Span="12">
+            <FormItem Label="📚 Número de libro" Class="modal-form-item-abm">
+                <AntDesign.InputNumber TValue="int?" @bind-Value="context.NumeroLibro" Min="1" Style="width: 100%;" />
+            </FormItem>
+        </AntDesign.Col>
+        <AntDesign.Col Span="12">
+            <FormItem Label="📄 Número de acta" Class="modal-form-item-abm">
+                <AntDesign.InputNumber TValue="int?" @bind-Value="context.NumeroActa" Min="1" Style="width: 100%;" />
+            </FormItem>
+        </AntDesign.Col>
+    </Row>
+    <div class="modal-footer-abm">
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="guardando">
+            Ascender bombero
+        </Button>
     </div>
-</Modal>
-
-
-
+</Form>
 
 @code {
-    [Parameter] public EventCallback OnClose { get; set; }
-    [Parameter] public bool Visible { get; set; }
-    List<BomberoViweModel> BomberoTodos = new List<BomberoViweModel>();
-    public Bombero[]? bomberos;
-    public int Bombero { get; set; }
-    BomberosDbContext Context { get; set; }
-    AscensoViewModel AscensoVM { get; set; } = new AscensoViewModel();
-    private string gradoAscensoError = string.Empty;
+    /// <summary>Se invoca cuando el ascenso quedó guardado.</summary>
+    [Parameter] public EventCallback OnGuardado { get; set; }
 
-    // Computed property para obtener grados disponibles para ascenso
-    private List<EscalafonJerarquico> GradosDisponiblesParaAscenso
-    {
-        get
-        {
-            if (AscensoVM.GradoAntiguo == EscalafonJerarquico.Jefe)
-            {
-                return new List<EscalafonJerarquico>();
-            }
-
-            // Retorna solo los grados con valor numérico menor (mayor jerarquía)
-            return Enum.GetValues<EscalafonJerarquico>()
-                .Where(g => (int)g < (int)AscensoVM.GradoAntiguo)
-                .OrderBy(g => (int)g)
-                .ToList();
-        }
-    }
-
-    private void OnGradoAscensoChange(EscalafonJerarquico gradoSeleccionado)
-    {
-        ValidateGradoAscenso();
-    }
-
-    private void ValidateGradoAscenso()
-    {
-        gradoAscensoError = string.Empty;
-
-        if (AscensoVM.GradoAscenso == default(EscalafonJerarquico))
-        {
-            return;
-        }
-
-        // Validar que el nuevo grado sea superior (menor valor numérico)
-        if ((int)AscensoVM.GradoAscenso >= (int)AscensoVM.GradoAntiguo)
-        {
-            gradoAscensoError = "El grado de ascenso debe ser superior al grado actual";
-            AscensoVM.GradoAscenso = default(EscalafonJerarquico);
-        }
-
-        StateHasChanged();
-    }
-
-    private async void HandleChange()
-    {
-        Bombero bombero = Context.Bomberos.Where(b => b.NumeroLegajo == Bombero).SingleOrDefault();
-        if (bombero != null)
-        {
-            AscensoVM.GradoAntiguo = bombero.Grado;
-            AscensoVM.GradoAscenso = default(EscalafonJerarquico); // Reset grado ascenso
-            gradoAscensoError = string.Empty;
-            StateHasChanged();
-        }
-    }
-
-    // View Model with validation
-
-    public class AscensoViewModel : IValidatableObject
-    {
-        public Bombero PersonalAfectado { get; set; }
-
-        [Required(ErrorMessage = "La fecha de ascenso es obligatoria.")]
-        public DateTime FechaAscenso { get; set; }
-
-        public string Descripcion { get; set; }
-
-        public EscalafonJerarquico GradoAntiguo { get; set; }
-
-        public EscalafonJerarquico GradoAscenso { get; set; }
-
-        [Range(1, int.MaxValue, ErrorMessage = "El número de libro debe ser mayor que 0.")]
-        public int NumeroLibro { get; set; }
-
-        [Range(1, int.MaxValue, ErrorMessage = "El número de acta debe ser mayor que 0.")]
-        public int NumeroActa { get; set; }
-
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        {
-            // Validar que GradoAscenso sea superior (menor valor numérico) a GradoAntiguo
-            if (GradoAscenso != default(EscalafonJerarquico) && (int)GradoAscenso >= (int)GradoAntiguo)
-            {
-                yield return new ValidationResult(
-                    "El grado de ascenso debe ser superior al grado actual.",
-                    new[] { nameof(GradoAscenso) }
-                );
-            }
-
-            // Validar que no se intente ascender si ya está en el grado máximo
-            if (GradoAntiguo == EscalafonJerarquico.Jefe)
-            {
-                yield return new ValidationResult(
-                    "El bombero ya se encuentra en el grado máximo (Jefe).",
-                    new[] { nameof(GradoAntiguo) }
-                );
-            }
-        }
-    }
-
-
-    // OnFinish
-
-    private async void OnFinish(EditContext editContext)
-    {
-        try
-        {
-            // Validación adicional antes de guardar
-            if ((int)AscensoVM.GradoAscenso >= (int)AscensoVM.GradoAntiguo)
-            {
-                await message.ErrorAsync("El grado de ascenso debe ser superior al grado actual");
-                return;
-            }
-            if (AscensoVM.FechaAscenso.Date > DateTime.Today)
-            {
-                await message.ErrorAsync("La fecha de ascenso no puede ser posterior a la fecha actual");
-                return;
-            }
-            if (AscensoVM.GradoAntiguo == EscalafonJerarquico.Jefe)
-            {
-                await message.ErrorAsync("El bombero ya se encuentra en el grado máximo");
-                return;
-            }
-
-            Bombero? BomberoAfectado = await Context.Bomberos.Where(b => b.NumeroLegajo == Bombero).SingleOrDefaultAsync();
-            
-            if (BomberoAfectado == null)
-            {
-                await message.ErrorAsync("No se encontró el bombero seleccionado");
-                return;
-            }
-
-            AscensoBombero ascenso = new()
-                {
-                    FechaAscenso = DateOnly.FromDateTime(AscensoVM.FechaAscenso),
-                    Descripcion = AscensoVM.Descripcion,
-                    GradoAntiguo = AscensoVM.GradoAntiguo,
-                    GradoAscenso = AscensoVM.GradoAscenso,
-                    PersonalAfectado = BomberoAfectado,
-                    NumeroActa = AscensoVM.NumeroActa,
-                    NumeroLibero = AscensoVM.NumeroLibro
-                };
-            
-            await BomberoService.AscenderBombero(ascenso);
-            await Init();
-            await OnClose.InvokeAsync();
-            StateHasChanged();
-            await message.SuccessAsync("Bombero Ascendido");
-        }
-        catch (Exception e)
-        {
-            await Init();
-            StateHasChanged();
-            if (e.InnerException != null)
-                await message.ErrorAsync(e.InnerException.Message, 5);
-            else
-                await message.ErrorAsync(e.Message, 5);
-
-        }
-    }
-    
-    private void OnFinishFailed(EditContext editContext)
-    {
-        Console.WriteLine($"Failed:{JsonSerializer.Serialize(AscensoVM)}");
-    }
-
-    // Init y Carga de datos
-
-    public async Task CargarBomberosView()
-    {
-        BomberoTodos = new();
-        var bomberos = await Context.Bomberos.ToListAsync();
-        foreach (Bombero b in bomberos)
-        {
-            BomberoViweModel bombero = new()
-                {
-                    Nombre = b.Usuario.Nombre,
-                    Apellido = b.Usuario.Apellido,
-                    NumeroLegajo = b.NumeroLegajo
-                };
-            BomberoTodos.Add(bombero);
-        }
-    }
+    private NuevoAscenso ascenso = new();
+    private IReadOnlyList<BomberoParaAscenso> bomberos = Array.Empty<BomberoParaAscenso>();
+    private BomberoParaAscenso? elegido;
+    private Problema? problema;
+    private bool guardando;
 
     protected override async Task OnInitializedAsync()
     {
-        await Init();
+        bomberos = await AscensoService.ObtenerBomberosAsync();
     }
 
-    private async Task Init()
+    // Después de otro ascenso, la lista cargada al abrir el formulario tiene grados viejos.
+    private async Task ActualizarGradosAsync()
     {
-        AscensoVM = new();
-        gradoAscensoError = string.Empty;
-
-        Context = DbFactory.CreateDbContext();
-
-        await CargarBomberosView();
+        bomberos = await AscensoService.ObtenerBomberosAsync();
+        AlElegirBombero(bomberos.FirstOrDefault(b => b.Id == ascenso.BomberoId));
     }
 
-    public void Dispose()
+    // El grado nuevo no se elige: es el siguiente al actual, que calcula el servicio.
+    private void AlElegirBombero(BomberoParaAscenso? bombero)
     {
-        Context?.Dispose();
+        elegido = bombero;
+        ascenso.GradoNuevo = bombero?.GradoSiguiente;
+    }
+
+    private async Task GuardarAsync(EditContext _)
+    {
+        if (guardando)
+            return;
+
+        guardando = true;
+        try
+        {
+            var resultado = await AscensoService.RegistrarAsync(ascenso);
+            problema = resultado.Problema;
+            if (resultado.Exitoso)
+                await OnGuardado.InvokeAsync();
+            else if (resultado.Problema?.Codigo == CodigosDeAscensos.GradoCambiado)
+                await ActualizarGradosAsync();
+            Mensajes.Mostrar(resultado, "Ascenso registrado.");
+        }
+        finally
+        {
+            guardando = false;
+        }
     }
 }

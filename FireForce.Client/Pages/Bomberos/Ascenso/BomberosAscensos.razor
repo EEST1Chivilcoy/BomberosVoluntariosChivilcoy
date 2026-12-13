@@ -1,14 +1,8 @@
-﻿@implements IDisposable
-@using System.ComponentModel.DataAnnotations
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService message
-@page "/fire-force/bomberos/ascenso"
-
-@using Microsoft.AspNetCore.Authorization
+﻿@page "/fire-force/bomberos/ascenso"
 @attribute [Authorize(Policy = "AdminOnly")]
+@using FireForce.Shared.DTOs.Ascensos
+@using FireForce.Shared.Services
+@inject IAscensoService AscensoService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -31,7 +25,7 @@
                 </div>
                 <div class="actions-row">
                     <Button Class="modern-button add-button"
-                            OnClick="()=>_visibleCargar = true"
+                            OnClick="() => modalVisible = true"
                             Icon="plus"
                             Size="ButtonSize.Large">
                         Nuevo Ascenso
@@ -39,68 +33,62 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="ascensos" PageSize="6" Responsive>
+                <Table DataSource="ascensos"
+                       TItem="AscensoResumen"
+                       PageSize="6"
+                       Responsive
+                       Loading="cargando">
                     <ColumnDefinitions Context="ascenso">
                         <PropertyColumn Title="🆔 Legajo"
-                                        Property="a => a.PersonalAfectado.NumeroLegajo"
+                                        Property="a => a.NumeroLegajo"
                                         Sortable
                                         Width="120px"
-                                        Fixed="ColumnFixPlacement.Left">
-                        </PropertyColumn>
-                        <PropertyColumn Title="👤 Nombre y Apellido"
-                                        Property="a => a.NombreYApellido"
+                                        Fixed="ColumnFixPlacement.Left" />
+                        <PropertyColumn Title="👤 Apellido y nombre"
+                                        Property="a => a.ApellidoYNombre"
                                         Sortable
-                                        Width="220px">
-                        </PropertyColumn>
+                                        Width="220px" />
                         <PropertyColumn Title="📅 Fecha de ascenso"
-                                        Property="a => a.FechaAscenso"
+                                        Property="a => a.Fecha"
                                         Sortable
                                         Width="140px">
+                            @ascenso.Fecha.ToString("dd/MM/yyyy")
                         </PropertyColumn>
                         <PropertyColumn Title="📝 Descripción"
                                         Property="a => a.Descripcion"
                                         Sortable
-                                        Width="180px">
-                        </PropertyColumn>
-                        <PropertyColumn Title="🎖️ Grado Anterior"
-                                        Property="a => a.GradoAntiguo"
+                                        Width="180px" />
+                        <PropertyColumn Title="🎖️ Grado anterior"
+                                        Property="a => a.GradoAnterior"
                                         Sortable
                                         Width="160px">
-                            <Template>
-                                <span>
-                                    <Icon Type="crown" /> @ascenso.GradoAntiguo.GetDisplayName()
-                                </span>
-                            </Template>
+                            <span>
+                                <Icon Type="crown" /> @ascenso.GradoAnterior.GetDisplayName()
+                            </span>
                         </PropertyColumn>
-                        <PropertyColumn Title="🎖️ Grado Ascendido"
-                                        Property="a => a.GradoAscenso"
+                        <PropertyColumn Title="🎖️ Grado ascendido"
+                                        Property="a => a.GradoNuevo"
                                         Sortable
                                         Width="160px">
-                            <Template>
-                                <span>
-                                    <Icon Type="crown" /> @ascenso.GradoAscenso.GetDisplayName()
-                                </span>
-                            </Template>
+                            <span>
+                                <Icon Type="crown" /> @ascenso.GradoNuevo.GetDisplayName()
+                            </span>
                         </PropertyColumn>
                         <PropertyColumn Title="📚 Nº Libro"
                                         Property="a => a.NumeroLibro"
                                         Sortable
                                         Width="120px">
-                            <Template>
-                                <span>
-                                    <Icon Type="book" /> @ascenso.NumeroLibro
-                                </span>
-                            </Template>
+                            <span>
+                                <Icon Type="book" /> @ascenso.NumeroLibro
+                            </span>
                         </PropertyColumn>
                         <PropertyColumn Title="📄 Nº Acta"
                                         Property="a => a.NumeroActa"
                                         Sortable
                                         Width="120px">
-                            <Template>
-                                <span>
-                                    <Icon Type="file-text" /> @ascenso.NumeroActa
-                                </span>
-                            </Template>
+                            <span>
+                                <Icon Type="file-text" /> @ascenso.NumeroActa
+                            </span>
                         </PropertyColumn>
                     </ColumnDefinitions>
                 </Table>
@@ -109,82 +97,46 @@
     </div>
 </div>
 
-@if (_visibleCargar == true)
+@if (modalVisible)
 {
-    <AgregarAscenso Visible="_visibleCargar" OnClose="OnClose" />
+    <Modal Title="Nuevo Ascenso"
+           Width="@("100%")"
+           Style="max-width: 800px;"
+           Footer="null"
+           OnCancel="() => modalVisible = false"
+           Visible="@modalVisible"
+           DestroyOnClose
+           Centered
+           WrapClassName="modal-abm modal-crear-ascenso">
+        <div class="modal-content-abm">
+            <AgregarAscenso OnGuardado="AlGuardar" />
+        </div>
+    </Modal>
 }
 
 @code {
-    List<AscensoViewModel> ascensos = new List<AscensoViewModel>();
+    private IReadOnlyList<AscensoResumen> ascensos = Array.Empty<AscensoResumen>();
+    private bool cargando = true;
+    private bool modalVisible;
 
-    // Variables
-    BomberosDbContext Context { get; set; }
-    bool _visibleCargar = false;
+    protected override async Task OnInitializedAsync() => await CargarAsync();
 
-    // View Model
-    public class AscensoViewModel
+    private async Task CargarAsync()
     {
-        public Bombero PersonalAfectado { get; set; }
-        public string NombreYApellido { get; set; }
-
-        [Required(ErrorMessage = "La fecha de ascenso es obligatoria.")]
-        public DateOnly FechaAscenso { get; set; }
-
-        public string Descripcion { get; set; }
-        public EscalafonJerarquico GradoAntiguo { get; set; }
-        public EscalafonJerarquico GradoAscenso { get; set; }
-
-        [Required(ErrorMessage = "El número de libro es obligatorio.")]
-        public int NumeroLibro { get; set; }
-
-        [Required(ErrorMessage = "El número de acta es obligatorio.")]
-        public int NumeroActa { get; set; }
-    }
-
-    // Init y Carga de datos
-
-    public async void OnClose()
-    {
-        _visibleCargar = false;
-        await Init();
-        StateHasChanged();
-    }
-
-    public async Task CargarAscenso()
-    {
-        ascensos.Clear(); // Limpia la lista de ascensos antes de cargar nuevos datos
-        var ascenso = await Context.AscensoBomberos.ToListAsync();
-
-        foreach (var a in ascenso)
+        cargando = true;
+        try
         {
-            var bomberoafectado = await Context.Bomberos.Where(b => b.FichaId == a.BomberoId).SingleOrDefaultAsync();
-            AscensoViewModel ac = new()
-            {
-                PersonalAfectado = bomberoafectado,
-                NombreYApellido = bomberoafectado.Usuario.Nombre + " " + bomberoafectado.Usuario.Apellido,
-                FechaAscenso = a.FechaAscenso,
-                Descripcion = a.Descripcion,
-                GradoAntiguo = a.GradoAntiguo,
-                GradoAscenso = a.GradoAscenso,
-                NumeroLibro = a.NumeroLibero,
-                NumeroActa = a.NumeroActa
-            };
-            ascensos.Add(ac);
+            ascensos = await AscensoService.ObtenerTodosAsync();
+        }
+        finally
+        {
+            cargando = false;
         }
     }
 
-    protected override async Task OnInitializedAsync()
+    private async Task AlGuardar()
     {
-        await Init();
-    }
-    private async Task Init()
-    {
-
-        Context = DbFactory.CreateDbContext();
-        await CargarAscenso();
-    }
-    public void Dispose()
-    {
-        Context?.Dispose();
+        modalVisible = false;
+        await CargarAsync();
     }
 }
