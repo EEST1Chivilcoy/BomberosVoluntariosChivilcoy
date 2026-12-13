@@ -2,7 +2,10 @@
 @attribute [Authorize(Policy = "AdminOnly")]
 @using FireForce.Shared.DTOs.Sanciones
 @using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ISancionService SancionService
+@inject IMessageService Mensajes
+@inject ILogger<BomberosSancionados> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -34,7 +37,7 @@
             </div>
             <div class="abm-table-container">
                 <Table DataSource="sanciones"
-                       TItem="SancionResumen"
+                       TItem="SancionParaLista"
                        PageSize="10"
                        Responsive
                        Loading="cargando"
@@ -118,7 +121,7 @@
 }
 
 @code {
-    private IReadOnlyList<SancionResumen> sanciones = Array.Empty<SancionResumen>();
+    private IReadOnlyList<SancionParaLista> sanciones = Array.Empty<SancionParaLista>();
     private bool cargando = true;
     private bool modalVisible;
 
@@ -130,6 +133,10 @@
         try
         {
             sanciones = await SancionService.ObtenerTodasAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las sanciones");
         }
         finally
         {

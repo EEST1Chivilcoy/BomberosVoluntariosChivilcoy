@@ -9,7 +9,7 @@ namespace FireForce.Shared.DTOs.Sanciones
     /// Duración en días, contando el primero y el último. Solo la tiene el tipo
     /// <see cref="TipoSancion.Sancion"/>; en los demás es <c>null</c>.
     /// </param>
-    public sealed record SancionResumen(
+    public sealed record SancionParaLista(
         int Id,
         int BomberoId,
         int NumeroLegajo,

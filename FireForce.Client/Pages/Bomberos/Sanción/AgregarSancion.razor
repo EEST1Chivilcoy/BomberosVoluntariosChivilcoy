@@ -3,9 +3,11 @@
 @using FireForce.Shared.DTOs.Selectores
 @using FireForce.Shared.Resultados
 @using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ISancionService SancionService
 @inject ISelectorService Selectores
 @inject IMessageService Mensajes
+@inject ILogger<AgregarSancion> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -87,7 +89,7 @@
     /// <summary>Se invoca cuando la sanción quedó guardada.</summary>
     [Parameter] public EventCallback OnGuardada { get; set; }
 
-    private NuevaSancion sancion = new();
+    private DatosDeSancion sancion = new();
     private IReadOnlyList<BomberoParaSelector> bomberos = Array.Empty<BomberoParaSelector>();
     private Problema? problema;
     private bool guardando;
@@ -96,7 +98,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        bomberos = await Selectores.ObtenerBomberosAsync();
+        try
+        {
+            bomberos = await Selectores.ObtenerBomberosAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bomberos");
+        }
     }
 
     private async Task GuardarAsync(EditContext _)
@@ -112,6 +121,10 @@
             if (resultado.Exitoso)
                 await OnGuardada.InvokeAsync();
             Mensajes.Mostrar(resultado, "Sanción registrada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar la sanción");
         }
         finally
         {

@@ -2,8 +2,10 @@
 @using FireForce.Shared.DTOs.Ascensos
 @using FireForce.Shared.Resultados
 @using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IAscensoService AscensoService
 @inject IMessageService Mensajes
+@inject ILogger<AgregarAscenso> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -80,7 +82,7 @@
     /// <summary>Se invoca cuando el ascenso quedó guardado.</summary>
     [Parameter] public EventCallback OnGuardado { get; set; }
 
-    private NuevoAscenso ascenso = new();
+    private DatosDeAscenso ascenso = new();
     private IReadOnlyList<BomberoParaAscenso> bomberos = Array.Empty<BomberoParaAscenso>();
     private BomberoParaAscenso? elegido;
     private Problema? problema;
@@ -88,7 +90,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        bomberos = await AscensoService.ObtenerBomberosAsync();
+        try
+        {
+            bomberos = await AscensoService.ObtenerBomberosAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bomberos");
+        }
     }
 
     // Después de otro ascenso, la lista cargada al abrir el formulario tiene grados viejos.
@@ -120,6 +129,10 @@
             else if (CodigosDeAscensos.PorDatosViejos(resultado.Problema?.Codigo))
                 await ActualizarGradosAsync();
             Mensajes.Mostrar(resultado, "Ascenso registrado.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar el ascenso");
         }
         finally
         {

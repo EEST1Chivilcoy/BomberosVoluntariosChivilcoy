@@ -7,16 +7,13 @@ using FireForce.Shared.Resultados;
 using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
 using Microsoft.EntityFrameworkCore;
-using MySqlConnector;
+using FireForce.Core.Services.Comun;
 
 namespace FireForce.Core.Services.PartesVehiculo
 {
     /// <inheritdoc cref="IParteVehiculoService"/>
     public class ParteVehiculoService : IParteVehiculoService
     {
-        private const string CodigoNoEncontrada = "partes-vehiculo.no-encontrada";
-        private const string CodigoNombreRepetido = "partes-vehiculo.nombre-repetido";
-
         private readonly IDbContextFactory<BomberosDbContext> _fabrica;
 
         public ParteVehiculoService(IDbContextFactory<BomberosDbContext> fabrica)
@@ -126,18 +123,18 @@ namespace FireForce.Core.Services.PartesVehiculo
                 await context.SaveChangesAsync();
                 return true;
             }
-            catch (DbUpdateException ex) when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+            catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))
             {
                 return false;
             }
         }
 
         private static Problema NoEncontrada() =>
-            Problema.NoEncontrado(CodigoNoEncontrada, "No se encontró la parte del vehículo.");
+            Problema.NoEncontrado(CodigosDePartesVehiculo.NoEncontrada, "No se encontró la parte del vehículo.");
 
         private static Problema NombreRepetido(string nombre, CategoriaParteVehiculo categoria) =>
             Problema.Conflicto(
-                CodigoNombreRepetido,
+                CodigosDePartesVehiculo.NombreRepetido,
                 $"Ya existe una parte de {categoria.GetDisplayName().ToLower()} con el nombre \"{nombre}\".",
                 nameof(DatosDeParteVehiculo.Nombre));
     }

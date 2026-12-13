@@ -24,7 +24,7 @@ namespace FireForce.Core.Services.Sanciones
             _logger = logger;
         }
 
-        public async Task<IReadOnlyList<SancionResumen>> ObtenerTodasAsync()
+        public async Task<IReadOnlyList<SancionParaLista>> ObtenerTodasAsync()
         {
             await using var context = await _fabrica.CreateDbContextAsync();
             var filas = await context.Sanciones
@@ -53,7 +53,7 @@ namespace FireForce.Core.Services.Sanciones
                     var conPeriodo = s.TipoSancion == TipoSancion.Sancion;
                     // El formulario anterior no controlaba el orden de las fechas: sin duración negativa.
                     var diasValidos = conPeriodo && s.FechaHasta >= s.FechaDesde;
-                    return new SancionResumen(
+                    return new SancionParaLista(
                         s.SancionId,
                         s.BomberoId,
                         s.NumeroLegajo,
@@ -68,7 +68,7 @@ namespace FireForce.Core.Services.Sanciones
                 .ToList();
         }
 
-        public async Task<Resultado<int>> RegistrarAsync(NuevaSancion datos)
+        public async Task<Resultado<int>> RegistrarAsync(DatosDeSancion datos)
         {
             if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
                 return invalido;
@@ -79,7 +79,7 @@ namespace FireForce.Core.Services.Sanciones
                 .IgnoreAutoIncludes()
                 .SingleOrDefaultAsync(b => b.FichaId == datos.BomberoId);
             if (bombero is null)
-                return Problema.ReglaDeNegocio("sanciones.bombero-inexistente", "El bombero elegido ya no existe.", nameof(NuevaSancion.BomberoId));
+                return Problema.ReglaDeNegocio(CodigosDeSanciones.BomberoInexistente, "El bombero elegido ya no existe.", nameof(DatosDeSancion.BomberoId));
 
             var tipo = datos.Tipo!.Value;
             var desde = datos.FechaDesde!.Value;
@@ -101,7 +101,7 @@ namespace FireForce.Core.Services.Sanciones
             {
                 bombero.Estado = EstadoBombero.Baja;
                 advertencias.Add(new Advertencia(
-                    "sanciones.bombero-dado-de-baja",
+                    CodigosDeSanciones.BomberoDadoDeBaja,
                     "El bombero pasó a estado Baja. Su acceso al sistema no cambió: si corresponde, deshabilitalo en Usuarios."));
             }
 

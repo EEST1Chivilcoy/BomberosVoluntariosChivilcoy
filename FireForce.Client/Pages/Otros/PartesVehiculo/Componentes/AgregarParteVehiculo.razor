@@ -3,7 +3,9 @@
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Resultados
 @using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IMessageService Mensajes
+@inject ILogger<AgregarParteVehiculo> Logger
 @inject IParteVehiculoService ParteVehiculoService
 
 <Form Model="@_datos"
@@ -60,7 +62,7 @@
         }
         catch (Exception ex)
         {
-            Mensajes.Error($"No se pudo guardar la parte del vehículo: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la parte del vehículo");
         }
         finally
         {

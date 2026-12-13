@@ -2,7 +2,10 @@
 @attribute [Authorize(Policy = "AdminOnly")]
 @using FireForce.Shared.DTOs.Ascensos
 @using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IAscensoService AscensoService
+@inject IMessageService Mensajes
+@inject ILogger<BomberosAscensos> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -34,7 +37,7 @@
             </div>
             <div class="abm-table-container">
                 <Table DataSource="ascensos"
-                       TItem="AscensoResumen"
+                       TItem="AscensoParaLista"
                        PageSize="6"
                        Responsive
                        Loading="cargando">
@@ -115,7 +118,7 @@
 }
 
 @code {
-    private IReadOnlyList<AscensoResumen> ascensos = Array.Empty<AscensoResumen>();
+    private IReadOnlyList<AscensoParaLista> ascensos = Array.Empty<AscensoParaLista>();
     private bool cargando = true;
     private bool modalVisible;
 
@@ -127,6 +130,10 @@
         try
         {
             ascensos = await AscensoService.ObtenerTodosAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los ascensos");
         }
         finally
         {

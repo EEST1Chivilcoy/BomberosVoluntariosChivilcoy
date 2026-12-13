@@ -5,7 +5,7 @@ namespace FireForce.Shared.DTOs.Ascensos
     /// <summary>Un ascenso, como lo muestra el listado.</summary>
     /// <param name="Id">Identificador del ascenso.</param>
     /// <param name="BomberoId">Ficha del bombero que ascendió.</param>
-    public sealed record AscensoResumen(
+    public sealed record AscensoParaLista(
         int Id,
         int BomberoId,
         int NumeroLegajo,

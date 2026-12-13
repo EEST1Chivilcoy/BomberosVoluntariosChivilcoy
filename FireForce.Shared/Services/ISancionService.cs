@@ -7,7 +7,7 @@ namespace FireForce.Shared.Services
     public interface ISancionService
     {
         /// <summary>Todas las sanciones, de la más reciente a la más antigua.</summary>
-        Task<IReadOnlyList<SancionResumen>> ObtenerTodasAsync();
+        Task<IReadOnlyList<SancionParaLista>> ObtenerTodasAsync();
 
         /// <summary>
         /// Registra una sanción. Una sanción de tipo <see cref="Enums.TipoSancion.Baja"/> pasa además
@@ -16,6 +16,6 @@ namespace FireForce.Shared.Services
         /// un administrador en Usuarios.
         /// </summary>
         /// <returns>El identificador de la sanción creada.</returns>
-        Task<Resultado<int>> RegistrarAsync(NuevaSancion datos);
+        Task<Resultado<int>> RegistrarAsync(DatosDeSancion datos);
     }
 }

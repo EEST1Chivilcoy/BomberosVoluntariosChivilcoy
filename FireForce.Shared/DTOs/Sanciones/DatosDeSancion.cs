@@ -3,11 +3,20 @@ using FireForce.Shared.Enums;
 
 namespace FireForce.Shared.DTOs.Sanciones
 {
+    /// <summary>Códigos de los problemas y las advertencias de Sanciones.</summary>
+    public static class CodigosDeSanciones
+    {
+        public const string BomberoInexistente = "sanciones.bombero-inexistente";
+
+        /// <summary>Advertencia: la sanción de tipo Baja pasó al bombero a estado Baja.</summary>
+        public const string BomberoDadoDeBaja = "sanciones.bombero-dado-de-baja";
+    }
+
     /// <summary>
     /// Datos de una sanción nueva. Lo usan el formulario de la pantalla y el servicio, así las
     /// reglas de formato se escriben una sola vez.
     /// </summary>
-    public class NuevaSancion : IValidatableObject
+    public class DatosDeSancion : IValidatableObject
     {
         /// <summary>Ficha del bombero sancionado.</summary>
         [Required(ErrorMessage = "Elegí el bombero.")]

@@ -11,13 +11,13 @@ namespace FireForce.Shared.Services
     public interface IAscensoService
     {
         /// <summary>Todos los ascensos, del más reciente al más antiguo.</summary>
-        Task<IReadOnlyList<AscensoResumen>> ObtenerTodosAsync();
+        Task<IReadOnlyList<AscensoParaLista>> ObtenerTodosAsync();
 
         /// <summary>Todos los bomberos, ordenados por apellido y nombre, con su grado actual y el siguiente.</summary>
         Task<IReadOnlyList<BomberoParaAscenso>> ObtenerBomberosAsync();
 
         /// <summary>Registra un ascenso y cambia el grado del bombero, en la misma operación.</summary>
         /// <returns>El identificador del ascenso creado.</returns>
-        Task<Resultado<int>> RegistrarAsync(NuevoAscenso datos);
+        Task<Resultado<int>> RegistrarAsync(DatosDeAscenso datos);
     }
 }

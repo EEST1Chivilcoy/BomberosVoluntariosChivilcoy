@@ -33,14 +33,14 @@ namespace FireForce.Core.Services.Ascensos
         private static EscalafonJerarquico? GradoSiguiente(EscalafonJerarquico grado) =>
             grado is > EscalafonJerarquico.Jefe and <= EscalafonJerarquico.Aspirante ? grado - 1 : null;
 
-        public async Task<IReadOnlyList<AscensoResumen>> ObtenerTodosAsync()
+        public async Task<IReadOnlyList<AscensoParaLista>> ObtenerTodosAsync()
         {
             await using var context = await _fabrica.CreateDbContextAsync();
             return await context.AscensoBomberos
                 .AsNoTracking()
                 .OrderByDescending(a => a.FechaAscenso)
                 .ThenByDescending(a => a.AscensoBomberoId)
-                .Select(a => new AscensoResumen(
+                .Select(a => new AscensoParaLista(
                     a.AscensoBomberoId,
                     a.BomberoId,
                     a.PersonalAfectado.NumeroLegajo,
@@ -69,14 +69,14 @@ namespace FireForce.Core.Services.Ascensos
                 .ToList();
         }
 
-        public async Task<Resultado<int>> RegistrarAsync(NuevoAscenso datos)
+        public async Task<Resultado<int>> RegistrarAsync(DatosDeAscenso datos)
         {
             if (ValidationHelper.ProblemaDeValidacion(datos) is { } invalido)
                 return invalido;
 
             var fecha = datos.Fecha!.Value;
             if (fecha > DateOnly.FromDateTime(DateTime.Today))
-                return Problema.ReglaDeNegocio("ascensos.fecha-futura", "La fecha del ascenso no puede ser posterior a hoy.", nameof(NuevoAscenso.Fecha));
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.FechaFutura, "La fecha del ascenso no puede ser posterior a hoy.", nameof(DatosDeAscenso.Fecha));
 
             await using var context = await _fabrica.CreateDbContextAsync();
 
@@ -85,22 +85,22 @@ namespace FireForce.Core.Services.Ascensos
                 .IgnoreAutoIncludes()
                 .SingleOrDefaultAsync(b => b.FichaId == datos.BomberoId);
             if (bombero is null)
-                return Problema.ReglaDeNegocio(CodigosDeAscensos.BomberoInexistente, "El bombero elegido ya no existe.", nameof(NuevoAscenso.BomberoId));
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.BomberoInexistente, "El bombero elegido ya no existe.", nameof(DatosDeAscenso.BomberoId));
 
             // El grado se lee de la base: el de la pantalla puede ser de antes de otro ascenso.
             var gradoAnterior = bombero.Grado;
             if (!Enum.IsDefined(gradoAnterior))
-                return Problema.ReglaDeNegocio("ascensos.grado-invalido",
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.GradoInvalido,
                     "El bombero tiene cargado un grado que no existe en el escalafón: no se puede calcular su ascenso.",
-                    nameof(NuevoAscenso.BomberoId));
+                    nameof(DatosDeAscenso.BomberoId));
 
             if (GradoSiguiente(gradoAnterior) is not { } gradoSiguiente)
-                return Problema.ReglaDeNegocio(CodigosDeAscensos.GradoMaximo, "El bombero ya tiene el grado más alto.", nameof(NuevoAscenso.BomberoId));
+                return Problema.ReglaDeNegocio(CodigosDeAscensos.GradoMaximo, "El bombero ya tiene el grado más alto.", nameof(DatosDeAscenso.BomberoId));
 
             if (datos.GradoNuevo != gradoSiguiente)
                 return Problema.Conflicto(CodigosDeAscensos.GradoCambiado,
                     $"El grado del bombero cambió mientras tanto: ahora es {gradoAnterior.GetDisplayName()} y asciende a {gradoSiguiente.GetDisplayName()}.",
-                    nameof(NuevoAscenso.BomberoId));
+                    nameof(DatosDeAscenso.BomberoId));
 
             var ascenso = new AscensoBombero
             {
@@ -123,7 +123,7 @@ namespace FireForce.Core.Services.Ascensos
             if (actualizados == 0)
                 return Problema.Conflicto(CodigosDeAscensos.GradoCambiado,
                     "El grado del bombero cambió mientras tanto.",
-                    nameof(NuevoAscenso.BomberoId));
+                    nameof(DatosDeAscenso.BomberoId));
 
             context.AscensoBomberos.Add(ascenso);
             await context.SaveChangesAsync();

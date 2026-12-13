@@ -18,6 +18,11 @@ namespace FireForce.Shared.DTOs.Ascensos
         /// <summary>El bombero elegido ya no existe: pudo borrarse mientras el formulario estaba abierto.</summary>
         public const string BomberoInexistente = "ascensos.bombero-inexistente";
 
+        public const string FechaFutura = "ascensos.fecha-futura";
+
+        /// <summary>El bombero tiene un grado que no existe en el escalafón.</summary>
+        public const string GradoInvalido = "ascensos.grado-invalido";
+
         /// <summary>Los problemas que se deben a una lista de bomberos cargada antes de un cambio.</summary>
         public static bool PorDatosViejos(string? codigo) =>
             codigo is GradoCambiado or GradoMaximo or BomberoInexistente;
@@ -27,7 +32,7 @@ namespace FireForce.Shared.DTOs.Ascensos
     /// Datos de un ascenso nuevo. Lo usan el formulario de la pantalla y el servicio, así las
     /// reglas de formato se escriben una sola vez.
     /// </summary>
-    public class NuevoAscenso
+    public class DatosDeAscenso
     {
         /// <summary>Ficha del bombero que asciende.</summary>
         [Required(ErrorMessage = "Elegí el bombero.")]
