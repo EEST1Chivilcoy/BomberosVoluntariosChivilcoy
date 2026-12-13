@@ -1,0 +1,113 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Fuerzas
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<FormularioDeFuerza> Logger
+@inject IFuerzaService FuerzaService
+
+@*
+    Alta o edición de una fuerza interviniente: sin FuerzaId es un alta; con FuerzaId carga la
+    fuerza y la edita.
+*@
+
+@if (_datos is null)
+{
+    <Spin />
+}
+else
+{
+    <Form Model="@_datos"
+          Loading="_guardando"
+          Layout="FormLayout.Vertical"
+          ValidateOnChange
+          OnFinish="GuardarAsync">
+        <ErroresDelServicio Problema="@_problema" />
+        <Row Gutter="16">
+            <AntDesign.Col Span="24">
+                <FormItem Label="🏢 Nombre" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.Nombre" AllowClear Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
+        <div class="modal-footer-abm">
+            <Button Type="ButtonType.Primary" HtmlType="submit" Loading="_guardando" Size="ButtonSize.Large">
+                Guardar
+            </Button>
+        </div>
+    </Form>
+}
+
+@code {
+    /// <summary>La fuerza que se edita, o <c>null</c> para dar de alta una nueva.</summary>
+    [Parameter] public int? FuerzaId { get; set; }
+
+    /// <summary>Se llama al guardar o si la fuerza no se puede cargar, para cerrar el modal y recargar la lista.</summary>
+    [Parameter] public required EventCallback AlTerminar { get; set; }
+
+    private DatosDeFuerza? _datos;
+    private Problema? _problema;
+    private bool _guardando;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (FuerzaId is not int id)
+        {
+            _datos = new DatosDeFuerza();
+            return;
+        }
+
+        try
+        {
+            var resultado = await FuerzaService.ObtenerParaEditarAsync(id);
+            if (resultado.Exitoso)
+            {
+                _datos = resultado.Valor;
+                return;
+            }
+
+            Mensajes.Mostrar(resultado);
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la fuerza");
+        }
+
+        await TerminarAsync();
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (_guardando || _datos is null)
+            return;
+        _guardando = true;
+
+        try
+        {
+            IResultado resultado = FuerzaId is int id
+                ? await FuerzaService.EditarAsync(id, _datos)
+                : await FuerzaService.AgregarAsync(_datos);
+            _problema = resultado.Problema;
+
+            if (resultado.Exitoso)
+                await TerminarAsync();
+
+            Mensajes.Mostrar(resultado, FuerzaId is null ? "Fuerza agregada." : "Fuerza editada.");
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la fuerza");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task TerminarAsync()
+    {
+        if (AlTerminar.HasDelegate)
+            await AlTerminar.InvokeAsync();
+    }
+}

@@ -77,7 +77,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Incidentes | 1.040 | Limpia | Factory | Sí | Sí | **Hecho** (cierre de la tanda 1) |
 | Usuarios | 771 | Limpia | Scope propio | Sí | Sí | Chico |
 | Partes de vehículo | 387 | Poca | Scoped; falta `Editar` | Solo alta, sobre la entidad | Sí | **Hecho** (tanda 1) |
-| Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Chico** |
+| Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Hecho** (tanda 2) |
 | Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Hecho** (tanda 1) |
 | Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Hecho** (tanda 1) |
 | Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Chico** |
@@ -124,11 +124,13 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | | `ObtenerBomberoObjetoPorLegajoAsync` | Dependencias ABM, Brigadas |
 | `IVehiculoSalidaService` | `ObtenerVehiculosSalidasPorEstadoAsync` | Seis formularios de Salidas |
 | | `ObtenerTodosLosVehiculosSalidasAsync`, `ObtenerVehiculoSalidaPorIdAsync` | Equipos autónomos |
-| `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas |
+| `IFuerzaIntervinienteService` | `ObtenerTodasLasFuerzasAsync` | Siete archivos de Salidas. Es lo único que le queda a la interfaz vieja: el alta, la edición y la baja pasaron a `IFuerzaService` |
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
 | `IDependenciaService` | `ObtenerDependenciaPorIdAsync` | `MovimientoEquipoAutonomoService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
 | | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
+
+**Nombre de la interfaz nueva.** Cuando el dueño de un servicio congelado lo lleva al patrón, la interfaz vieja queda en `FireForce.Client.Services` con los métodos congelados, porque devuelven entidades, y la nueva va en `FireForce.Shared.Services` **con otro nombre**: si se llaman igual, todo archivo que importa los dos namespaces deja de compilar por una referencia ambigua (CS0104). En Fuerzas, la nueva es `IFuerzaService`. La vieja se borra en la tanda 5.
 
 ### 4.3 Archivos que toca más de una sesión
 
@@ -206,6 +208,8 @@ Todos están leídos en el código y verificados contra el archivo, salvo el de 
 Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de persona no se puede guardar, la grilla de Pagos muestra el nombre crudo del enum, Enter en un DatePicker envía el formulario, y un cobrador no admite más de una zona.
 
 **Corregidos en la tanda 1:** Partes de vehículo (editar guarda), Ascensos (el grado no se edita desde Usuarios y un ascenso sube un grado por vez), Sanciones (una baja pasa al bombero a estado Baja) y las dos reglas de Incidentes (la autoridad es del encargado actual; no se resuelve con tareas abiertas, entendidas como las que están sin revisar o en proceso).
+
+**Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
 
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 

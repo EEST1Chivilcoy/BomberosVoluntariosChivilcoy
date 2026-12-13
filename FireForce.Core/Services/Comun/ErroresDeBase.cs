@@ -16,5 +16,13 @@ namespace FireForce.Core.Services.Comun
         /// </summary>
         public static bool EsValorRepetido(DbUpdateException excepcion) =>
             excepcion.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry };
+
+        /// <summary>
+        /// Si el borrado falló porque otra tabla todavía apunta al registro (una clave foránea que
+        /// no permite borrar). Pasa cuando otra operación lo empezó a usar entre la comprobación del
+        /// servicio y el borrado: el servicio devuelve el mismo <c>Conflicto</c> que su comprobación.
+        /// </summary>
+        public static bool EsRegistroEnUso(DbUpdateException excepcion) =>
+            excepcion.InnerException is MySqlException { ErrorCode: MySqlErrorCode.RowIsReferenced2 or MySqlErrorCode.RowIsReferenced };
     }
 }
