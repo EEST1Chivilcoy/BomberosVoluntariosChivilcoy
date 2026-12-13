@@ -470,15 +470,30 @@ else
             problema = resultado.Problema;
             message.Mostrar(resultado, mensajeExito);
 
+            // El incidente ya no existe: se cierra el detalle, sin volver a pedirlo (otro aviso igual).
+            if (resultado.Problema?.Codigo == CodigosDeIncidentes.NoEncontrado)
+            {
+                CerrarSubModales();
+                await OnCerrar.InvokeAsync();
+                await OnCambio.InvokeAsync();
+                return;
+            }
+
+            // La dependencia elegida para derivar ya no existe: el formulario sigue abierto, con lo
+            // que se escribió y el campo marcado, y la lista de dependencias se actualiza.
+            if (resultado.Problema?.Codigo == CodigosDeIncidentes.DependenciaInexistente)
+            {
+                dependencias = await Selectores.ObtenerDependenciasAsync();
+                return;
+            }
+
             // Problemas que se deben a un detalle cargado antes de un cambio de otra persona: se
             // cierra el formulario y se recarga para mostrar cómo quedó.
             var desactualizado = resultado.Problema?.Codigo is CodigosDeIncidentes.YaResuelto
                 or CodigosDeIncidentes.TareasAbiertas
                 or CodigosDeIncidentes.NoEsEncargado
-                or CodigosDeIncidentes.NoEncontrado
                 or CodigosDeIncidentes.TareaNoEncontrada
-                or CodigosDeIncidentes.TareaPadreAjena
-                or CodigosDeIncidentes.DependenciaInexistente;
+                or CodigosDeIncidentes.TareaPadreAjena;
 
             if (resultado.Exitoso || desactualizado)
             {

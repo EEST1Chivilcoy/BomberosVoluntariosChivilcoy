@@ -248,18 +248,28 @@ switch ($Comando) {
         if (-not (Test-Base $base)) { throw "No existe $base. Creala con: sesion.ps1 crear $Nombre" }
         $partes = Get-PartesDeCadena (Get-CadenaDeConexion)
         $mysql = Get-Herramienta @('mariadb', 'mysql')
-        # La consulta va en un archivo: PowerShell 5.1 le quita las comillas dobles a un argumento
-        # que se le pasa a un programa.
-        $archivo = Join-Path ([IO.Path]::GetTempPath()) "sesion-consulta-$PID-$([Guid]::NewGuid().ToString('N')).sql"
-        [IO.File]::WriteAllText($archivo, $Consulta, [Text.UTF8Encoding]::new($false))
-        try {
-            $argumentos = (Get-ArgumentosDeConexion $partes) + @('--default-character-set=utf8mb4', '--table', $base, '-e', "source $($archivo.Replace('\', '/'))")
-            Invoke-ConEntorno @{ MYSQL_PWD = $partes.Clave } {
-                & $mysql @argumentos
-                if ($LASTEXITCODE -ne 0) { throw "Falló la consulta (código $LASTEXITCODE)." }
-            }
-        }
-        finally { Remove-Item $archivo -ErrorAction SilentlyContinue }
+        # La consulta va por la entrada estándar, en UTF-8: como argumento, PowerShell 5.1 le quita
+        # las comillas dobles; leída de un archivo con "source", un error no cambia el código de
+        # salida y la consulta parece haber andado.
+        $proceso = [Diagnostics.ProcessStartInfo]::new($mysql)
+        $proceso.Arguments = ((Get-ArgumentosDeConexion $partes) + @('--default-character-set=utf8mb4', '--table', $base) |
+            ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }) -join ' '
+        $proceso.UseShellExecute = $false
+        $proceso.RedirectStandardInput = $true
+        $proceso.RedirectStandardOutput = $true
+        $proceso.RedirectStandardError = $true
+        $proceso.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
+        $proceso.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+        $proceso.EnvironmentVariables['MYSQL_PWD'] = $partes.Clave
+        $ejecucion = [Diagnostics.Process]::Start($proceso)
+        $salida = $ejecucion.StandardOutput.ReadToEndAsync()
+        $errores = $ejecucion.StandardError.ReadToEndAsync()
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($Consulta + "`n")
+        $ejecucion.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $ejecucion.StandardInput.Close()
+        $ejecucion.WaitForExit()
+        if ($salida.Result) { $salida.Result.TrimEnd() }
+        if ($ejecucion.ExitCode -ne 0) { throw "Falló la consulta (código $($ejecucion.ExitCode)): $($errores.Result.Trim())" }
     }
 
     'pendientes' {
