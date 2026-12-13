@@ -276,6 +276,14 @@ namespace FireForce.Data
             modelBuilder.Entity<FuerzaInterviniente>().Property(f => f.NombreFuerza).HasMaxLength(255);
             modelBuilder.Entity<FuerzaInterviniente>().HasIndex(f => f.NombreFuerza).IsUnique();
 
+            // Quién confirmó o rechazó un pago. Un usuario con pagos resueltos no se puede borrar:
+            // la autoría no se pierde.
+            modelBuilder.Entity<PagoSocio>()
+                .HasOne(p => p.ResueltoPor)
+                .WithMany()
+                .HasForeignKey(p => p.ResueltoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // El historial de un socio es una jerarquía de una sola tabla. El discriminador se
             // llama Tipo, como en las demás; sus valores son los nombres de las clases.
             modelBuilder.Entity<MovimientoSocio>().HasDiscriminator<string>("Tipo");

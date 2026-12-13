@@ -134,6 +134,13 @@ namespace FireForce.Core.Services.Socios
         /// </summary>
         private async Task<Resultado> ResolverAsync(int pagoId, EstadoPago estado, string? razon)
         {
+            // Quién lo resuelve sale de la sesión. Sin autor no se resuelve: el registro tiene que
+            // quedar completo.
+            var actor = await _usuarioActual.ObtenerAsync();
+            if (actor is null)
+                return Problema.SinPermiso(CodigosDeSocios.SinUsuario,
+                    "No se pudo saber quién está usando el sistema. Volvé a ingresar y probá de nuevo.");
+
             await using var context = await _fabrica.CreateDbContextAsync();
             var ahora = DateTime.UtcNow;
 
@@ -143,10 +150,12 @@ namespace FireForce.Core.Services.Socios
                 ? await pendiente.ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.Estado, estado)
                     .SetProperty(p => p.FechaConfirmadoORechazado, ahora)
+                    .SetProperty(p => p.ResueltoPorUsuarioId, actor.UsuarioId)
                     .SetProperty(p => p.RazonRechazo, razon))
                 : await pendiente.ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.Estado, estado)
-                    .SetProperty(p => p.FechaConfirmadoORechazado, ahora));
+                    .SetProperty(p => p.FechaConfirmadoORechazado, ahora)
+                    .SetProperty(p => p.ResueltoPorUsuarioId, actor.UsuarioId));
 
             if (actualizados == 0)
             {
@@ -156,8 +165,7 @@ namespace FireForce.Core.Services.Socios
                     "El pago ya no está pendiente: otra persona lo confirmó o lo rechazó. Recargá la lista.");
             }
 
-            var actor = await _usuarioActual.ObtenerAsync();
-            _logger.LogInformation("El usuario {Actor} dejó el pago {PagoId} en estado {Estado}.", actor?.UsuarioId, pagoId, estado);
+            _logger.LogInformation("El usuario {Actor} dejó el pago {PagoId} en estado {Estado}.", actor.UsuarioId, pagoId, estado);
             return Resultado.Ok();
         }
 

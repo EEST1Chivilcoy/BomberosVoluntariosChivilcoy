@@ -22,6 +22,9 @@ namespace FireForce.Shared.DTOs.Socios
 
         /// <summary>El pago ya no está pendiente: otra persona lo confirmó o lo rechazó.</summary>
         public const string PagoYaResuelto = "pagos.ya-resuelto";
+
+        /// <summary>No se sabe quién usa el sistema, y un pago se resuelve siempre con su autor.</summary>
+        public const string SinUsuario = "pagos.sin-usuario";
     }
 
     /// <summary>

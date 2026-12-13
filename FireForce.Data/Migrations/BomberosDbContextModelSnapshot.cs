@@ -1115,6 +1115,9 @@ namespace FireForce.Core.Data.Migrations
                     b.Property<string>("RazonRechazo")
                         .HasColumnType("longtext");
 
+                    b.Property<int?>("ResueltoPorUsuarioId")
+                        .HasColumnType("int");
+
                     b.Property<int>("SocioId")
                         .HasColumnType("int");
 
@@ -1124,6 +1127,8 @@ namespace FireForce.Core.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmadoPorFichaId");
+
+                    b.HasIndex("ResueltoPorUsuarioId");
 
                     b.HasIndex("SocioId");
 
@@ -2786,6 +2791,11 @@ namespace FireForce.Core.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ConfirmadoPorFichaId");
 
+                    b.HasOne("FireForce.Data.Models.Usuarios.Usuario", "ResueltoPor")
+                        .WithMany()
+                        .HasForeignKey("ResueltoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FireForce.Data.Models.Socios.Socio", "Socio")
                         .WithMany("Pagos")
                         .HasForeignKey("SocioId")
@@ -2793,6 +2803,8 @@ namespace FireForce.Core.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ConfirmadoPor");
+
+                    b.Navigation("ResueltoPor");
 
                     b.Navigation("Socio");
                 });
