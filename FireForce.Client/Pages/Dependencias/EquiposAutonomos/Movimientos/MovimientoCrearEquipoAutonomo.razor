@@ -16,7 +16,7 @@
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-@if (equipo is null)
+@if (cargandoInicial || equipo is null)
 {
     <Spin />
 }
@@ -148,6 +148,7 @@ else
     private readonly DatosDeMovimientoDeEquipo datos = new();
     private Problema? problema;
     private bool guardando;
+    private bool cargandoInicial = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -165,6 +166,10 @@ else
             Mensajes.ErrorInesperado(Logger, ex, "No se pudo abrir el formulario del movimiento");
             await TerminarAsync();
         }
+        finally
+        {
+            cargandoInicial = false;
+        }
     }
 
     // Lee el estado actual del equipo y arma los movimientos que permite. Devuelve false si el
@@ -179,6 +184,7 @@ else
         }
 
         equipo = leido;
+        datos.EstadoAlAbrir = leido.Estado;
         var permitidos = MovimientosDeEquipoAutonomo.Permitidos(leido.Estado);
         opciones = permitidos
             .Select(e => new OpcionDeMovimiento(e, MovimientosDeEquipoAutonomo.Nombre(e)))
@@ -200,54 +206,59 @@ else
             return;
         guardando = true;
 
-        // El aviso se decide con el estado que se mostró, antes de guardar.
-        var registraLaPrueba = MovimientosDeEquipoAutonomo.PideVencimiento(equipo.Estado, datos.EstadoNuevo);
-
-        IResultado resultado;
         try
         {
-            resultado = await EquipoAutonomoService.RegistrarMovimientoAsync(EquipoId, datos);
-            problema = resultado.Problema;
-            Mensajes.Mostrar(resultado, registraLaPrueba
-                ? "Movimiento agregado. Las fechas de prueba hidráulica se actualizaron."
-                : "Movimiento agregado.");
-        }
-        catch (Exception ex)
-        {
-            problema = null;
-            Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar el movimiento");
-            return;
+            // El aviso se decide con el estado que se mostró: si cambió, el servicio no guarda.
+            var registraLaPrueba = MovimientosDeEquipoAutonomo.PideVencimiento(equipo.Estado, datos.EstadoNuevo);
+
+            IResultado resultado;
+            try
+            {
+                resultado = await EquipoAutonomoService.RegistrarMovimientoAsync(EquipoId, datos);
+                problema = resultado.Problema;
+                Mensajes.Mostrar(resultado, registraLaPrueba
+                    ? "Movimiento agregado. Las fechas de prueba hidráulica se actualizaron."
+                    : "Movimiento agregado.");
+            }
+            catch (Exception ex)
+            {
+                problema = null;
+                Mensajes.ErrorInesperado(Logger, ex, "No se pudo registrar el movimiento");
+                return;
+            }
+
+            // Lo que sigue refresca lo que la pantalla tenía viejo: el resultado ya se avisó.
+            try
+            {
+                switch (resultado.Problema?.Codigo)
+                {
+                    case null when resultado.Exitoso:
+                    case CodigosDeEquiposAutonomos.NoEncontrado:
+                        await TerminarAsync();
+                        break;
+                    case CodigosDeEquiposAutonomos.EstadoCambiado:
+                    case CodigosDeEquiposAutonomos.MovimientoNoPermitido:
+                    case CodigosDeEquiposAutonomos.VencimientoObligatorio:
+                        // Otra persona movió el equipo mientras tanto.
+                        if (!await CargarEquipoAsync())
+                            await TerminarAsync();
+                        break;
+                    case CodigosDeEquiposAutonomos.DestinoInexistente:
+                        datos.DependenciaId = null;
+                        datos.VehiculoId = null;
+                        await CargarDestinosAsync();
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Mensajes.ErrorInesperado(Logger, ex, "No se pudieron actualizar los datos del formulario");
+            }
         }
         finally
         {
+            // Recién acá: mientras se refresca, el formulario no se vuelve a enviar.
             guardando = false;
-        }
-
-        // Lo que sigue refresca lo que la pantalla tenía viejo: el resultado ya se avisó.
-        try
-        {
-            switch (resultado.Problema?.Codigo)
-            {
-                case null when resultado.Exitoso:
-                case CodigosDeEquiposAutonomos.NoEncontrado:
-                    await TerminarAsync();
-                    break;
-                case CodigosDeEquiposAutonomos.MovimientoNoPermitido:
-                case CodigosDeEquiposAutonomos.VencimientoObligatorio:
-                    // Otra persona movió el equipo mientras tanto.
-                    if (!await CargarEquipoAsync())
-                        await TerminarAsync();
-                    break;
-                case CodigosDeEquiposAutonomos.DestinoInexistente:
-                    datos.DependenciaId = null;
-                    datos.VehiculoId = null;
-                    await CargarDestinosAsync();
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron actualizar los datos del formulario");
         }
     }
 

@@ -181,14 +181,26 @@ else
         if (EquipoId is not int id || _datos is null)
             return;
 
-        var actual = await EquipoAutonomoService.ObtenerParaEditarAsync(id);
-        if (actual.Valor is not { } leido)
-            return;
+        try
+        {
+            var actual = await EquipoAutonomoService.ObtenerParaEditarAsync(id);
+            if (actual.Valor is not { } leido)
+            {
+                Mensajes.Mostrar(actual);
+                await TerminarAsync();
+                return;
+            }
 
-        _datos.UltimaFechaPruebaHidraulica = leido.UltimaFechaPruebaHidraulica;
-        _datos.FechaVencimientoPruebaHidraulica = leido.FechaVencimientoPruebaHidraulica;
-        _datos.UltimaFechaAlAbrir = leido.UltimaFechaAlAbrir;
-        _datos.VencimientoAlAbrir = leido.VencimientoAlAbrir;
+            _datos.UltimaFechaPruebaHidraulica = leido.UltimaFechaPruebaHidraulica;
+            _datos.FechaVencimientoPruebaHidraulica = leido.FechaVencimientoPruebaHidraulica;
+            _datos.UltimaFechaAlAbrir = leido.UltimaFechaAlAbrir;
+            _datos.VencimientoAlAbrir = leido.VencimientoAlAbrir;
+        }
+        catch (Exception ex)
+        {
+            // El conflicto ya se avisó y quedó marcado: esto solo cuenta que no se pudo releer.
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron volver a leer las fechas del equipo autónomo");
+        }
     }
 
     private async Task TerminarAsync()

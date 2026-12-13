@@ -190,6 +190,8 @@
         try
         {
             equipos = await EquipoAutonomoService.ObtenerTodosAsync();
+            // Un resultado nuevo arranca en la primera página: la anterior puede no existir.
+            paginaActual = 1;
         }
         catch (Exception ex)
         {

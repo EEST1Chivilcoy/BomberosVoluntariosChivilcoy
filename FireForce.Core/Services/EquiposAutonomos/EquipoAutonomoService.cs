@@ -4,6 +4,7 @@ using FireForce.Data;
 using FireForce.Data.Models.Grupos.Dependencias.EquiposAutonomos;
 using FireForce.Shared.DTOs.EquiposAutonomos;
 using FireForce.Shared.Enums;
+using FireForce.Shared.Extensions;
 using FireForce.Shared.Resultados;
 using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
@@ -57,7 +58,7 @@ namespace FireForce.Core.Services.EquiposAutonomos
 
             return filas
                 .Select(f => new EquipoAutonomoParaLista(
-                    f.EquipoAutonomoId, f.NroSerie, f.Marca, f.Modelo, f.TipoMaterial, f.Estado, f.AsignadoA ?? SinDestino))
+                    f.EquipoAutonomoId, f.NroSerie, f.Marca, f.Modelo, f.TipoMaterial, f.Estado, PrimeroConTexto(f.AsignadoA)))
                 .ToList();
         }
 
@@ -131,9 +132,11 @@ namespace FireForce.Core.Services.EquiposAutonomos
             var equipo = await context.EquiposAutonomos.FirstAsync(e => e.EquipoAutonomoId == id);
 
             // Devolver al stock un equipo en prueba hidráulica cambia sus fechas: un formulario
-            // abierto antes de ese movimiento no las pisa.
-            if (equipo.UltimaFechaPruebaHidraulica != datos.UltimaFechaAlAbrir ||
-                equipo.FechaVencimientoPruebaHidraulica != datos.VencimientoAlAbrir)
+            // abierto antes de ese movimiento no las pisa. Sin las fechas leídas (un llamador que no
+            // las manda) no hay con qué comparar, y se guarda como antes.
+            if (datos.VencimientoAlAbrir is not null &&
+                (equipo.UltimaFechaPruebaHidraulica != datos.UltimaFechaAlAbrir ||
+                 equipo.FechaVencimientoPruebaHidraulica != datos.VencimientoAlAbrir))
             {
                 return Problema.Conflicto(
                     CodigosDeEquiposAutonomos.FechasCambiadas,
@@ -211,11 +214,7 @@ namespace FireForce.Core.Services.EquiposAutonomos
 
             var cuenta = await _usuarioActual.ObtenerAsync();
             if (cuenta?.FichaDeBombero is not { } bombero)
-            {
-                return Problema.ReglaDeNegocio(
-                    CodigosDeEquiposAutonomos.SinFichaDeBombero,
-                    "No se puede registrar el movimiento: tu cuenta no tiene una ficha de bombero, y el movimiento necesita un encargado.");
-            }
+                return SinFichaDeBombero();
 
             var estadoNuevo = datos.EstadoNuevo!.Value;
 
@@ -227,6 +226,14 @@ namespace FireForce.Core.Services.EquiposAutonomos
 
             var equipo = await context.EquiposAutonomos.FirstAsync(e => e.EquipoAutonomoId == equipoId);
             var estadoAnterior = equipo.Estado;
+
+            if (datos.EstadoAlAbrir is { } estadoAlAbrir && estadoAlAbrir != estadoAnterior)
+            {
+                return Problema.Conflicto(
+                    CodigosDeEquiposAutonomos.EstadoCambiado,
+                    $"El equipo cambió de estado mientras tanto: ahora está en {estadoAnterior.GetDisplayName()}. Revisá el movimiento.",
+                    nameof(DatosDeMovimientoDeEquipo.EstadoNuevo));
+            }
 
             if (!MovimientosDeEquipoAutonomo.Permitidos(estadoAnterior).Contains(estadoNuevo))
             {
@@ -310,10 +317,14 @@ namespace FireForce.Core.Services.EquiposAutonomos
             }
             catch (DbUpdateException ex) when (ErroresDeBase.EsReferenciaInexistente(ex))
             {
-                // El destino (o la ficha del encargado) se borró entre la comprobación y el guardado.
-                return DestinoInexistente(datos.TipoDestino == TipoDeDestinoDeEquipo.Unidad
-                    ? nameof(DatosDeMovimientoDeEquipo.VehiculoId)
-                    : nameof(DatosDeMovimientoDeEquipo.DependenciaId));
+                // El destino o la ficha del encargado se borró entre la comprobación y el guardado:
+                // se averigua cuál con un contexto nuevo (este tiene el alta que falló).
+                await using var otro = await _fabrica.CreateDbContextAsync();
+                if (dependenciaId is int d && !await otro.Dependencias.AnyAsync(x => x.DependenciaId == d))
+                    return DestinoInexistente(nameof(DatosDeMovimientoDeEquipo.DependenciaId));
+                if (vehiculoId is int v && !await otro.VehiculoSalidas.AnyAsync(x => x.VehiculoId == v))
+                    return DestinoInexistente(nameof(DatosDeMovimientoDeEquipo.VehiculoId));
+                return SinFichaDeBombero();
             }
             await transaccion.CommitAsync();
 
@@ -349,6 +360,11 @@ namespace FireForce.Core.Services.EquiposAutonomos
 
         private static Problema NoEncontrado() =>
             Problema.NoEncontrado(CodigosDeEquiposAutonomos.NoEncontrado, "No se encontró el equipo autónomo.");
+
+        private static Problema SinFichaDeBombero() =>
+            Problema.ReglaDeNegocio(
+                CodigosDeEquiposAutonomos.SinFichaDeBombero,
+                "No se puede registrar el movimiento: tu cuenta no tiene una ficha de bombero, y el movimiento necesita un encargado.");
 
         private static Problema DestinoInexistente(string campo) =>
             Problema.ReglaDeNegocio(

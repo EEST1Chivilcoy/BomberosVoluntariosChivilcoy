@@ -18,6 +18,9 @@ namespace FireForce.Shared.DTOs.EquiposAutonomos
         /// <summary>El movimiento no se permite desde el estado actual del equipo.</summary>
         public const string MovimientoNoPermitido = "equipos-autonomos.movimiento-no-permitido";
 
+        /// <summary>El equipo cambió de estado (por otro movimiento) desde que se abrió el formulario.</summary>
+        public const string EstadoCambiado = "equipos-autonomos.estado-cambiado";
+
         /// <summary>Devolver al stock un equipo en prueba hidráulica pide la fecha de vencimiento nueva.</summary>
         public const string VencimientoObligatorio = "equipos-autonomos.vencimiento-obligatorio";
 

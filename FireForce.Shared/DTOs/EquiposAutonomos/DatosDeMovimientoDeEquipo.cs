@@ -91,6 +91,12 @@ namespace FireForce.Shared.DTOs.EquiposAutonomos
         /// <summary>Solo al devolver al stock un equipo en prueba hidráulica.</summary>
         public DateTime? FechaVencimientoPruebaHidraulica { get; set; }
 
+        /// <summary>
+        /// El estado del equipo al abrir el formulario. Si otro movimiento lo cambió mientras tanto,
+        /// el servicio no registra este, que se eligió viendo el estado anterior.
+        /// </summary>
+        public TipoEstadoEquipoAutonomo? EstadoAlAbrir { get; set; }
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (!MovimientosDeEquipoAutonomo.LlevaDestino(EstadoNuevo))
