@@ -41,6 +41,11 @@ de nada de la interfaz ni entregarle entidades de EF.
 - **Dónde va cada cosa.** La interfaz del servicio y sus DTO, en `FireForce.Shared`. La
   implementación, en `FireForce.Core/Services/<Módulo>`. `FireForce.Client/Services` es la
   ubicación anterior: los servicios salen de ahí módulo por módulo.
+  - **Un servicio que otros módulos usan** (sección 4.2 del plan) se lleva al patrón dejando
+    la interfaz vieja en `FireForce.Client/Services` solo con los métodos congelados, y la nueva
+    en `FireForce.Shared/Services` **con otro nombre** (`IFuerzaService` junto a
+    `IFuerzaIntervinienteService`, `IDependenciaAbmService` junto a `IDependenciaService`): con
+    el mismo nombre, un archivo que importa los dos namespaces no compila (CS0104).
 - **DTO de entrada y de salida.** El servicio recibe y devuelve DTO, nunca entidades. Tampoco
   recibe entidades de otro servicio: entre servicios se pasan ids o DTO.
   - **Nombres:** `DatosDe<Entidad>` para lo que carga un formulario (el mismo DTO sirve para el
@@ -109,12 +114,25 @@ de nada de la interfaz ni entregarle entidades de EF.
   texto marca el cambio recién al perder el foco, así que el primer clic después de tipear y la
   tecla Enter no hacían nada. El doble envío se frena con una bandera (`guardando`) en la
   pantalla.
-- **Valores que no se repiten.** El servicio comprueba en la base antes de guardar y, si hay un
-  índice único, atrapa además la carrera entre la comprobación y el guardado:
-  `catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))`
-  (`FireForce.Core/Services/Comun`) devuelve el mismo `Conflicto`.
+- **Tablas que se recargan.** Una `Table` con `PageSize` conserva la página al cambiar su
+  `DataSource`: si el resultado nuevo tiene menos páginas, se ve vacía. Con filtros o búsquedas,
+  la tabla lleva `@bind-PageIndex` y la pantalla lo vuelve a 1 al recargar. Los botones que
+  disparan una carga se deshabilitan mientras carga.
+- **Errores de la base que son reglas.** El servicio comprueba la regla en la base antes de
+  guardar y atrapa además la carrera entre la comprobación y el guardado, devolviendo el mismo
+  `Problema` que su comprobación. `ErroresDeBase` (`FireForce.Core/Services/Comun`) es el único
+  lugar que conoce las excepciones de MySQL:
+  - `EsValorRepetido`: un índice único rechazó el valor (`Conflicto`).
+  - `EsRegistroEnUso`: otra tabla apunta al registro que se quiere borrar (`Conflicto`, "figura
+    en una salida").
+  - `EsReferenciaInexistente`: algo a lo que apunta el guardado (la brigada, un bombero elegido)
+    se borró mientras tanto. El servicio averigua cuál con un contexto nuevo (el que falló guarda
+    las altas rechazadas) y devuelve `NoEncontrado` o un problema con código propio, con el que
+    la pantalla recarga la lista (`BrigadaService`).
+  - `DbUpdateConcurrencyException`: el registro que se edita o se borra ya no existe; se devuelve
+    `NoEncontrado`. Hereda de `DbUpdateException`, así que su `catch` va primero.
 - **Concurrencia sin columna de versión.** Cuando una regla depende de un valor que otro puede
-  cambiar mientras tanto, hay dos recetas, las dos dentro de una transacción:
+  cambiar mientras tanto, hay tres recetas, todas dentro de una transacción:
   - **Un solo valor** (el grado de un bombero): un `ExecuteUpdateAsync` condicionado al valor que
     se leyó. Si no actualiza ninguna fila, no se guarda nada y se devuelve un `Conflicto` con un
     código propio, con el que la pantalla sabe que tiene que recargar
@@ -124,6 +142,13 @@ de nada de la interfaz ni entregarle entidades de EF.
     comprueba y guarda. Así se hacen de a una, siempre en el mismo orden, y no se trancan entre
     sí (`IncidenteService.BloquearIncidenteAsync`). No depende de cómo cuenta MySQL las filas
     actualizadas.
+    El bloqueo es una consulta cruda que devuelve un valor de la fila
+    (`context.Database.SqlQuery<int>($"SELECT XId AS Value FROM Tabla WHERE XId = {id} FOR UPDATE")`):
+    si no devuelve nada, el registro no existe. La usan también Dependencias (el encargado y los
+    integrantes) y Comunicaciones (editar, borrar y desasignar un equipo).
+  - **Un valor que la pantalla muestra y la persona edita** (el stock de un material): el DTO
+    trae el valor leído al abrir el formulario (`StockAlAbrir`) y el `ExecuteUpdateAsync` se
+    condiciona a ese valor, así el guardado no pisa un cambio hecho mientras tanto.
 - **Selectores compartidos.** Para llenar un `Select` de bomberos, móviles o dependencias se usa
   `ISelectorService` (`FireForce.Shared/Services`), que devuelve DTO. Un filtro propio de un
   módulo se aplica sobre esa lista o va en un método del servicio del módulo.
@@ -134,7 +159,10 @@ de nada de la interfaz ni entregarle entidades de EF.
 **Módulos de referencia**, que ya cumplen el patrón: **Partes de vehículo** (el caso más simple:
 alta y edición con un DTO, valor que no se repite con índice único), **Sanciones y Ascensos**
 (regla entre campos, advertencia, concurrencia sobre el grado) e **Incidentes** (autoridad del
-encargado, máquina de estados, tareas en árbol y concurrencia). **Usuarios** tiene DTO
+encargado, máquina de estados, tareas en árbol y concurrencia). De la tanda 2: **Fuerzas intervinientes** (borrar
+algo en uso), **Brigadas** (lo elegido se borró mientras tanto), **Dependencias** y
+**Comunicaciones** (bloqueo de fila), **Depósito** (stock condicionado al valor leído) y
+**Reportes** (solo lectura, filtros en la base). **Usuarios** tiene DTO
 compartido, validación doble y resultado sin excepciones, pero con su propio
 `ResultadoDeUsuarios`, que el `Resultado` común reemplaza en la tanda de cierre. Lo que le falta
 a cada módulo está en el plan.

@@ -82,11 +82,11 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Ascensos | 516 | **EF directo** y reglas de grado | No tiene | No | Parcial | **Hecho** (tanda 1) |
 | Dependencias ABM | 643 | Validaciones y armado de entidad | Scoped | Solo al borrar | Sí | **Hecho** (tanda 2) |
 | Brigadas | 589 | Reglas de encargado y candidatos | Scoped | No | Sí; validación manual | **Hecho** (tanda 2) |
-| Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | Mediano |
+| Reportes | 481 | **EF directo**, consultas N+1 | No tiene | — | Parcial | **Hecho** (tanda 2) |
 | Comunicaciones | 973 | **EF directo**, contexto guardado en un campo | No tiene | No | Parcial | **Hecho** (tanda 2) |
-| Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | Mediano |
+| Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | **Hecho** (tanda 2) |
 | Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | Mediano |
-| Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | Mediano |
+| Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
 | Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
 | Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | Mediano |
 | Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | Mediano |
@@ -168,6 +168,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 | 2 | Depósito | `deposito` | 5215 |
 | 2 | Reportes | `reportes` | 5216 |
 | 2 | Licencias | `licencias` | 5217 |
+| 2 | Cierre de la tanda 2 | `tanda2` | 5210 |
 | 3 | Socios (bloque completo) | `socios` | 5221 |
 | 3 | Vehículos | `vehiculos` | 5222 |
 | 3 | Equipos autónomos | `equipos` | 5223 |
@@ -212,6 +213,8 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 **Corregidos en Fuerzas intervinientes (tanda 2):** borrar una fuerza que figura en una salida tiraba una excepción sin aviso y la pantalla dejaba de responder hasta recargar; ahora el servicio lo rechaza con un mensaje. Se aceptaban nombres repetidos (" eden " con "Eden" cargada); ahora el servicio los rechaza sin distinguir mayúsculas ni espacios en los extremos.
 
 **Corregidos en Brigadas (tanda 2):** un alta con nombre repetido mostraba el error crudo de EF y después ninguna brigada se podía guardar, ni con un nombre válido, hasta recargar la página (el contexto compartido conservaba la entidad que falló). Ahora el servicio lo rechaza con un mensaje y cada operación usa su propio contexto.
+
+**Corregidos en Reportes y Depósito (tanda 2):** los filtros de fecha de Choferes dejaron de ser `static`: cada persona tiene los suyos. En Depósito, editar un material ya no pisa un stock que cambió mientras el formulario estaba abierto.
 
 `ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
