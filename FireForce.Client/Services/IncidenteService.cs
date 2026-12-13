@@ -10,6 +10,7 @@ using FireForce.Data.Models.Fichas;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Shared.Enums.Firmas;
 using FireForce.Shared.Extensions;
+using FireForce.Shared.Validacion;
 using Microsoft.EntityFrameworkCore;
 
 namespace FireForce.Client.Services

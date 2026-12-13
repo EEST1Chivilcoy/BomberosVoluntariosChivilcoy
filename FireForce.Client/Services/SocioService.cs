@@ -3,6 +3,7 @@ using FireForce.Data;
 using FireForce.Data.Models.Socios;
 using FireForce.Data.Models.Socios.Componentes;
 using FireForce.Shared.Enums.Socios;
+using FireForce.Shared.Validacion;
 using Microsoft.EntityFrameworkCore;
 
 namespace FireForce.Client.Services

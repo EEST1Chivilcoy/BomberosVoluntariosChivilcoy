@@ -1,14 +1,29 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using FireForce.Client.Helpers;
 using FireForce.Shared.DTOs;
+using FireForce.Shared.Enums;
+using FireForce.Shared.Enums.Personal.ComisionDirectiva;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data;
+using FireForce.Shared.Validacion;
 
 namespace FireForce.Client.Services
 {
     public interface IImagenService
     {
         Task<ImagenResultado?> ObtenerImagenAsync(int id);
+
+        /// <summary>
+        /// La foto de una persona que muestra el sitio público: un bombero del cuerpo activo o de
+        /// la reserva, o un miembro activo de la comisión directiva. Cualquier otra imagen devuelve
+        /// <c>null</c>.
+        /// </summary>
+        /// <remarks>
+        /// El criterio es el de <c>ObtenerBomberosParaSitioPublicoAsync</c> y
+        /// <c>ObtenerComisionParaSitioPublicoAsync</c>: si cambia ahí, tiene que cambiar acá.
+        /// </remarks>
+        Task<ImagenResultado?> ObtenerFotoDelSitioPublicoAsync(int id);
+
         Task GuardarImagenAsync(Imagen imagen);
         Task EditarImagenAsync(Imagen imagen);
         Task EliminarImagenAsync(int? id);
@@ -39,6 +54,20 @@ namespace FireForce.Client.Services
                 Datos = imagen.DatosImagen,
                 Formato = imagen.TipoImagen
             };
+        }
+
+        public async Task<ImagenResultado?> ObtenerFotoDelSitioPublicoAsync(int id)
+        {
+            return await _context.ImagenesBomberos
+                .AsNoTracking()
+                .Where(i => i.ImagenId == id)
+                .Where(i =>
+                    _context.Bomberos.Any(b => b.UsuarioId == i.UsuarioId
+                        && (b.Estado == EstadoBombero.CuerpoActivo || b.Estado == EstadoBombero.Reserva))
+                    || _context.ComisionDirectivas.Any(c => c.UsuarioId == i.UsuarioId
+                        && c.Estado == EstadoComisionDirectiva.Activo))
+                .Select(i => new ImagenResultado { Datos = i.DatosImagen, Formato = i.TipoImagen })
+                .FirstOrDefaultAsync();
         }
 
         // Dentro de ImagenService:

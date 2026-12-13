@@ -60,7 +60,26 @@ de nada de la interfaz ni entregarle entidades de EF.
 - **Errores como resultado, no como excepción.** Una operación devuelve un `Resultado` basado en
   RFC 9457 (Problem Details), con extensiones propias. Un error corta la operación y viaja como
   Problem Details. Una advertencia no corta: va en una lista dentro del resultado exitoso, con
-  código y mensaje.
+  código y mensaje. Los tipos están en `FireForce.Shared/Resultados`:
+  - `Resultado` (sin valor) o `Resultado<T>` (con `Valor`) es lo que devuelve el método. Se
+    arma con `Resultado.Ok()`, `Resultado.Ok(advertencias)`, `Resultado.ConValor(dto)` o
+    devolviendo directamente un `Problema`. Los dos tipos no se convierten entre sí, así un valor
+    no se pierde sin aviso; lo que tienen en común está en `IResultado`.
+  - `Problema` es el error, creado por categoría: `Validacion` (400), `SinPermiso` (403),
+    `NoEncontrado` (404), `Conflicto` (409, por ejemplo un valor repetido) y `ReglaDeNegocio`
+    (422). Lleva un `Codigo` estable con la forma `modulo.motivo` (`partes-vehiculo.nombre-repetido`)
+    y, si corresponde, el campo del DTO que la pantalla tiene que marcar.
+  - `Advertencia(Codigo, Mensaje)` va en `Resultado.Advertencias`.
+  - Para la validación del DTO: `ValidationHelper.ProblemaDeValidacion(dto)`
+    (`FireForce.Shared/Validacion`) devuelve el `Problema` con los mensajes por campo, o `null`.
+  - En la pantalla: `<ErroresDelServicio Problema="@problema" />` dentro del `Form` marca los
+    campos (necesita `@using FireForce.Client.Components`, que no está en `_Imports.razor`), y
+    `Mensajes.Mostrar(resultado, "Guardado.")` (`MensajesDeResultado`) avisa el error o el éxito
+    con sus advertencias. Cada respuesta tiene que traer un `Problema` nuevo, no uno guardado en
+    un campo `static`.
+- **Selectores compartidos.** Para llenar un `Select` de bomberos, móviles o dependencias se usa
+  `ISelectorService` (`FireForce.Shared/Services`), que devuelve DTO. Un filtro propio de un
+  módulo se aplica sobre esa lista o va en un método del servicio del módulo.
 - **Autoría.** Quién hace una acción sale de `IUsuarioActual` dentro del servicio; nunca llega
   como dato desde la pantalla.
 
@@ -68,7 +87,8 @@ Ningún módulo cumple todavía el patrón completo. Los dos más cercanos sirve
 parcial: **Incidentes** (`IncidenteService`: contexto por operación, autoría y reglas en el
 servicio, pero devuelve entidades, lanza excepciones y vive en `FireForce.Client`) y **Usuarios**
 (`DatosPersonales` en `IUsuarioService.cs` y `UsuarioService.CrearAsync`: DTO compartido,
-validación doble y resultado sin excepciones). Lo que le falta a cada módulo está en el plan.
+validación doble y resultado sin excepciones, con su propio `ResultadoDeUsuarios`, que el
+`Resultado` común reemplaza en la tanda de cierre). Lo que le falta a cada módulo está en el plan.
 
 ### Reglas mientras dura el refactor
 
@@ -91,6 +111,48 @@ entre sí; el detalle y el orden de las tandas están en
   punta, no antes de refactorizarlo.
 - **Revisión antes del PR.** El diff pasa por una revisión adversarial de otro modelo, en solo
   lectura, y cada hallazgo se reproduce antes de corregirlo.
+
+### Entorno por sesión
+
+Cada sesión trabaja en su worktree, levanta la app en su propio puerto y usa su propia copia de
+la base de trabajo `bomberos2`, así varias sesiones prueban a la vez sin pisarse. Todo lo hace
+`scripts/sesion.ps1` (PowerShell 5 o 7), que toma servidor, usuario y contraseña del user-secret
+`ConnectionString` (el mismo para todos los worktrees), cambia solo el nombre de la base y nunca
+muestra la contraseña. El puerto y la cadena de conexión van por variable de entorno
+(`ASPNETCORE_URLS`, `ConnectionString`), sin tocar `launchSettings.json` ni el user-secret.
+`.claude/launch.json` (puerto 5183) queda para quien trabaja en el checkout principal; una sesión
+no lo usa.
+
+1. **Worktree y rama**, dentro del repositorio y sin seguir a `master` (un `git push` sin
+   destino no puede ir a `master`):
+
+   ```powershell
+   git worktree add --no-track -b <rama> .claude/worktrees/<nombre> <rama-base>
+   ```
+
+   `.claude/worktrees/` está en `.gitignore`. El push siempre con destino explícito:
+   `git push -u origin <rama>`.
+2. **Copia de la base:** `.\scripts\sesion.ps1 crear <nombre>` (solo minúsculas y números) copia `bomberos2` en
+   `bomberos2_<nombre>`. Con `-Reemplazar` la vuelve a crear desde cero.
+3. **Levantar la app** desde el worktree:
+   `.\scripts\sesion.ps1 levantar <nombre> -Puerto <puerto>`. El comando queda corriendo hasta
+   que se detiene la app: lanzalo como tarea en segundo plano de tu terminal. Si el puerto está
+   ocupado, el script no arranca: no detengas un servidor que no levantaste vos.
+4. **Abrir en el navegador `http://<nombre>.localhost:<puerto>`, nunca `http://localhost`.** Las
+   cookies no distinguen puertos: con `localhost`, ingresar en una instancia cierra la sesión de
+   la otra. Con un subdominio de `localhost` cada instancia tiene su cookie (probado con dos
+   instancias a la vez). Se ingresa como siempre en desarrollo (ver "Otros detalles").
+5. **Esquema sin cambios:** `.\scripts\sesion.ps1 pendientes <nombre>`.
+6. **Al terminar:** detener la app que levantaste y `.\scripts\sesion.ps1 borrar <nombre>`.
+
+`dotnet build` falla si la app del mismo worktree está corriendo (DLL bloqueada): detenela antes.
+`.\scripts\sesion.ps1 listar` muestra las copias que existen. `bomberos2` ya tiene todas las
+migraciones aplicadas; para rehacerla desde un backup de producción:
+`.\scripts\sesion.ps1 restaurar -Archivo <dump.sql> -Reemplazar` (adapta la colación
+`utf8mb4_0900_ai_ci`, que MariaDB 10 no conoce; la app migra la copia al arrancar). Los backups y
+las bases restauradas tienen datos personales reales: solo se usan en local.
+
+El puerto y el nombre de cada sesión del refactor están en la tabla de la sección 4.5 del plan.
 
 ### ⚠️ La app está en producción
 

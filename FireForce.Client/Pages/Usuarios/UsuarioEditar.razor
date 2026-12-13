@@ -559,7 +559,7 @@
 
     private Task GuardarComision() => GuardarFicha(() => UsuarioService.GuardarFichaDeComisionAsync(actor, usuario!.Id, comision), "comision");
 
-    private async Task GuardarFicha(Func<Task<Resultado>> guardar, string pestanaDeLaFicha)
+    private async Task GuardarFicha(Func<Task<ResultadoDeUsuarios>> guardar, string pestanaDeLaFicha)
     {
         guardando = true;
         var resultado = await guardar();
@@ -616,10 +616,10 @@
             habilitado ? "Usuario habilitado." : "Usuario deshabilitado.");
 
     /// <summary>Ejecuta una operación de acceso que solo necesita al usuario, e informa el resultado.</summary>
-    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<Resultado>> operacion, string exito) =>
+    private async Task Ejecutar(Func<ClaimsPrincipal, int, Task<ResultadoDeUsuarios>> operacion, string exito) =>
         await Informar(await operacion(actor, usuario!.Id), exito);
 
-    private async Task Informar(Resultado resultado, string exito)
+    private async Task Informar(ResultadoDeUsuarios resultado, string exito)
     {
         if (!resultado.Exitoso)
         {

@@ -4,6 +4,7 @@ using FireForce.Shared.Enums;
 using FireForce.Data.Models.Imagenes;
 using FireForce.Data.Models.Vehiculos.Flota;
 using FireForce.Data;
+using FireForce.Shared.Validacion;
 
 namespace FireForce.Client.Services
 {

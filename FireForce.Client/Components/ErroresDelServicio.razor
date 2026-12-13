@@ -1,0 +1,73 @@
+@using FireForce.Shared.Resultados
+
+@*
+    Marca en el formulario los errores por campo que devolvió un servicio.
+
+    Va dentro del <Form> de Ant Design, que se le pasa solo. No está en _Imports.razor: la
+    pantalla agrega @using FireForce.Client.Components (sin él, Razor lo toma como una etiqueta
+    HTML desconocida y no marca nada).
+
+        <Form Model="@dto" OnFinish="Guardar" ValidateOnChange>
+            <ErroresDelServicio Problema="@problema" />
+            ...
+        </Form>
+
+    Cada clave de Problema.Errores es el nombre de una propiedad del modelo del formulario, y su
+    mensaje aparece debajo de ese campo, como los de las Data Annotations. Los mensajes no frenan
+    el formulario: desaparecen cuando la persona cambia el campo o vuelve a enviar, y el servicio
+    vuelve a validar. Los errores que no son de un campo (clave vacía) y el detalle del problema se
+    muestran con MensajesDeResultado.Mostrar.
+
+    Marca un problema cada vez que recibe uno distinto: cada respuesta del servicio tiene que ser
+    un Problema nuevo (los métodos de Problema crean uno), no uno guardado en un campo static.
+*@
+
+@code {
+    [CascadingParameter(Name = "Form")]
+    public IForm? Form { get; set; }
+
+    /// <summary>El problema que devolvió el servicio, o <c>null</c> para no marcar nada.</summary>
+    [Parameter]
+    public Problema? Problema { get; set; }
+
+    private Problema? _recibido;
+    private bool _pendiente;
+    private IReadOnlyCollection<string> _camposMarcados = Array.Empty<string>();
+
+    protected override void OnParametersSet()
+    {
+        if (Form is null)
+            throw new InvalidOperationException($"{nameof(ErroresDelServicio)} tiene que ir dentro de un Form.");
+
+        if (ReferenceEquals(Problema, _recibido))
+            return;
+        _recibido = Problema;
+        _pendiente = true;
+    }
+
+    // Se marca después de renderizar: si el formulario se monta con un problema, sus campos
+    // todavía no se registraron en el Form cuando llegan los parámetros.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!_pendiente || Form is null)
+            return;
+        _pendiente = false;
+
+        var errores = _recibido?.Errores?
+            .Where(e => !string.IsNullOrEmpty(e.Key))
+            .ToDictionary(e => e.Key, e => e.Value)
+            ?? new Dictionary<string, string[]>();
+
+        // Los campos que marcó un problema anterior vuelven a mostrar solo lo que dice el formulario.
+        foreach (var campo in _camposMarcados.Except(errores.Keys))
+            Form.SetValidationMessages(campo, MensajesDelFormulario(campo));
+
+        foreach (var (campo, mensajes) in errores)
+            Form.SetValidationMessages(campo, mensajes);
+
+        _camposMarcados = errores.Keys.ToList();
+    }
+
+    private string[] MensajesDelFormulario(string campo) =>
+        Form!.EditContext.GetValidationMessages(Form.EditContext.Field(campo)).ToArray();
+}

@@ -167,7 +167,7 @@ namespace FireForce.Core.Services.Cuentas
         //  Persona
         // ---------------------------------------------------------------------
 
-        public async Task<Resultado> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos)
+        public async Task<ResultadoDeUsuarios> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos)
         {
             await using var scope = _scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<BomberosDbContext>();
@@ -177,10 +177,10 @@ namespace FireForce.Core.Services.Cuentas
                 return SinPermiso;
 
             if (Validar(datos) is string error)
-                return Resultado.Fallo(error);
+                return ResultadoDeUsuarios.Fallo(error);
 
             if (await db.Users.AnyAsync(u => u.Documento == datos.Documento))
-                return Resultado.Fallo("Ya hay un usuario con ese documento.");
+                return ResultadoDeUsuarios.Fallo("Ya hay un usuario con ese documento.");
 
             var usuario = new Usuario { UserName = datos.Documento!.Value.ToString() };
             Aplicar(datos, usuario);
@@ -188,13 +188,13 @@ namespace FireForce.Core.Services.Cuentas
             // Nace sin contraseña y sin correo institucional: todavía no puede ingresar.
             var creado = await userManager.CreateAsync(usuario);
             if (!creado.Succeeded)
-                return Resultado.Fallo(Errores(creado));
+                return ResultadoDeUsuarios.Fallo(Errores(creado));
 
             _logger.LogInformation("El usuario {Actor} creó el usuario {UsuarioId}.", IdDe(actor), usuario.Id);
-            return Resultado.Ok(usuario.Id);
+            return ResultadoDeUsuarios.Ok(usuario.Id);
         }
 
-        public async Task<Resultado> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos)
+        public async Task<ResultadoDeUsuarios> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos)
         {
             await using var scope = _scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<BomberosDbContext>();
@@ -204,7 +204,7 @@ namespace FireForce.Core.Services.Cuentas
                 return SinPermiso;
 
             if (Validar(datos) is string error)
-                return Resultado.Fallo(error);
+                return ResultadoDeUsuarios.Fallo(error);
 
             // Se carga con el contexto del UserManager para que Identity vea los mismos cambios.
             var usuario = await userManager.Users.Include(u => u.Contacto).FirstOrDefaultAsync(u => u.Id == usuarioId);
@@ -212,7 +212,7 @@ namespace FireForce.Core.Services.Cuentas
                 return NoExiste;
 
             if (await db.Users.AnyAsync(u => u.Documento == datos.Documento && u.Id != usuarioId))
-                return Resultado.Fallo("Ya hay otro usuario con ese documento.");
+                return ResultadoDeUsuarios.Fallo("Ya hay otro usuario con ese documento.");
 
             var cambiaElDocumento = usuario.Documento != datos.Documento;
             Aplicar(datos, usuario);
@@ -222,10 +222,10 @@ namespace FireForce.Core.Services.Cuentas
                 ? await userManager.SetUserNameAsync(usuario, usuario.Documento.ToString())
                 : await userManager.UpdateAsync(usuario);
 
-            return guardado.Succeeded ? Resultado.Ok(usuarioId) : Resultado.Fallo(Errores(guardado));
+            return guardado.Succeeded ? ResultadoDeUsuarios.Ok(usuarioId) : ResultadoDeUsuarios.Fallo(Errores(guardado));
         }
 
-        public async Task<Resultado> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64)
+        public async Task<ResultadoDeUsuarios> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64)
         {
             await using var scope = _scopes.CreateAsyncScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
@@ -234,7 +234,7 @@ namespace FireForce.Core.Services.Cuentas
                 return SinPermiso;
 
             if (tipoImagen is not ("image/jpeg" or "image/png"))
-                return Resultado.Fallo("La foto tiene que ser JPG o PNG.");
+                return ResultadoDeUsuarios.Fallo("La foto tiene que ser JPG o PNG.");
 
             if (await userManager.FindByIdAsync(usuarioId.ToString()) is null)
                 return NoExiste;
@@ -242,14 +242,14 @@ namespace FireForce.Core.Services.Cuentas
             await scope.ServiceProvider.GetRequiredService<IImagenService>()
                 .GuardarFotoDeUsuarioAsync(usuarioId, nombreImagen, tipoImagen, base64);
 
-            return Resultado.Ok(usuarioId);
+            return ResultadoDeUsuarios.Ok(usuarioId);
         }
 
         // ---------------------------------------------------------------------
         //  Fichas
         // ---------------------------------------------------------------------
 
-        public Task<Resultado> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos) =>
+        public Task<ResultadoDeUsuarios> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos) =>
             GuardarFichaAsync<Bombero>(actor, usuarioId, datos, async (db, ficha, fichas) =>
             {
                 if (await db.Bomberos.AnyAsync(b => b.NumeroLegajo == datos.NumeroLegajo && b.FichaId != ficha.FichaId))
@@ -274,7 +274,7 @@ namespace FireForce.Core.Services.Cuentas
                 return null;
             });
 
-        public Task<Resultado> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos) =>
+        public Task<ResultadoDeUsuarios> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos) =>
             GuardarFichaAsync<Cobrador>(actor, usuarioId, datos, (_, ficha, _) =>
             {
                 ficha.Estado = datos.Estado!.Value;
@@ -283,7 +283,7 @@ namespace FireForce.Core.Services.Cuentas
                 return Task.FromResult<string?>(null);
             });
 
-        public Task<Resultado> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos) =>
+        public Task<ResultadoDeUsuarios> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos) =>
             GuardarFichaAsync<ComisionDirectiva>(actor, usuarioId, datos, (_, ficha, fichas) =>
             {
                 if (datos.Estado == EstadoComisionDirectiva.Activo && fichas.OfType<Bombero>().Any(b => EstaEnActividad(b.Estado)))
@@ -303,7 +303,7 @@ namespace FireForce.Core.Services.Cuentas
         /// Valida las reglas propias de la ficha y vuelca los datos. Devuelve el mensaje de error,
         /// o <c>null</c> si está todo bien. Recibe las demás fichas del usuario.
         /// </param>
-        private async Task<Resultado> GuardarFichaAsync<TFicha>(
+        private async Task<ResultadoDeUsuarios> GuardarFichaAsync<TFicha>(
             ClaimsPrincipal actor, int usuarioId, object datos,
             Func<BomberosDbContext, TFicha, IReadOnlyList<Ficha>, Task<string?>> aplicar)
             where TFicha : Ficha, new()
@@ -316,7 +316,7 @@ namespace FireForce.Core.Services.Cuentas
                 return SinPermiso;
 
             if (Validar(datos) is string invalido)
-                return Resultado.Fallo(invalido);
+                return ResultadoDeUsuarios.Fallo(invalido);
 
             if (!await db.Users.AnyAsync(u => u.Id == usuarioId))
                 return NoExiste;
@@ -328,7 +328,7 @@ namespace FireForce.Core.Services.Cuentas
             ficha ??= new TFicha { UsuarioId = usuarioId };
 
             if (await aplicar(db, ficha, fichas) is string error)
-                return Resultado.Fallo(error);
+                return ResultadoDeUsuarios.Fallo(error);
 
             if (esNueva)
                 db.Fichas.Add(ficha);
@@ -339,48 +339,48 @@ namespace FireForce.Core.Services.Cuentas
             _logger.LogInformation("El usuario {Actor} {Accion} la ficha de {Tipo} del usuario {UsuarioId}.",
                 IdDe(actor), esNueva ? "creó" : "modificó", typeof(TFicha).Name, usuarioId);
 
-            return Resultado.Ok(ficha.FichaId);
+            return ResultadoDeUsuarios.Ok(ficha.FichaId);
         }
 
         // ---------------------------------------------------------------------
         //  Acceso
         // ---------------------------------------------------------------------
 
-        public Task<Resultado> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo) =>
+        public Task<ResultadoDeUsuarios> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 var nuevo = string.IsNullOrWhiteSpace(correo) ? null : CorreoInstitucional.Normalizar(correo);
 
                 if (nuevo is not null && !nuevo.EndsWith(CorreoInstitucional.Dominio, StringComparison.Ordinal))
-                    return Resultado.Fallo($"El correo institucional tiene que ser del dominio {CorreoInstitucional.Dominio}.");
+                    return ResultadoDeUsuarios.Fallo($"El correo institucional tiene que ser del dominio {CorreoInstitucional.Dominio}.");
 
                 if (nuevo == usuario.CorreoInstitucional)
-                    return Resultado.Ok(usuarioId);
+                    return ResultadoDeUsuarios.Ok(usuarioId);
 
                 if (nuevo is not null && await userManager.Users.AnyAsync(u => u.CorreoInstitucional == nuevo && u.Id != usuarioId))
-                    return Resultado.Fallo("Ese correo institucional ya está cargado en otro usuario.");
+                    return ResultadoDeUsuarios.Fallo("Ese correo institucional ya está cargado en otro usuario.");
 
                 usuario.CorreoInstitucional = nuevo;
                 var guardado = await userManager.UpdateAsync(usuario);
                 if (!guardado.Succeeded)
-                    return Resultado.Fallo(Errores(guardado));
+                    return ResultadoDeUsuarios.Fallo(Errores(guardado));
 
                 // El enlace anterior era de la identidad que tenía el correo viejo: ya no vale.
                 await QuitarEnlacesConMicrosoftAsync(userManager, usuario);
 
                 _logger.LogInformation("El usuario {Actor} cambió el correo institucional del usuario {UsuarioId}.", IdDe(actor), usuarioId);
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
-        public Task<Resultado> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId) =>
+        public Task<ResultadoDeUsuarios> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 await QuitarEnlacesConMicrosoftAsync(userManager, usuario);
                 _logger.LogInformation("El usuario {Actor} desenlazó de Microsoft al usuario {UsuarioId}.", IdDe(actor), usuarioId);
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
-        public Task<Resultado> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId) =>
+        public Task<ResultadoDeUsuarios> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 var temporal = GenerarContrasenaTemporal();
@@ -390,17 +390,17 @@ namespace FireForce.Core.Services.Cuentas
                     : await userManager.AddPasswordAsync(usuario, temporal);
 
                 if (!resultado.Succeeded)
-                    return Resultado.Fallo(Errores(resultado));
+                    return ResultadoDeUsuarios.Fallo(Errores(resultado));
 
                 usuario.DebeCambiarContrasena = true;
                 await userManager.UpdateAsync(usuario);
                 await userManager.ResetAccessFailedCountAsync(usuario);
 
                 _logger.LogInformation("El usuario {Actor} restableció la contraseña del usuario {UsuarioId}.", IdDe(actor), usuarioId);
-                return Resultado.Ok(usuarioId, temporal);
+                return ResultadoDeUsuarios.Ok(usuarioId, temporal);
             });
 
-        public Task<Resultado> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId) =>
+        public Task<ResultadoDeUsuarios> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 await userManager.SetTwoFactorEnabledAsync(usuario, false);
@@ -412,27 +412,27 @@ namespace FireForce.Core.Services.Cuentas
                 await userManager.UpdateSecurityStampAsync(usuario);
 
                 _logger.LogInformation("El usuario {Actor} quitó el segundo factor del usuario {UsuarioId}.", IdDe(actor), usuarioId);
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
-        public Task<Resultado> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId) =>
+        public Task<ResultadoDeUsuarios> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 // Desbloquear es para quien se equivocó de contraseña varias veces. Un usuario
                 // deshabilitado se rehabilita con su propia operación.
                 if (EstaDeshabilitado(usuario))
-                    return Resultado.Fallo("El usuario está deshabilitado: hay que habilitarlo.");
+                    return ResultadoDeUsuarios.Fallo("El usuario está deshabilitado: hay que habilitarlo.");
 
                 await userManager.SetLockoutEndDateAsync(usuario, null);
                 await userManager.ResetAccessFailedCountAsync(usuario);
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
-        public Task<Resultado> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado) =>
+        public Task<ResultadoDeUsuarios> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 if (!habilitado && IdDe(actor) == usuarioId.ToString())
-                    return Resultado.Fallo("No podés deshabilitar tu propio usuario.");
+                    return ResultadoDeUsuarios.Fallo("No podés deshabilitar tu propio usuario.");
 
                 // Se usa el bloqueo de Identity sin vencimiento: todas las formas de ingresar lo respetan.
                 await userManager.SetLockoutEnabledAsync(usuario, true);
@@ -450,19 +450,19 @@ namespace FireForce.Core.Services.Cuentas
 
                 _logger.LogInformation("El usuario {Actor} {Accion} al usuario {UsuarioId}.",
                     IdDe(actor), habilitado ? "habilitó" : "deshabilitó", usuarioId);
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
-        public Task<Resultado> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles) =>
+        public Task<ResultadoDeUsuarios> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles) =>
             SobreElUsuarioAsync(actor, usuarioId, async (userManager, usuario) =>
             {
                 var pedidos = roles.Select(r => r.ToLowerInvariant()).Distinct().ToList();
                 if (pedidos.Any(r => !RolesDeCuenta.Administrativos.Contains(r)))
-                    return Resultado.Fallo("Alguno de los roles no existe.");
+                    return ResultadoDeUsuarios.Fallo("Alguno de los roles no existe.");
 
                 // Nadie se quita a sí mismo el rol de administrador: evita quedarse sin ninguno por error.
                 if (IdDe(actor) == usuarioId.ToString() && !pedidos.Contains(RolesDeCuenta.Administrador))
-                    return Resultado.Fallo("No podés quitarte a vos mismo el rol de administrador.");
+                    return ResultadoDeUsuarios.Fallo("No podés quitarte a vos mismo el rol de administrador.");
 
                 var actuales = await userManager.GetRolesAsync(usuario);
 
@@ -481,15 +481,15 @@ namespace FireForce.Core.Services.Cuentas
 
                 _logger.LogInformation("El usuario {Actor} dejó al usuario {UsuarioId} con los roles [{Roles}].",
                     IdDe(actor), usuarioId, string.Join(", ", pedidos));
-                return Resultado.Ok(usuarioId);
+                return ResultadoDeUsuarios.Ok(usuarioId);
             });
 
         // ---------------------------------------------------------------------
         //  Apoyo
         // ---------------------------------------------------------------------
 
-        private static readonly Resultado SinPermiso = Resultado.Fallo("Solo un administrador puede gestionar usuarios.");
-        private static readonly Resultado NoExiste = Resultado.Fallo("El usuario no existe.");
+        private static readonly ResultadoDeUsuarios SinPermiso = ResultadoDeUsuarios.Fallo("Solo un administrador puede gestionar usuarios.");
+        private static readonly ResultadoDeUsuarios NoExiste = ResultadoDeUsuarios.Fallo("El usuario no existe.");
 
         private const string BomberoActivoEnComision =
             "Un bombero en actividad no puede integrar la comisión directiva. Primero hay que darlo de baja como bombero.";
@@ -498,8 +498,8 @@ namespace FireForce.Core.Services.Cuentas
         /// Ejecuta una operación de acceso sobre un usuario, después de comprobar que quien la
         /// pide es administrador y que el usuario existe.
         /// </summary>
-        private async Task<Resultado> SobreElUsuarioAsync(
-            ClaimsPrincipal actor, int usuarioId, Func<UserManager<Usuario>, Usuario, Task<Resultado>> operacion)
+        private async Task<ResultadoDeUsuarios> SobreElUsuarioAsync(
+            ClaimsPrincipal actor, int usuarioId, Func<UserManager<Usuario>, Usuario, Task<ResultadoDeUsuarios>> operacion)
         {
             await using var scope = _scopes.CreateAsyncScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();

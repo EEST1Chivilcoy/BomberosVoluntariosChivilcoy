@@ -196,7 +196,7 @@
                     Grupo = c.Grado <= GradoComisionDirectiva.IntendenteDeSede ? "Mesa directiva" : "Vocales y revisores de cuentas",
                     Orden = (int)c.Grado,
                     MostrarAnios = false,
-                    Foto = c.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
+                    Foto = c.ImagenId is int foto ? $"/api/Imagenes/publica/{foto}" : ""
                 })
                 .ToList();
         }
@@ -220,7 +220,7 @@
         AniosServicio = CalcularAniosServicio(b.FechaAceptacion),
         // Sin fecha de ingreso cargada no se muestra la antigüedad: "0 años" sería inventarla.
         MostrarAnios = b.FechaAceptacion is not null,
-        Foto = b.ImagenId is int foto ? $"/api/Imagenes/{foto}" : ""
+        Foto = b.ImagenId is int foto ? $"/api/Imagenes/publica/{foto}" : ""
     };
 
     public void Dispose() => suscripcion.Dispose();

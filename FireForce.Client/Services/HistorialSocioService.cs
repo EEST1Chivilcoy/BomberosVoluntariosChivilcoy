@@ -3,6 +3,7 @@ using FireForce.Client.Helpers;
 using FireForce.Shared.Enums.Socios;
 using FireForce.Data.Models.Socios.Componentes;
 using FireForce.Data;
+using FireForce.Shared.Validacion;
 
 namespace FireForce.Client.Services
 {
