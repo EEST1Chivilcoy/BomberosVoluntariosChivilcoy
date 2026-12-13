@@ -8,11 +8,6 @@ namespace FireForce.Shared.Services
     /// Alta, edición, baja y consulta de las dependencias, y sus integrantes. Toda dependencia
     /// tiene un encargado, que no figura además como integrante.
     /// </summary>
-    /// <remarks>
-    /// Lleva otro nombre que el servicio anterior, <c>FireForce.Client.Services.IDependenciaService</c>,
-    /// que conserva para Equipos autónomos sus dos métodos hasta la tanda de cierre: con el mismo
-    /// nombre, un archivo que importa los dos espacios de nombres no compila.
-    /// </remarks>
     public interface IDependenciaAbmService
     {
         /// <summary>Todas las dependencias, ordenadas por nombre.</summary>
