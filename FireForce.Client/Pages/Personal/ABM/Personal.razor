@@ -76,7 +76,7 @@
                         <div class="search-container">
                             <Search Placeholder="@TextoDeBusqueda"
                                     @bind-Value="busqueda"
-                                    OnSearch="CargarAsync"
+                                    OnSearch="BuscarAsync"
                                     Loading="cargando"
                                     BindOnInput />
                         </div>
@@ -183,7 +183,7 @@
        Footer="@pieDelDetalle">
     @if (fichaAbierta is int fichaId)
     {
-        <DetallePersonal @key="fichaId" FichaId="fichaId" OnNoDisponible="CerrarDetalle" />
+        <DetallePersonal @key="fichaId" FichaId="fichaId" OnNoDisponible="FichaNoDisponibleAsync" />
     }
 </Modal>
 
@@ -245,20 +245,36 @@
             return;
         }
 
+        // Cada lista arranca como si se abriera de nuevo: estado por defecto, sin búsqueda, en la
+        // primera página y sin las filas de la última visita.
         lista = elegida.Value;
         tipoCargado = TipoFicha;
+        estadoBombero = EstadoBombero.CuerpoActivo;
+        estadoComision = EstadoComisionDirectiva.Activo;
+        estadoCobrador = EstadoCobrador.Activo;
         busqueda = null;
         fichaAbierta = null;
+        pagina = 1;
+        bomberos = Array.Empty<BomberoParaLista>();
+        comision = Array.Empty<MiembroDeComisionParaLista>();
+        cobradores = Array.Empty<CobradorParaLista>();
         await CargarAsync();
     }
 
     private async Task CambiarEstadoAsync(Action cambiar)
     {
+        var (bombero, miembro, cobrador) = (estadoBombero, estadoComision, estadoCobrador);
         cambiar();
-        await CargarAsync();
+        // Si la carga falla, el selector vuelve al estado que muestra la tabla: así no queda
+        // desfasado y se puede volver a elegir el mismo estado para reintentar.
+        if (!await CargarAsync())
+            (estadoBombero, estadoComision, estadoCobrador) = (bombero, miembro, cobrador);
     }
 
-    private async Task CargarAsync()
+    private Task BuscarAsync() => CargarAsync();
+
+    /// <summary>Carga la lista elegida. Devuelve <c>false</c> si falló.</summary>
+    private async Task<bool> CargarAsync()
     {
         var numero = ++cargaActual;
         cargando = true;
@@ -284,11 +300,13 @@
             }
             if (numero == cargaActual)
                 pagina = 1;
+            return true;
         }
         catch (Exception ex)
         {
             if (numero == cargaActual)
                 Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el personal");
+            return false;
         }
         finally
         {
@@ -303,6 +321,18 @@
     };
 
     private void CerrarDetalle() => fichaAbierta = null;
+
+    /// <summary>
+    /// La ficha que se abrió no se pudo mostrar (se borró mientras tanto o falló la carga): se
+    /// cierra el detalle, si sigue abierto en esa ficha, y se recarga la lista.
+    /// </summary>
+    private async Task FichaNoDisponibleAsync(int fichaId)
+    {
+        if (fichaAbierta != fichaId)
+            return;
+        fichaAbierta = null;
+        await CargarAsync();
+    }
 
     // Estas listas son de consulta. Las fichas se cargan y se modifican en Usuarios, que es
     // donde vive la persona: se abre ahí, ubicada en la ficha elegida.

@@ -144,7 +144,10 @@ namespace FireForce.Core.Services.Personal
                 .SingleOrDefaultAsync();
 
             if (ficha is null)
-                return Problema.NoEncontrado(CodigosDePersonal.FichaNoEncontrada, "La ficha ya no existe.");
+                return FichaNoEncontrada();
+
+            // Las dos lecturas no van en una transacción: si la ficha se borra entre una y otra,
+            // la segunda no la encuentra y se responde lo mismo que si no existiera.
 
             switch (ficha.Tipo)
             {
@@ -155,29 +158,32 @@ namespace FireForce.Core.Services.Personal
                         .Select(b => new BomberoDetalle(
                             b.NumeroLegajo, b.Dotacion, b.Grado, b.Estado, b.NumeroIoma, b.Chofer,
                             b.VencimientoRegistro, b.Altura, b.Peso, b.NivelEstudios, b.Profesion, b.Observaciones))
-                        .SingleAsync();
-                    return Resultado.ConValor(ficha with { Bombero = bombero });
+                        .SingleOrDefaultAsync();
+                    return bombero is null ? FichaNoEncontrada() : Resultado.ConValor(ficha with { Bombero = bombero });
 
                 case TipoFicha.ComisionDirectiva:
                     var miembro = await context.ComisionDirectivas
                         .AsNoTracking()
                         .Where(c => c.FichaId == fichaId)
                         .Select(c => new MiembroDeComisionDetalle(c.Grado, c.Estado))
-                        .SingleAsync();
-                    return Resultado.ConValor(ficha with { Comision = miembro });
+                        .SingleOrDefaultAsync();
+                    return miembro is null ? FichaNoEncontrada() : Resultado.ConValor(ficha with { Comision = miembro });
 
                 case TipoFicha.Cobrador:
                     var cobrador = await context.Cobradores
                         .AsNoTracking()
                         .Where(c => c.FichaId == fichaId)
                         .Select(c => new CobradorDetalle(c.ZonasAsignadas, c.Estado))
-                        .SingleAsync();
-                    return Resultado.ConValor(ficha with { Cobrador = cobrador });
+                        .SingleOrDefaultAsync();
+                    return cobrador is null ? FichaNoEncontrada() : Resultado.ConValor(ficha with { Cobrador = cobrador });
 
                 default:
                     return Resultado.ConValor(ficha);
             }
         }
+
+        private static Problema FichaNoEncontrada() =>
+            Problema.NoEncontrado(CodigosDePersonal.FichaNoEncontrada, "La ficha ya no existe.");
 
         /// <summary>
         /// Separa la búsqueda: un número busca el legajo o el documento exacto; un texto, en los

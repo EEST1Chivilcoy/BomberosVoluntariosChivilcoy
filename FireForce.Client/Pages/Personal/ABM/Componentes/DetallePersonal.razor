@@ -1,10 +1,11 @@
-﻿@using FireForce.Shared.DTOs.Personal
+@using FireForce.Shared.DTOs.Personal
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Services
 @using Microsoft.Extensions.Logging
 @inject IPersonalService PersonalService
 @inject IMessageService Mensajes
 @inject ILogger<DetallePersonal> Logger
+@implements IDisposable
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -263,11 +264,15 @@
 	/// <summary>La ficha que se muestra.</summary>
 	[Parameter, EditorRequired] public int FichaId { get; set; }
 
-	/// <summary>Se invoca si la ficha no se pudo mostrar (ya no existe o falló la carga).</summary>
-	[Parameter, EditorRequired] public EventCallback OnNoDisponible { get; set; }
+	/// <summary>Se invoca, con <see cref="FichaId"/>, si la ficha no se pudo mostrar (ya no existe o falló la carga).</summary>
+	[Parameter, EditorRequired] public EventCallback<int> OnNoDisponible { get; set; }
 
 	private FichaDetalle? ficha;
 	private bool cargando = true;
+
+	// Si el detalle se cerró antes de que llegue la respuesta, no se avisa nada: la persona ya
+	// puede estar mirando otra ficha.
+	private bool cerrado;
 
 	private string Titulo => ficha?.Tipo switch
 	{
@@ -283,6 +288,8 @@
 		try
 		{
 			var resultado = await PersonalService.ObtenerDetalleAsync(FichaId);
+			if (cerrado)
+				return;
 			if (resultado.Exitoso)
 			{
 				ficha = resultado.Valor;
@@ -292,12 +299,19 @@
 		}
 		catch (Exception ex)
 		{
+			if (cerrado)
+			{
+				Logger.LogError(ex, "No se pudo cargar la ficha");
+				return;
+			}
 			Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la ficha");
 		}
 		finally
 		{
 			cargando = false;
 		}
-		await OnNoDisponible.InvokeAsync();
+		await OnNoDisponible.InvokeAsync(FichaId);
 	}
+
+	public void Dispose() => cerrado = true;
 }
