@@ -8,7 +8,7 @@ using FireForce.Shared.Resultados;
 using FireForce.Shared.Services;
 using FireForce.Shared.Validacion;
 using Microsoft.EntityFrameworkCore;
-using IUsuarioActual = FireForce.Client.Services.IUsuarioActual;
+using IUsuarioActual = FireForce.Shared.Services.IUsuarioActual;
 
 namespace FireForce.Core.Services.Socios
 {
