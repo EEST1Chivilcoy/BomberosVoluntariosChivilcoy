@@ -6,8 +6,7 @@
 @inject IMessageService Mensajes
 @inject IParteVehiculoService ParteVehiculoService
 
-<Form @ref="_form"
-      Model="@_datos"
+<Form Model="@_datos"
       Loading="_guardando"
       Layout="FormLayout.Vertical"
       ValidateOnChange
@@ -29,7 +28,7 @@
     </Row>
 
     <div class="modal-footer-abm">
-        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="_guardando" Disabled="@(_form?.IsModified != true)">
+        <Button Type="ButtonType.Primary" HtmlType="submit" Loading="_guardando">
             Agregar Parte del Vehículo
         </Button>
     </div>
@@ -40,7 +39,6 @@
     [Parameter] public required EventCallback OnCancel { get; set; }
 
     private readonly DatosDeParteVehiculo _datos = new();
-    private Form<DatosDeParteVehiculo>? _form;
     private Problema? _problema;
     private bool _guardando;
 
