@@ -8,10 +8,6 @@ namespace FireForce.Shared.Services
     /// Alta, edición, estado y consulta de las unidades de la flota: los móviles y las
     /// embarcaciones. El número de la unidad no se repite.
     /// </summary>
-    /// <remarks>
-    /// Lleva otro nombre que el servicio anterior, <c>FireForce.Client.Services.IVehiculoSalidaService</c>,
-    /// que conserva para Salidas y Equipos autónomos sus tres métodos de lectura hasta la tanda de cierre.
-    /// </remarks>
     public interface IVehiculoService
     {
         /// <summary>

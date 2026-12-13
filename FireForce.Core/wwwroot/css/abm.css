@@ -2360,6 +2360,12 @@
     row-gap: 32px !important;
 }
 
+/* Cada tarjeta del tablero va dentro de un div que hace de enlace. */
+.abm-page--dashboard .dashboard-enlace {
+    cursor: pointer;
+    height: 100%;
+}
+
 .abm-page--dashboard .dashboard-card {
     /* 100% de la columna, nunca una altura fija: la tarjeta de Utilidades tiene
        más botones que las demás y una altura clavada la recortaba (overflow
@@ -2543,6 +2549,10 @@
     justify-content: center;
     gap: 0.5rem;
     cursor: pointer;
+}
+
+.abm-page--dashboard .logout-button .anticon {
+    margin-right: 0.5rem;
 }
 
 .abm-page--dashboard .logout-button:hover {

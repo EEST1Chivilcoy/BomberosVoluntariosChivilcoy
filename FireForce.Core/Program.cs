@@ -28,6 +28,7 @@ using FireForce.Core.Services.Licencias;
 using FireForce.Core.Services.EquiposAutonomos;
 using FireForce.Core.Services.Personal;
 using FireForce.Core.Services.Salidas;
+using FireForce.Core.Services.Imagenes;
 using FireForce.Core.Services.SitioPublico;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
@@ -184,18 +185,13 @@ builder.Services.AddAntDesign();
 builder.Services.AddHostedService<InitData>();
 
 // Servicios Scoped
-builder.Services.AddScoped<IBomberoService, BomberoService>();
-builder.Services.AddScoped<ICobradorService, CobradorService>();
 builder.Services.AddScoped<IPersonalService, PersonalService>();
 builder.Services.AddScoped<ISitioPublicoService, SitioPublicoService>();
 builder.Services.AddScoped<IBrigadaService, BrigadaService>();
 builder.Services.AddScoped<IDepositoService, DepositoService>();
 builder.Services.AddScoped<IEquipoAutonomoService, EquipoAutonomoService>();
 builder.Services.AddScoped<ISalidaService, SalidaService>();
-builder.Services.AddScoped<IDependenciaService, DependenciaService>();
 builder.Services.AddScoped<ILicenciaService, LicenciaService>();
-builder.Services.AddScoped<IVehiculoSalidaService, VehiculoSalidaService>();
-builder.Services.AddScoped<IFuerzaIntervinienteService, FuerzaIntervinienteService>();
 builder.Services.AddScoped<IFuerzaService, FuerzaService>();
 builder.Services.AddScoped<ISocioService, SocioService>();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActual>();

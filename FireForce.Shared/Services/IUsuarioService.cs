@@ -5,9 +5,27 @@ using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Personal.Cobrador;
 using FireForce.Shared.Enums.Personal.ComisionDirectiva;
 using FireForce.Shared.Enums.Socios;
+using FireForce.Shared.Resultados;
 
-namespace FireForce.Client.Services
+namespace FireForce.Shared.Services
 {
+    /// <summary>Códigos de los problemas de Usuarios.</summary>
+    public static class CodigosDeUsuarios
+    {
+        public const string SinPermiso = "usuarios.sin-permiso";
+        public const string NoEncontrado = "usuarios.no-encontrado";
+        public const string DocumentoRepetido = "usuarios.documento-repetido";
+        public const string LegajoRepetido = "usuarios.legajo-repetido";
+        public const string FotoInvalida = "usuarios.foto-invalida";
+        public const string FichaInvalida = "usuarios.ficha-invalida";
+        public const string CorreoInvalido = "usuarios.correo-invalido";
+        public const string CorreoRepetido = "usuarios.correo-repetido";
+        public const string Deshabilitado = "usuarios.deshabilitado";
+        public const string PropioUsuario = "usuarios.propio-usuario";
+        public const string RolInexistente = "usuarios.rol-inexistente";
+        public const string Cuenta = "usuarios.cuenta";
+    }
+
     /// <summary>
     /// Gestión de usuarios: las personas del sistema, su acceso y sus fichas de personal.
     /// </summary>
@@ -34,20 +52,20 @@ namespace FireForce.Client.Services
 
         // --- Persona ---
 
-        /// <returns>En <see cref="ResultadoDeUsuarios.Id"/>, el identificador del usuario creado.</returns>
-        Task<ResultadoDeUsuarios> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos);
+        /// <returns>En el valor, el identificador del usuario creado.</returns>
+        Task<Resultado<int>> CrearAsync(ClaimsPrincipal actor, DatosPersonales datos);
 
-        Task<ResultadoDeUsuarios> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos);
+        Task<Resultado<int>> ActualizarDatosPersonalesAsync(ClaimsPrincipal actor, int usuarioId, DatosPersonales datos);
 
-        Task<ResultadoDeUsuarios> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64);
+        Task<Resultado<int>> GuardarFotoAsync(ClaimsPrincipal actor, int usuarioId, string nombreImagen, string tipoImagen, string base64);
 
         // --- Fichas ---
 
-        Task<ResultadoDeUsuarios> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos);
+        Task<Resultado<int>> GuardarFichaDeBomberoAsync(ClaimsPrincipal actor, int usuarioId, DatosDeBombero datos);
 
-        Task<ResultadoDeUsuarios> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos);
+        Task<Resultado<int>> GuardarFichaDeCobradorAsync(ClaimsPrincipal actor, int usuarioId, DatosDeCobrador datos);
 
-        Task<ResultadoDeUsuarios> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos);
+        Task<Resultado<int>> GuardarFichaDeComisionAsync(ClaimsPrincipal actor, int usuarioId, DatosDeComision datos);
 
         // --- Acceso ---
 
@@ -56,35 +74,25 @@ namespace FireForce.Client.Services
         /// identidad de Microsoft que el usuario tuviera: la próxima vez entra quien tenga el
         /// correo nuevo.
         /// </summary>
-        Task<ResultadoDeUsuarios> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo);
+        Task<Resultado<int>> CambiarCorreoInstitucionalAsync(ClaimsPrincipal actor, int usuarioId, string? correo);
 
         /// <summary>Quita el enlace con Microsoft sin tocar el correo: el próximo ingreso lo vuelve a enlazar.</summary>
-        Task<ResultadoDeUsuarios> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<Resultado<int>> DesenlazarMicrosoftAsync(ClaimsPrincipal actor, int usuarioId);
 
-        /// <returns>En <see cref="ResultadoDeUsuarios.ContrasenaTemporal"/>, la contraseña para entregarle a la persona.</returns>
-        Task<ResultadoDeUsuarios> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId);
+        /// <returns>En el valor, la contraseña temporal para entregarle a la persona.</returns>
+        Task<Resultado<string>> RestablecerContrasenaAsync(ClaimsPrincipal actor, int usuarioId);
 
-        Task<ResultadoDeUsuarios> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<Resultado<int>> QuitarSegundoFactorAsync(ClaimsPrincipal actor, int usuarioId);
 
-        Task<ResultadoDeUsuarios> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId);
+        Task<Resultado<int>> DesbloquearAsync(ClaimsPrincipal actor, int usuarioId);
 
         /// <summary>
         /// Un usuario deshabilitado no puede volver a ingresar de ninguna forma. Las pestañas que
         /// ya tenía abiertas siguen funcionando hasta que las cierra o las recarga.
         /// </summary>
-        Task<ResultadoDeUsuarios> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado);
+        Task<Resultado<int>> CambiarHabilitacionAsync(ClaimsPrincipal actor, int usuarioId, bool habilitado);
 
-        Task<ResultadoDeUsuarios> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles);
-    }
-
-    /// <summary>
-    /// Resultado de una operación de usuarios. Es anterior a <see cref="FireForce.Shared.Resultados.Resultado"/>,
-    /// que lo reemplaza cuando Usuarios pase al patrón (tanda de cierre del refactor).
-    /// </summary>
-    public record ResultadoDeUsuarios(bool Exitoso, string? Error = null, int? Id = null, string? ContrasenaTemporal = null)
-    {
-        public static ResultadoDeUsuarios Ok(int? id = null, string? contrasenaTemporal = null) => new(true, null, id, contrasenaTemporal);
-        public static ResultadoDeUsuarios Fallo(string error) => new(false, error);
+        Task<Resultado<int>> CambiarRolesAsync(ClaimsPrincipal actor, int usuarioId, IReadOnlyCollection<string> roles);
     }
 
     /// <summary>Fila del listado de usuarios.</summary>
@@ -144,6 +152,7 @@ namespace FireForce.Client.Services
         [Range(1000000, 99999999, ErrorMessage = "El documento tiene que tener 7 u 8 dígitos.")]
         public int? Documento { get; set; }
 
+        [EnumDataType(typeof(TipoSexo), ErrorMessage = "El sexo elegido no existe.")]
         public TipoSexo? Sexo { get; set; }
 
         public DateTime? FechaNacimiento { get; set; }
@@ -154,6 +163,7 @@ namespace FireForce.Client.Services
         [StringLength(255, ErrorMessage = "La dirección no puede superar los 255 caracteres.")]
         public string? Direccion { get; set; }
 
+        [EnumDataType(typeof(TipoGrupoSanguineo), ErrorMessage = "El grupo sanguíneo elegido no existe.")]
         public TipoGrupoSanguineo? GrupoSanguineo { get; set; }
 
         [StringLength(255, ErrorMessage = "El teléfono no puede superar los 255 caracteres.")]
@@ -186,9 +196,11 @@ namespace FireForce.Client.Services
         public EscalafonJerarquico? Grado { get; set; }
 
         [Required(ErrorMessage = "Elegí la dotación.")]
+        [EnumDataType(typeof(TipoDotaciones), ErrorMessage = "La dotación elegida no existe.")]
         public TipoDotaciones? Dotacion { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoBombero), ErrorMessage = "El estado elegido no existe.")]
         public EstadoBombero? Estado { get; set; } = EstadoBombero.CuerpoActivo;
 
         public DateTime? FechaAceptacion { get; set; }
@@ -222,6 +234,7 @@ namespace FireForce.Client.Services
         public int? FichaId { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoCobrador), ErrorMessage = "El estado elegido no existe.")]
         public EstadoCobrador? Estado { get; set; } = EstadoCobrador.Activo;
 
         public Zona ZonasAsignadas { get; set; } = Zona.Ninguna;
@@ -236,9 +249,11 @@ namespace FireForce.Client.Services
         public int? FichaId { get; set; }
 
         [Required(ErrorMessage = "Elegí el cargo.")]
+        [EnumDataType(typeof(GradoComisionDirectiva), ErrorMessage = "El cargo elegido no existe.")]
         public GradoComisionDirectiva? Grado { get; set; }
 
         [Required(ErrorMessage = "Elegí el estado.")]
+        [EnumDataType(typeof(EstadoComisionDirectiva), ErrorMessage = "El estado elegido no existe.")]
         public EstadoComisionDirectiva? Estado { get; set; } = EstadoComisionDirectiva.Activo;
 
         public DateTime? FechaAceptacion { get; set; }

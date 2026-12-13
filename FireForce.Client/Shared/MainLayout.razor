@@ -111,7 +111,7 @@
     </Header>
 
     <Layout class="main-layout">
-        <Sider class="main-sider" @bind-Collapsed="@collapsedMenu" NoTrigger OnCollapse="OnCollapse">
+        <Sider class="main-sider" @bind-Collapsed="@collapsedMenu" NoTrigger>
 
             <Menu Mode="MenuMode.Inline" InlineCollapsed="collapsedMenu" class="main-menu">
 
@@ -201,7 +201,7 @@
                         <ChildContent><a class="menu-link" href="/fire-force/Dependencias/EquiposAutonomos">Equipos Autónomos</a></ChildContent>
                     </MenuItem>
                      <MenuItem Key="partes"><IconTemplate><i class="fa-solid fa-mask-face submenu-icon"></i></IconTemplate>
-                        <ChildContent><a class="menu-link" href="/fire-force/Dependencias/Partes">Partes</a></ChildContent>
+                        <ChildContent><a class="menu-link" href="/fire-force/partes-vehiculos">Partes</a></ChildContent>
                     </MenuItem>
                 </SubMenu>
 
@@ -229,39 +229,6 @@
     bool collapsedMenu = true;
 
     void ToggleCollapsed() => collapsedMenu = !collapsedMenu;
-
-    void OnCollapse(bool isCollapsed)
-    {
-        Console.WriteLine($"Collapsed: {isCollapsed}");
-    }
-
-    string GetHeaderTitle()
-    {
-        var uri = navigationManager.Uri.ToLower();
-
-        if (IsHome()) return "INICIO";
-
-        if (uri.Contains("/personal/cobradores")) return "COBRADORES";
-        if (uri.Contains("/personal/socios")) return "SOCIOS";
-        if (uri.Contains("/personal/bomberos")) return "BOMBEROS";
-        if (uri.Contains("/personal")) return "PERSONAL";
-
-        if (uri.Contains("/bomberos/legajo")) return "LEGAJO";
-        if (uri.Contains("/bomberos/sancionados")) return "SANCIONES";
-        if (uri.Contains("/bomberos/ascenso")) return "ASCENSOS";
-
-        if (uri.Contains("/licencias")) return "LICENCIAS";
-        if (uri.Contains("/unidades")) return "MÓVILES";
-        if (uri.Contains("/salidas")) return "SALIDAS";
-        if (uri.Contains("/incidentes")) return "INCIDENTES";
-
-        if (uri.Contains("/reportes/historialbomberos")) return "HISTORIAL BOMBEROS";
-        if (uri.Contains("/fire-force/partes-vehiculos")) return "PARTES VEHÍCULOS";
-        if (uri.Contains("/reportes/reportes_choferes")) return "CHOFERES";
-        if (uri.Contains("/reportes/historialmoviles")) return "HISTORIAL MÓVILES";
-
-        return "INICIO";
-    }
 
     bool IsHome()
     {

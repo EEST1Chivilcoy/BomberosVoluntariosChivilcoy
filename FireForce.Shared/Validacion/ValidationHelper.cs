@@ -34,21 +34,6 @@ namespace FireForce.Shared.Validacion
             return Problema.Validacion(porCampo.ToDictionary(p => p.Key, p => p.Value.ToArray()));
         }
 
-        /// <summary>
-        /// Lanza una <see cref="ValidationException"/> si el objeto no es válido. Es la forma
-        /// anterior, que usan los servicios que todavía no pasaron al patrón; un servicio nuevo usa
-        /// <see cref="ProblemaDeValidacion"/>.
-        /// </summary>
-        public static void Validar(object viewModel)
-        {
-            var errores = Errores(viewModel);
-            if (errores.Count > 0)
-            {
-                string detalle = string.Join(Environment.NewLine, errores.Select(r => r.ErrorMessage));
-                throw new ValidationException($"Existen errores de validación: {Environment.NewLine}{detalle}");
-            }
-        }
-
         private static List<ValidationResult> Errores(object objeto)
         {
             var contexto = new ValidationContext(objeto, serviceProvider: null, items: null);

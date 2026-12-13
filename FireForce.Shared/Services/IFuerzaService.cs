@@ -8,12 +8,6 @@ namespace FireForce.Shared.Services
     /// pueden participar en una salida. Una fuerza no se repite: no puede haber dos con el mismo
     /// nombre.
     /// </summary>
-    /// <remarks>
-    /// Reemplaza a <c>IFuerzaIntervinienteService</c> (<c>FireForce.Client.Services</c>), que
-    /// conserva solo <c>ObtenerTodasLasFuerzasAsync</c> para los formularios de Salidas hasta la
-    /// tanda de cierre. Se llama distinto para que los archivos que importan los dos namespaces no
-    /// tengan una referencia ambigua.
-    /// </remarks>
     public interface IFuerzaService
     {
         /// <summary>Todas las fuerzas, ordenadas por nombre.</summary>

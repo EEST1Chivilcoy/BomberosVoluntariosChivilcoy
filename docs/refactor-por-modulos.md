@@ -27,6 +27,8 @@ Los dos pilotos comparten únicamente las líneas de registro de `Program.cs`, a
 
 El piloto y el orden de las tandas están aprobados. La migración a PostgreSQL queda fuera de este plan.
 
+**Tanda 5 cerrada.** Todos los módulos cumplen el patrón. Se borraron los servicios anteriores sin llamadores, `ValidationHelper.Validar`, los ViewModels y mappers que quedaban en `FireForce.Client/Data` y los `using` de EF de `_Imports.razor`; `IUsuarioActual`, `IUsuarioService` e `IImagenService` están en `FireForce.Shared`, y Usuarios devuelve el `Resultado` común. Los paquetes se actualizaron (Microsoft.Identity.Web 4.19.0, y MySqlConnector y Microsoft.Bcl.Cryptography fijados en versiones más nuevas). Lo que sigue es la tanda 6, de esquema.
+
 **Tanda 1 cerrada.** Los dos pilotos e Incidentes cumplen el patrón. Lo que se aprendió (nombres de DTO, `EnumDataType`, reglas entre campos, errores inesperados en la pantalla, valores que no se repiten, concurrencia) está en "Patrón de un módulo" de `CLAUDE.md`, que es lo que lee cada sesión.
 
 ## 2. Decisiones de la tanda 0
@@ -77,7 +79,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Módulo | Líneas `.razor` | Lógica en `.razor` | Servicio | Valid. | UI | Tamaño |
 |---|---|---|---|---|---|---|
 | Incidentes | 1.040 | Limpia | Factory | Sí | Sí | **Hecho** (cierre de la tanda 1) |
-| Usuarios | 771 | Limpia | Scope propio | Sí | Sí | Chico |
+| Usuarios | 771 | Limpia | Scope propio | Sí | Sí | **Hecho** (tanda 5) |
 | Partes de vehículo | 387 | Poca | Scoped; falta `Editar` | Solo alta, sobre la entidad | Sí | **Hecho** (tanda 1) |
 | Fuerzas intervinientes | 250 | Validación manual | Scoped | No | Sí; editar sin `OnFinish` | **Hecho** (tanda 2) |
 | Sanciones | 359 | **EF directo** | No tiene (`SancionService` está sin registrar ni usar) | No | Parcial | **Hecho** (tanda 1) |
@@ -96,7 +98,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Cobranza | 849 | Reglas, saldo y un componente táctil propio | Scoped | — | **No**: `<label>`, sin `Form` | **Hecho** (tanda 3) |
 | Vehículos | 1.593 | Arma entidades por reflexión; unicidad en la pantalla | Scoped; el más usado desde otros módulos | Solo alta | Parcial | **Hecho** (tanda 3) |
 | Salidas e impresión | ~5.600 | En todo: seis code-behind casi iguales, mapper con dos `switch` gigantes, `ImprimirCC` con EF directo | Scoped | Solo alta, sobre la entidad | Parcial; `Form` anidados | **Hecho** (tanda 4) |
-| Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | Chico |
+| Tablero (`Index`) y menú | 834 | Solo navegación | — | — | `style` en línea | **Hecho** (tanda 5) |
 | Legajo | 126 | Maqueta con datos fijos | — | — | — | Tanda 0: quitar los datos fijos. El resto espera la definición del PO |
 
 Ningún servicio depende de Ant Design, `IJSRuntime` ni `NavigationManager`. La única dependencia de UI es `UsuarioActual`, que usa `AuthenticationStateProvider`; al migrar se reemplaza por otra implementación de `IUsuarioActual`.
@@ -117,7 +119,9 @@ Hechos en la tanda 0. Cada punto dice qué quedó.
 
 ### 4.2 Contratos congelados hasta la tanda 5
 
-Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni borrarlos. Los métodos congelados conservan el contexto scoped y el seguimiento de entidades, porque sus consumidores dependen de eso.
+**Cerrado en la tanda 5.** Ninguno de estos métodos tenía ya llamadores: se borraron `IBomberoService`, `ICobradorService`, `IDependenciaService`, `IFuerzaIntervinienteService` e `IVehiculoSalidaService` con sus implementaciones, y `IImagenService` pasó a `FireForce.Shared` con su implementación en `FireForce.Core/Services/Imagenes` (las tres operaciones que se usan). La tabla queda como registro de cómo se fueron liberando.
+
+Las sesiones agregaban métodos nuevos con DTO al lado de estos, sin cambiarlos ni borrarlos. Los métodos congelados conservaban el contexto scoped y el seguimiento de entidades, porque sus consumidores dependían de eso.
 
 | Servicio | Método que usan otros módulos | Quién lo usa |
 |---|---|---|
@@ -141,7 +145,7 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | `FireForce.Core/Program.cs`, registros (líneas 169 a 189) | Conflicto de líneas vecinas, de resolución directa | Conservar las dos líneas, o crear un método de registro por módulo |
 | `FireForce.Core/wwwroot/css/abm.css` (5.046 líneas, secciones por módulo) | Bajo en la sección propia; medio en `modal-abm` y en el encabezado | Cada sesión toca solo su sección |
 | `Shared/MainLayout.razor` | Alto si se renombran rutas: el menú está duplicado (escritorio y móvil) y el título sale de un `if` por URL | No cambiar rutas en el refactor |
-| `_Imports.razor` | Le da a todos los `.razor` los `using` de EF, de `FireForce.Data` y de ViewModels de Salidas | No tocarlo hasta la tanda 5: quitar un `using` rompe las pantallas sin migrar. Desde la tanda 4, los espacios de nombres `ViewModels.Incendios` y `ViewModels.Personal` existen solo por esos `using`: `IncendioTransitoViewModel`, `IncendioVehiculoAgropecuario` y `BomberoViweModel` no se usan y se borran junto con ellos |
+| `_Imports.razor` | Les daba a todos los `.razor` los `using` de EF, de `FireForce.Data` y de ViewModels de Salidas | **Limpio desde la tanda 5:** ninguna pantalla los necesita y se quitaron |
 | `BomberosDbContext.cs` y migraciones | Choque seguro en el snapshot | Sin cambios de esquema hasta la tanda 6 |
 | `SalidasMapper.cs`, `TipoDeServicio.razor`, `SalidasViewModels.cs` | Los seis tipos de salida pasan por ahí | Salidas va en serie |
 | `BomberoService.cs` | Lo tocan Sanciones y Ascensos (quitan dos métodos) y Personal | Van en tandas distintas: 1 y 3 |
@@ -181,6 +185,8 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 | 6 | Esquema | `esquema` | 5251 |
 
 ## 5. Código sin uso, a borrar en la sesión de su módulo
+
+Al cierre de la tanda 5 no queda nada de esta lista: se borró en la sesión de cada módulo o en el cierre.
 
 - `SancionService` y `AnimalService`: sin registrar y sin referencias.
 - `Salidas/Components/Seguro.razor` y `Deposito/MaterialesVista.razor` (ruta que nadie enlaza).
@@ -271,7 +277,7 @@ Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven
 El proyecto no tiene tests. Cada sesión cierra con estos pasos:
 
 1. Compilar con `dotnet build`, sin advertencias nuevas.
-2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` (`_Imports.razor` les da a todos los `using` de EF y de `FireForce.Data`, así que buscar solo el `using` no alcanza); cada `catch` de una pantalla usa `ErrorInesperado`; en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client`, salvo `IUsuarioActual`.
+2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` (desde la tanda 5, `_Imports.razor` ya no da los `using` de EF ni de `FireForce.Data`, así que una pantalla que los necesite no compila); cada `catch` de una pantalla usa `ErrorInesperado`; en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client` (`IUsuarioActual` está en `FireForce.Shared.Services`).
 3. Probar el módulo de punta a punta en el navegador integrado, con la app en el puerto de la sesión y contra su copia de `bomberos2`: un alta, una edición, un envío inválido que frene el formulario y otro que frene el servicio. Corregir los errores que salgan, incluidos los de la sección 6 que correspondan al módulo.
 4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core` (`.\scripts\sesion.ps1 pendientes <nombre>` lo corre contra la copia de la sesión).
 5. Pedir una revisión adversarial del diff antes del PR a Gemini 4 Neon (High), con el conector Gemini Sidekick (`gemini-4-neon-high`), en modo de solo lectura. El encargo lleva el diff y los requisitos con su texto original, porque Gemini no ve la conversación. Reproducir cada hallazgo antes de corregirlo.
