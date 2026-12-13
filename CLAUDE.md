@@ -39,13 +39,8 @@ de nada de la interfaz ni entregarle entidades de EF.
   junta lo que se tipea y llama: sin `IDbContextFactory`, sin consultas de EF y sin reglas de
   negocio en `@code`.
 - **Dónde va cada cosa.** La interfaz del servicio y sus DTO, en `FireForce.Shared`. La
-  implementación, en `FireForce.Core/Services/<Módulo>`. `FireForce.Client/Services` es la
-  ubicación anterior: los servicios salen de ahí módulo por módulo.
-  - **Un servicio que otros módulos usan** (sección 4.2 del plan) se lleva al patrón dejando
-    la interfaz vieja en `FireForce.Client/Services` solo con los métodos congelados, y la nueva
-    en `FireForce.Shared/Services` **con otro nombre** (`IFuerzaService` junto a
-    `IFuerzaIntervinienteService`, `IDependenciaAbmService` junto a `IDependenciaService`): con
-    el mismo nombre, un archivo que importa los dos namespaces no compila (CS0104).
+  implementación, en `FireForce.Core/Services/<Módulo>`. En `FireForce.Client/Services` queda
+  solo `UsuarioActual`, la implementación de `IUsuarioActual` que lee la sesión de Blazor.
 - **DTO de entrada y de salida.** El servicio recibe y devuelve DTO, nunca entidades. Tampoco
   recibe entidades de otro servicio: entre servicios se pasan ids o DTO.
   - **Nombres:** `DatosDe<Entidad>` para lo que carga un formulario (el mismo DTO sirve para el
@@ -182,10 +177,8 @@ algo en uso), **Brigadas** (lo elegido se borró mientras tanto), **Dependencias
 para dos subtipos, el saldo movido sin cambios), **Vehículos** (foto validada en el servicio),
 **Equipos autónomos** (movimiento elegido con un estado viejo) y **Personal**. De la tanda 4:
 **Salidas** (una jerarquía TPH con un DTO por subtipo y `[JsonDerivedType]`, un solo formulario
-para todos los tipos, y edición que sincroniza las listas hijas). **Usuarios** tiene DTO
-compartido, validación doble y resultado sin excepciones, pero con su propio
-`ResultadoDeUsuarios`, que el `Resultado` común reemplaza en la tanda de cierre. Lo que le falta
-a cada módulo está en el plan.
+para todos los tipos, y edición que sincroniza las listas hijas). De la tanda de cierre:
+**Usuarios** (el `Resultado` común con códigos de error, permisos comprobados en la base).
 
 ### Reglas mientras dura el refactor
 
@@ -197,9 +190,8 @@ entre sí; el detalle y el orden de las tandas están en
   generan una migración chocan en el snapshot. Antes de cerrar, confirmalo con
   `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core`.
 - **Sin cambios de ruta** ni de entradas del menú.
-- **Firmas congeladas.** Los métodos de un servicio que usan otros módulos no se cambian ni se
-  borran hasta la tanda de cierre: el método nuevo, con DTO, se agrega al lado. La lista está en
-  el plan.
+- **Firmas.** Desde la tanda de cierre ya no hay métodos congelados: todos los servicios
+  cumplen el patrón y se usan por sus DTO.
 - **Cada sesión toca su módulo.** En los archivos compartidos (`Program.cs`, `abm.css`,
   `_Imports.razor`, `MainLayout.razor`) el cambio se limita a lo que el plan indica.
 - **No inventes reglas de negocio.** Las que están sin definir figuran en el plan como preguntas
@@ -322,11 +314,9 @@ Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Co
   `_Layout.cshtml`) y servicios propios del host: `InitData` (aplica migraciones), Nominatim (geocoding),
   `CircuitHandlerService`, y las cuentas e inicio de sesión (`Services/Cuentas`, `Pages/Cuenta`).
 - **`FireForce.Client`** (`Sdk.Razor`, Razor Class Library) — la UI Blazor (`Pages`, `Components`,
-  `Shared` layouts) **y los servicios de dominio que todavía no pasaron al patrón**
-  (`Services/BomberoService.cs`, `SalidaService.cs`, etc.). Ojo: aunque estos servicios están acá,
-  se **registran** en `FireForce.Core/Program.cs`, y casi todos inyectan `BomberosDbContext`
-  scoped. Su destino es `FireForce.Core` (ver "Patrón de un módulo"). También: `Helpers`
-  (Base64, export a Excel con ClosedXML), `Data/ViewModels` y `Data/Mappers`.
+  `Shared` layouts), `Helpers` (Base64, export a Excel con ClosedXML, `MensajesDeResultado`) y
+  `UsuarioActual`. Las pantallas no usan EF: piden y reciben DTO de los servicios de
+  `FireForce.Core`, que se registran en `Program.cs`.
 - **`FireForce.Data`** — capa de datos EF Core: `BomberosDbContext`, `Models/` (dominio rico, agrupado
   por área: Usuarios, Fichas, Personas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes, Otros) y
   `Migrations/`.
@@ -381,7 +371,7 @@ administra el sistema sin ser personal), pero no dos del mismo tipo.
   administrador en la pantalla **Usuarios** (`/fire-force/usuarios`), con una pestaña para los
   datos personales, otra para el acceso y una por ficha. Las listas de Bomberos, Cobradores y
   Comisión son de consulta: su botón "Gestionar" abre a la persona en Usuarios.
-- Todo pasa por `IUsuarioService` (interfaz en `FireForce.Client/Services`, implementación en
+- Todo pasa por `IUsuarioService` (interfaz en `FireForce.Shared/Services`, implementación en
   `FireForce.Core/Services/Cuentas/UsuarioService.cs`). Cada operación comprueba **en la base**
   que quien la pide sea administrador (una pestaña de Blazor abierta conserva los roles con los
   que se abrió) y valida los datos aunque la pantalla ya lo haya hecho. Abre un scope propio por
@@ -433,13 +423,13 @@ Puntos a respetar:
   institucional, con la contraseña temporal, o con las dos. Con un administrador cargado, esa
   configuración no hace nada.
 - Para saber **quién está usando el sistema** (autoría de una acción) usá `IUsuarioActual`
-  (`FireForce.Client/Services`), nunca los claims a mano.
+  (`FireForce.Shared/Services`), nunca los claims a mano.
 
 ### Otros detalles
 
 - DbContext registrado con `AddDbContextFactory<BomberosDbContext>`. Un servicio nuevo crea un
-  contexto por operación con la fábrica (ver "Patrón de un módulo"); los servicios sin migrar
-  todavía reciben el `BomberosDbContext` scoped.
+  contexto por operación con la fábrica (ver "Patrón de un módulo"). `UsuarioService` abre un
+  scope propio por operación, porque usa `UserManager`.
 - Localización fija a cultura `es-AR`; locale de Ant Design en `es-Es`.
 - Autorización por roles de Identity mediante políticas: `AdminOnly` (rol `administrador`) y
   `SecretariaOrAdmin` (`secretaria` o `administrador`). No hay `FallbackPolicy`: **cada página
