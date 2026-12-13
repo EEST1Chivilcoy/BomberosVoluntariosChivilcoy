@@ -165,8 +165,8 @@
         try
         {
             var resultado = await FuerzaService.EliminarAsync(id);
-            if (resultado.Exitoso)
-                await CargarAsync();
+            // También si falló: si otra persona ya la borró, la fila tiene que desaparecer.
+            await CargarAsync();
 
             Mensajes.Mostrar(resultado, "Fuerza eliminada.");
         }
