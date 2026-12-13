@@ -1,44 +1,41 @@
-﻿@using FireForce.Data.Models.Imagenes
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Client.Pages.Vehiculos.ViewModel
-
-@*Servicios utilizados*@
-@using FireForce.Client.Services
-@inject NavigationManager navigationManager
-@inject IMessageService _message
-@inject IVehiculoSalidaService VehiculoSalidaService
+﻿@using FireForce.Shared.DTOs.Vehiculos
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IVehiculoService VehiculoService
+@inject IMessageService Mensajes
+@inject ILogger<VehiculosCarta> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
 <card class="vehiculo-card">
     <div class="vehiculo-imagen-contenedor">
-        <img src="@Vehiculo.ImageUrl" class="vehiculo-imagen" />
+        <img src="@(Vehiculo.ImagenId is int imagenId ? $"/api/imagenes/{imagenId}" : null)" class="vehiculo-imagen" />
         <div class="numero-overlay"> @Vehiculo.NumeroMovil</div>
     </div>
 
     <div class="vehiculo-info">
         <div class="botones-grid">
 
-            <Button OnClick="() => DetallesVisible = true">
+            <Button OnClick="() => _detallesVisible = true">
                 <Icon Type="Menu" Theme="IconThemeType.Outline" />
             </Button>
 
-            <Button OnClick="() => EditarVisible = true">
+            <Button OnClick="() => _editarVisible = true">
                 <Icon Type="Edit" Theme="IconThemeType.Outline" />
             </Button>
 
             @if (Vehiculo.Estado == TipoEstadoMovil.Activo)
             {
-                <Popconfirm Title="¿Estás seguro de dar de baja a este móvil?" OnConfirm="() => CambiarEstado(Vehiculo.Id, TipoEstadoMovil.Inactivo)" OnCancel="Cancel">
-                    <Button>
+                <Popconfirm Title="¿Estás seguro de dar de baja a esta unidad?" OnConfirm="DarDeBajaAsync">
+                    <Button Loading="_cambiando">
                         <i class="fa fa-trash" aria-hidden="true"></i>
                     </Button>
                 </Popconfirm>
             }
             else
             {
-                <Popconfirm Title="¿Estás seguro de dar de alta a este móvil?" OnConfirm="() => CambiarEstado(Vehiculo.Id, TipoEstadoMovil.Activo)" OnCancel="Cancel">
-                    <Button>
+                <Popconfirm Title="¿Estás seguro de dar de alta a esta unidad?" OnConfirm="ActivarAsync">
+                    <Button Loading="_cambiando">
                         <Icon Type="Up" Theme="IconThemeType.Outline" />
                     </Button>
                 </Popconfirm>
@@ -47,62 +44,65 @@
     </div>
 </card>
 
-@if (EditarVisible)
-{
-    <Modal Footer="null" Title="Editar la Unidad" OnCancel="() => EditarVisible = false" Visible="@EditarVisible"
-            WrapClassName="fullscreen-modal modal-vehiculos" Style="max-width: unset; width: 100%; top: 0;" >
-        <VehiculoEditar VehiculoId="@Vehiculo.Id" OnClose="HandleCancelEditar" />
-    </Modal>
-}
+@* El Modal queda siempre en el árbol y se cierra con Visible; lo que se desmonta es su contenido. *@
+<Modal Footer="null" Title="Editar la Unidad" OnCancel="() => _editarVisible = false" Visible="@_editarVisible" DestroyOnClose
+       WrapClassName="fullscreen-modal modal-vehiculos" Style="max-width: unset; width: 100%; top: 0;">
+    @if (_editarVisible)
+    {
+        <FormularioVehiculo VehiculoId="@Vehiculo.Id" OnTerminado="AlEditarAsync" />
+    }
+</Modal>
 
-@if (DetallesVisible)
-{
-    <Modal Footer="null" Title="Detalles de la Unidad" OnCancel="() => DetallesVisible = false" Visible="@DetallesVisible"
-            WrapClassName="fullscreen-modal modal-vehiculos" Style="max-width: unset; width: 100%; top: 0;" >
-        <VehiculoDetalles vehiculoId="@Vehiculo.Id" />
-    </Modal>
-}
+<Modal Footer="null" Title="Detalles de la Unidad" OnCancel="() => _detallesVisible = false" Visible="@_detallesVisible" DestroyOnClose
+       WrapClassName="fullscreen-modal modal-vehiculos" Style="max-width: unset; width: 100%; top: 0;">
+    @if (_detallesVisible)
+    {
+        <VehiculoDetalles VehiculoId="@Vehiculo.Id" />
+    }
+</Modal>
 
 @code {
-    [Parameter] public UnidadSimpleViewModel Vehiculo { get; set; } = new();
+    [Parameter, EditorRequired] public VehiculoParaLista Vehiculo { get; set; } = null!;
+
+    /// <summary>Se llama cuando la unidad cambió, para recargar la lista.</summary>
     [Parameter] public EventCallback OnChange { get; set; }
 
-    bool EditarVisible { get; set; }
-    bool DetallesVisible { get; set; }
-    bool AgregarVisible { get; set; }
+    private bool _editarVisible;
+    private bool _detallesVisible;
+    private bool _cambiando;
 
-    protected override async Task OnInitializedAsync()
+    private async Task AlEditarAsync()
     {
-        await Init();
-    }
-
-    public async void HandleCancelEditar()
-    {
-        EditarVisible = false;
+        // Se cierra la ventana antes de recargar la lista, que puede sacar esta tarjeta.
+        _editarVisible = false;
+        StateHasChanged();
+        await Task.Yield();
         await OnChange.InvokeAsync();
     }
 
-    private async Task Init()
+    private Task DarDeBajaAsync() => CambiarEstadoAsync(TipoEstadoMovil.Inactivo, "La unidad se dio de baja.");
+
+    private Task ActivarAsync() => CambiarEstadoAsync(TipoEstadoMovil.Activo, "La unidad volvió a estar activa.");
+
+    private async Task CambiarEstadoAsync(TipoEstadoMovil estado, string exito)
     {
-        if (Vehiculo is null)
+        if (_cambiando)
+            return;
+        _cambiando = true;
+
+        try
         {
-            _message.Error("Vehículo no encontrado.");
+            var resultado = await VehiculoService.CambiarEstadoAsync(Vehiculo.Id, estado);
+            await OnChange.InvokeAsync();
+            Mensajes.Mostrar(resultado, exito);
         }
-
-        StateHasChanged();
-    }
-
-
-    public async void CambiarEstado(int movilid, TipoEstadoMovil estado)
-    {
-        await VehiculoSalidaService.CambiarEstadoAsync(movilid, estado);
-        await OnChange.InvokeAsync();
-        StateHasChanged();
-        await _message.SuccessAsync("Este movil se dio de baja");
-    }
-
-    private void Cancel()
-    {
-        _message.Error("Operación cancelada.");
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cambiar el estado de la unidad");
+        }
+        finally
+        {
+            _cambiando = false;
+        }
     }
 }
