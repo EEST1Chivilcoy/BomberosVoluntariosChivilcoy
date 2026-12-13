@@ -1,0 +1,184 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject ISalidaService SalidaService
+@inject IMessageService Mensajes
+@inject ILogger<FormularioDeSalida> Logger
+
+@* El formulario de carga y edición de una salida, igual para todos los tipos de emergencia.
+   Cada página elige el título y la clase de los datos de su tipo. *@
+@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+@if (Model is null || opciones is null)
+{
+    <div class="abm-cargando">
+        <Spin Size="SpinSize.Large" Tip="Cargando la salida..." />
+    </div>
+}
+else
+{
+    <Form Model="@Model"
+          LabelColSpan="8"
+          WrapperColSpan="16"
+          OnFinish="GuardarAsync"
+          OnFinishFailed="OnFinishFailed"
+          Style="width: 100%; height: 100%; overflow: visible;">
+
+        <ErroresDelServicio Problema="@problema" />
+
+        <div class="abm-page--planilla">
+
+            <div class="planilla-encabezado">
+                <h1 class="planilla-titulo">@Titulo</h1>
+                <p class="planilla-subtitulo">
+                    Complete todos los campos requeridos para registrar la salida
+                </p>
+            </div>
+
+            <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)" Class="custom-tabs">
+                <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
+                    <DatosGenerales Model="@Model" />
+                </TabPane>
+
+                <TabPane Key="2" Tab="📞 Datos Telefónicos">
+                    <Participantes Model="@Model" BomberosTodos="@opciones.Bomberos" />
+                </TabPane>
+
+                <TabPane Key="3" Tab="🛡️ Fuerzas Intervinientes">
+                    <FuerzasIntervinientes Model="@Model" Fuerzas="@opciones.Fuerzas" />
+                </TabPane>
+
+                <TabPane Key="4" Tab="⚠️ Afectados">
+                    <Damnificados Model="@Model" />
+                </TabPane>
+
+                <TabPane Key="5" Tab="🚒 Unidades">
+                    <Vehiculos Model="@Model" Bomberos="@opciones.Bomberos" Flota="@opciones.Moviles" />
+                </TabPane>
+
+                <TabPane Key="6" Tab="🪪 Personal">
+                    <Personal Model="@Model" BomberosTodos="@opciones.Bomberos" />
+                </TabPane>
+
+                <TabPane Key="7" Tab="🛠️ Datos Especificos">
+                    <TipoDeServicio Model="@Model" />
+                    <div class="submit-section-firmas">
+                        <FormItem WrapperColSpan="24" Style="margin: 0;">
+                            <Button HtmlType="submit" Size="ButtonSize.Large" class="submit-button-firmas" Loading="guardando">
+                                <Icon Type="printer" Style="margin-right: 0.5rem;" />
+                                Imprimir Salida
+                            </Button>
+                        </FormItem>
+                    </div>
+                </TabPane>
+            </Tabs>
+
+            @if (activeTab != "7")
+            {
+                <div class="planilla-nav-siguiente">
+                    <Button OnClick="NextTab">
+                        Siguiente →
+                    </Button>
+                </div>
+            }
+
+            @if (guardada is not null)
+            {
+                <ImprimirModal AnioNumeroParte="@guardada.Anio" NumeroParte="@guardada.Numero" />
+            }
+        </div>
+    </Form>
+}
+
+@code {
+    /// <summary>El título de la planilla.</summary>
+    [Parameter, EditorRequired] public string Titulo { get; set; } = null!;
+
+    /// <summary>Los datos vacíos del tipo de emergencia de la página, para un alta.</summary>
+    [Parameter, EditorRequired] public Func<DatosDeSalida> CrearDatos { get; set; } = null!;
+
+    /// <summary>El año y el número de la salida a editar; sin ellos, es un alta.</summary>
+    [Parameter] public int? AnioSalida { get; set; }
+    [Parameter] public int? NumeroSalida { get; set; }
+
+    private DatosDeSalida? Model;
+    private OpcionesDeSalida? opciones;
+    private Problema? problema;
+    private NumeroDeParte? guardada;
+    private bool guardando;
+    private string activeTab = "1";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            opciones = await SalidaService.ObtenerOpcionesAsync();
+
+            if (AnioSalida > 0 && NumeroSalida > 0)
+            {
+                var resultado = await SalidaService.ObtenerParaEditarAsync(AnioSalida.Value, NumeroSalida.Value);
+                if (resultado.Valor is { } datos)
+                {
+                    Model = datos;
+                    return;
+                }
+                Mensajes.Warning("No se encontró la salida solicitada. Se abrirá el formulario en modo creación.");
+            }
+
+            var nuevo = CrearDatos();
+            nuevo.AnioNumeroParte = AnioSalida > 0 ? AnioSalida.Value : DateTime.Now.Year;
+            nuevo.NumeroParte = NumeroSalida > 0 ? NumeroSalida.Value : await SalidaService.ObtenerProximoNumeroAsync(nuevo.AnioNumeroParte);
+            Model = nuevo;
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la salida");
+        }
+    }
+
+    private void NextTab()
+    {
+        int num = int.Parse(activeTab);
+        if (num < 7)
+            activeTab = (num + 1).ToString();
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (guardando || Model is null)
+            return;
+        guardando = true;
+        try
+        {
+            var resultado = Model.SalidaId > 0
+                ? await SalidaService.EditarAsync(Model.SalidaId, Model)
+                : await SalidaService.AgregarAsync(Model);
+            problema = resultado.Problema;
+            Mensajes.Mostrar(resultado, Model.SalidaId > 0 ? "Salida editada correctamente." : "Salida guardada correctamente.");
+
+            if (resultado.Valor is { } numero)
+            {
+                guardada = numero;
+                // Lo que sigue es una edición de la salida guardada, con sus ids.
+                var recargada = await SalidaService.ObtenerParaEditarAsync(numero.Anio, numero.Numero);
+                if (recargada.Valor is { } datos)
+                    Model = datos;
+            }
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la salida");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private void OnFinishFailed(EditContext editContext)
+    {
+        Mensajes.Error("Error al cargar, posible información ausente");
+    }
+}

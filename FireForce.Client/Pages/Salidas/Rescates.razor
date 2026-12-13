@@ -1,121 +1,28 @@
 ﻿@page "/fire-force/salidas/rescate/{TipoRescate:int}"
-@attribute [Authorize]
 @page "/fire-force/salidas/rescate/{TipoRescate:int}/{AnioSalida:int}/{NumeroSalida:int}"
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Client.Data.ViewModels.Rescates;
-@using FireForce.Shared.Enums.Salidas;
+@attribute [Authorize]
+@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Enums
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Enums.Salidas
 
-@*Servicios Utilizados*@
-@using FireForce.Client.Services;
-@inject ISalidaService SalidaService
-@inject IBomberoService BomberoService
-@inject IVehiculoSalidaService VehiculoSalidaService
-@inject INavigationInterception NavigationInterception
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
-@inject IMessageService message
-@inject NavigationManager navigationManager
-
-@*Componentes Generales*@
-@using FireForce.Data.Models.Salidas.Componentes;
+<FormularioDeSalida @key="Clave" Titulo="@Titulo" CrearDatos="CrearDatos" AnioSalida="@AnioSalida" NumeroSalida="@NumeroSalida" />
 
 @code {
-    private string activeTab = "1";
+    // El número es un TipoDeEmergencia: así lo arma la lista de salidas.
+    [Parameter] public int TipoRescate { get; set; }
 
-    void NextTab()
-    {
-        int num = int.Parse(activeTab);
-        if (num < 7)
-        {
-            activeTab = (num + 1).ToString();
-        }
-    }
+    private bool EsAnimal => TipoRescate == (int)TipoDeEmergencia.RescateAnimal;
+
+    private string Titulo => EsAnimal ? "RESCATE ANIMAL" : "RESCATE PERSONA";
+
+    private DatosDeSalida CrearDatos() => EsAnimal
+        ? new DatosDeRescateAnimal { TipoEmergencia = TipoDeEmergencia.RescateAnimal }
+        : new DatosDeRescatePersona { TipoEmergencia = TipoDeEmergencia.RescatePersona };
+
+    // Otra salida en la misma página arma el formulario de nuevo.
+    private string Clave => $"{TipoRescate}-{AnioSalida}-{NumeroSalida}";
+
+    [Parameter] public int? AnioSalida { get; set; }
+    [Parameter] public int? NumeroSalida { get; set; }
 }
-
-@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-<Form Model="@RescateViewModel"
-      LabelColSpan="8"
-      WrapperColSpan="16"
-      OnFinish="OnFinish"
-      OnFinishFailed="OnFinishFailed"
-      Style="width: 100%; height: 100%; overflow: auto;">
-
-    <div class="abm-page--planilla">
-
-        <!-- Encabezado -->
-        <div class="planilla-encabezado">
-            @if (TipoRescate == 6)
-            {
-                <h1 class="planilla-titulo">
-                    RESCATE PERSONA
-                </h1>
-            }
-            else if (TipoRescate == 5)
-            {
-                <h1 class="planilla-titulo">
-                    RESCATE ANIMAL
-                </h1>
-            }
-
-            <p class="planilla-subtitulo">
-                Complete todos los campos requeridos para registrar la salida
-            </p>
-        </div>
-
-        <!-- Tabs container -->
-         <Tabs ActiveKey="@activeTab" OnChange="@(key => activeTab = key)"
-        Class="custom-tabs">
-            <TabPane Key="1" Tab="📋 Datos-Generales" Class="tab-general">
-                <DatosGenerales Model="@RescateViewModel" />
-            </TabPane>
-
-            <TabPane Key="2" Tab="📞 Datos Telefónicos">
-                <Participantes Model="@RescateViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="3" Tab="🛡️ Fuerzas Intervinientes">
-                <FuerzasIntervinientes Model="@RescateViewModel" />
-            </TabPane>
-
-            <TabPane Key="4" Tab="⚠️ Afectados">
-                <Damnificados Model="@RescateViewModel" />
-            </TabPane>
-
-            <TabPane Key="5" Tab="🚒 Unidades">
-                <Vehiculos Model="@RescateViewModel" BomberosTodos="@BomberosTodos" Flota="@MovilesTodos" />
-            </TabPane>
-
-            <TabPane Key="6" Tab="🪪 Personal">
-                <Personal Model="@RescateViewModel" BomberosTodos="@BomberosVM" />
-            </TabPane>
-
-            <TabPane Key="7" Tab="🛠️ Datos Especificos">
-                <TipoDeServicio Model="@RescateViewModel" isUnlocked="true" OnCompleted="@((bool done) => {/* noop */})" />
-                <div class="submit-section-firmas">
-                    <FormItem WrapperColSpan="24" Style="margin: 0;">
-                        <Button HtmlType="submit" Size="ButtonSize.Large" class="submit-button-firmas">
-                            <Icon Type="printer" Style="margin-right: 0.5rem;" />
-                            Imprimir Salida
-                        </Button>
-                    </FormItem>
-                </div>
-            </TabPane>
-
-        </Tabs>
-
-                @if (activeTab != "7")
-    {
-        <div class="planilla-nav-siguiente">
-            <Button OnClick="NextTab">
-                Siguiente →
-            </Button>
-        </div>
-    }
-
-        @if (_visible1 == true)
-        {
-            <ImprimirModal AnioNumeroParte="@ImprimirAnio" NumeroParte="@ImprimirNumeroParte" />
-        }
-    </div>
-</Form>
-

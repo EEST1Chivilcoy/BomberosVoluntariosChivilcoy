@@ -1,22 +1,10 @@
-@using FireForce.Data.Models.Grupos.FuerzasIntervinientes
-@using FireForce.Client.Data.ViewModels
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Fichas
-@using FireForce.Client.Data.Mappers
-@using FireForce.Data.Models.Salidas.Componentes
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@using FireForce.Shared.Validacion
+@using FireForce.Shared.DTOs.Salidas
 @inject IMessageService MessageService
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
 <div class="planilla-salida">
     <Form Model="fuerzaForm"
-          Loading="_isLoading"
           ValidateOnChange="@true"
           OnFinish="OnFinish">
 
@@ -27,12 +15,12 @@
             <Row Gutter="16">
                 <AntDesign.Col Xs="24" Sm="12" Md="12" Lg="12">
                     <FormItem Label="Fuerza Interviniente">
-                        <Select TItem="SimpleFuerzaViewModel"
+                        <Select TItem="FuerzaParaSalida"
                                 TItemValue="int"
-                                DataSource="@FuerzasIntervinientesList"
-                                @bind-Value="fuerzaForm.FuerzaViewModel"
-                                ValueName="@nameof(SimpleFuerzaViewModel.Id)"
-                                LabelName="@nameof(SimpleFuerzaViewModel.Nombre)"
+                                DataSource="@Fuerzas"
+                                @bind-Value="fuerzaForm.FuerzaIntervinienteId"
+                                ValueName="@nameof(FuerzaParaSalida.Id)"
+                                LabelName="@nameof(FuerzaParaSalida.Nombre)"
                                 DefaultActiveFirstOption="@false"
                                 AllowClear
                                 EnableSearch>
@@ -78,7 +66,7 @@
                 </h4>
             </div>
             <div style="overflow-x: auto;">
-                <Table TItem="FuerzaIntervinienteViewModel"
+                <Table TItem="FuerzaEnSalida"
                        DataSource="@Model.FuerzasIntervinientes"
                        Responsive>
                     <ColumnDefinitions Context="item">
@@ -111,96 +99,32 @@
 </div>
 
 @code {
-    [Parameter] public required SalidasViewModels Model { get; set; } = null!;
+    [Parameter, EditorRequired] public DatosDeSalida Model { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<FuerzaParaSalida> Fuerzas { get; set; } = null!;
 
-    // Inicializamos explícitamente para evitar nulos en el binding inicial
-    private FuerzaIntervinienteViewModel fuerzaForm = new() { FuerzaViewModel = new() };
+    private FuerzaEnSalida fuerzaForm = new();
 
-    private bool _isLoading = true;
-    private List<SimpleFuerzaViewModel> FuerzasIntervinientesList { get; set; } = new();
-
-    private async Task EliminarFuerza(FuerzaIntervinienteViewModel fuerza)
+    private void EliminarFuerza(FuerzaEnSalida fuerza)
     {
-        if (Model.FuerzasIntervinientes.Contains(fuerza))
-        {
-            Model.FuerzasIntervinientes.Remove(fuerza);
-            await MessageService.SuccessAsync("Fuerza interviniente eliminada");
-        }
+        if (Model.FuerzasIntervinientes.Remove(fuerza))
+            MessageService.Success("Fuerza interviniente eliminada");
     }
 
-    private async Task<List<SimpleFuerzaViewModel>> LoadFuerzasIntervinientesAsync()
+    // El formulario ya validó los campos. Una misma unidad de una fuerza no se carga dos veces.
+    private void OnFinish(EditContext editContext)
     {
-        var fuerzas = await FuerzaIntervinienteService.ObtenerTodasLasFuerzasAsync();
-
-        // Pequeña optimización: si la lista es null, devolvemos vacía para evitar excepciones en el Select
-        if (fuerzas == null) return new List<SimpleFuerzaViewModel>();
-
-        return fuerzas.Select(f => new SimpleFuerzaViewModel
+        bool unidadRepetida = Model.FuerzasIntervinientes.Any(f =>
+            f.FuerzaIntervinienteId == fuerzaForm.FuerzaIntervinienteId &&
+            string.Equals(f.NumeroUnidad?.Trim(), fuerzaForm.NumeroUnidad?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (unidadRepetida)
         {
-            Id = f.Id,
-            Nombre = f.NombreFuerza ?? "Sin Nombre" // Manejo de posible string null
-        }).ToList();
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        _isLoading = true;
-
-        try
-        {
-            FuerzasIntervinientesList = await LoadFuerzasIntervinientesAsync();
+            MessageService.Warning($"La unidad {fuerzaForm.NumeroUnidad} de esta fuerza ya ha sido asignada.");
+            return;
         }
-        catch (Exception ex)
-        {
-            await MessageService.ErrorAsync($"Error al cargar fuerzas: {ex.Message}");
-        }
-        finally
-        {
-            _isLoading = false;
-            StateHasChanged();
-        }
-    }
 
-    private async Task OnFinish(EditContext editContext)
-    {
-        try
-        {
-            // 1. VALIDACIÓN: Campos Obligatorios
-            ValidationHelper.Validar(fuerzaForm);
-
-            // 2. MEJORA: Simplificación de Lógica de Duplicados
-            // No es necesario chequear (Fuerza + Unidad + Encargado).
-            // Si la regla es que un móvil (Fuerza + Unidad) es único en la salida, esta validación basta y sobra.
-            bool unidadRepetida = Model.FuerzasIntervinientes.Any(f =>
-                f.FuerzaViewModel == fuerzaForm.FuerzaViewModel! &&
-                f.NumeroUnidad!.Trim().Equals(fuerzaForm.NumeroUnidad!.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (unidadRepetida)
-            {
-                await MessageService.WarningAsync($"La unidad {fuerzaForm.NumeroUnidad} de esta fuerza ya ha sido asignada.");
-                return;
-            }
-
-            // 3. Extraer nombre de fuerza para el ViewModel
-            string nombreFuerza = FuerzasIntervinientesList
-                .FirstOrDefault(f => f.Id == fuerzaForm.FuerzaViewModel!)?.Nombre ?? "Desconocida";
-
-            fuerzaForm.NombreFuerza = nombreFuerza;
-
-            Model.FuerzasIntervinientes.Add(fuerzaForm);
-
-            // Reiniciar formulario limpiamente
-            fuerzaForm = new() { FuerzaViewModel = new() };
-
-            await MessageService.SuccessAsync("Fuerza interviniente agregada.");
-        }
-        catch (Exception ex)
-        {
-            await MessageService.ErrorAsync($"Error al agregar fuerza interviniente: {ex.Message}");
-        }
-        finally
-        {
-            StateHasChanged();
-        }
+        fuerzaForm.NombreFuerza = Fuerzas.FirstOrDefault(f => f.Id == fuerzaForm.FuerzaIntervinienteId)?.Nombre ?? "Desconocida";
+        Model.FuerzasIntervinientes.Add(fuerzaForm);
+        fuerzaForm = new();
+        MessageService.Success("Fuerza interviniente agregada.");
     }
 }

@@ -1,30 +1,19 @@
-﻿@using FireForce.Client.Data.ViewModels
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Data.Models.Vehiculos.Flota
-@using FireForce.Data.Models.Fichas
-@using FireForce.Client.Data.Mappers
-
-@*Servicios Utilizados*@
-
-@using FireForce.Client.Services
+﻿@using FireForce.Shared.DTOs.Salidas
 @inject IMessageService MessageService
-@inject IVehiculoSalidaService VehiculoSalidaService
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
-
-
 
 <div class="planilla-salida">
     <div class="switch-principal-container ">
         <span class="switch-label-custom">¿Participaron moviles en la salida?</span>
-        <Switch @bind-Checked="participaronVehiculos" @Disabled="_bloquearSwitchVisible"/>
+        <Switch @bind-Checked="participaronVehiculos" Disabled="@(Model.Moviles.Any())"/>
         <span style="color: var(--abm-primary-color); font-weight: bold; width: 20px;">
             @(participaronVehiculos ? "Sí" : "No")
         </span>
     </div>
     @if (participaronVehiculos)
     {
-        <Form Model="movilSalidaView">
+        <Form Model="movilForm">
             @*Sección Datos del Vehículo*@
             <div style="margin-bottom: 24px;">
                 <div class="seccion-titulo">
@@ -33,11 +22,12 @@
                 <Row Gutter="16">
                     <AntDesign.Col Xs="24" Sm="12" Md="12" Lg="12">
                         <FormItem Label="Seleccione al Chofer" Required>
-                            <Select TItem="BomberoViweModel"
-                                    TItemValue="BomberoViweModel"
-                                    DataSource="@bomberoChoferesSalir"
-                                    @bind-Value="@movilSalidaView.Chofer"
-                                    LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
+                            <Select TItem="BomberoParaSalida"
+                                    TItemValue="int?"
+                                    DataSource="@ChoferesDisponibles"
+                                    @bind-Value="@movilForm.ChoferId"
+                                    LabelName="@nameof(BomberoParaSalida.ApellidoYNombre)"
+                                    ValueName="@nameof(BomberoParaSalida.Id)"
                                     Placeholder="Seleccione a un bombero"
                                     DefaultActiveFirstOption="false"
                                     AllowClear="true"
@@ -47,12 +37,12 @@
                     </AntDesign.Col>
                     <AntDesign.Col Xs="24" Sm="12" Md="12" Lg="12">
                         <FormItem Label="Número de Móvil" Required>
-                            <Select TItem="Movil"
-                                    TItemValue="string"
-                                    DataSource="@Moviles"
-                                    @bind-Value="@movilSalidaView.NumeroMovil"
-                                    LabelName="@nameof(Movil.NumeroMovil)"
-                                    ValueName="@nameof(Movil.NumeroMovil)"
+                            <Select TItem="MovilParaSalida"
+                                    TItemValue="int?"
+                                    DataSource="@MovilesDisponibles"
+                                    @bind-Value="@movilForm.MovilId"
+                                    LabelName="@nameof(MovilParaSalida.NumeroMovil)"
+                                    ValueName="@nameof(MovilParaSalida.Id)"
                                     Placeholder="Seleccione el móvil"
                                     DefaultActiveFirstOption="false"
                                     AllowClear="true"
@@ -62,22 +52,17 @@
                     </AntDesign.Col>
                 </Row>
 
-                @if (movilSalidaView.NumeroMovil is not null)
-                {
-                    movilSalidaView.KmSalida = Moviles.FirstOrDefault(m => m.NumeroMovil == movilSalidaView.NumeroMovil)?.Kilometraje ?? 0;
-                }
-
                 <Row Gutter="16">
                     <AntDesign.Col Xs="24" Sm="12" Md="8" Lg="8">
                         <FormItem Label="KM de Salida">
-                            <AntDesign.Input @bind-Value="movilSalidaView.KmSalida" Disabled>
+                            <AntDesign.Input Value="@KmSalida" TValue="int" Disabled>
                                 <Suffix>Km</Suffix>
                             </AntDesign.Input>
                         </FormItem>
                     </AntDesign.Col>
                     <AntDesign.Col Xs="24" Sm="12" Md="8" Lg="8">
                         <FormItem Label="KM de Llegada" Required>
-                            <AntDesign.Input @bind-Value="movilSalidaView.KmLlegada"
+                            <AntDesign.Input @bind-Value="movilForm.KmLlegada"
                                              Placeholder="Ingrese el KM de llegada">
                                 <Suffix>Km</Suffix>
                             </AntDesign.Input>
@@ -128,21 +113,21 @@
                                Bordered
                                Style="min-width: 600px;">
 
-                            <PropertyColumn Property="c => c.Movil.NumeroMovil"
+                            <PropertyColumn Property="c => c.NumeroMovil"
                                             Title="Número de Móvil"
                                             Sortable="true">
                                 <Template>
-                                    <Tag Color="@TagColor.Blue">@MovilesSalidasL1.Movil.NumeroMovil</Tag>
+                                    <Tag Color="@TagColor.Blue">@MovilesSalidasL1.NumeroMovil</Tag>
                                 </Template>
                             </PropertyColumn>
 
-                            <PropertyColumn Property="c => c.Chofer.Usuario.Nombre"
+                            <PropertyColumn Property="c => c.ChoferApellidoYNombre"
                                             Title="Chofer">
                                 <Template>
                                     <div>
-                                        <strong>@($"{MovilesSalidasL1.Chofer.Usuario.Apellido}, {MovilesSalidasL1.Chofer.Usuario.Nombre}")</strong>
+                                        <strong>@MovilesSalidasL1.ChoferApellidoYNombre</strong>
                                         <br />
-                                        <small style="color: #666;">Legajo: @MovilesSalidasL1.Chofer.NumeroLegajo</small>
+                                        <small style="color: #666;">Legajo: @MovilesSalidasL1.ChoferLegajo</small>
                                     </div>
                                 </Template>
                             </PropertyColumn>
@@ -181,7 +166,7 @@
                             <ActionColumn Title="Acciones" Width="80" Align="ColumnAlign.Center">
                                 <Template>
                                     <Popconfirm Title="¿Está seguro de eliminar este móvil?"
-                                                OnConfirm="Task () => DeleteRowMovil(MovilesSalidasL1)"
+                                                OnConfirm="() => QuitarMovil(MovilesSalidasL1)"
                                                 OkText="Sí, eliminar"
                                                 CancelText="Cancelar">
                                         <Button Danger
@@ -217,7 +202,7 @@
        Centered
        WrapClassName="modal-abm modal-vehiculo">
     <div class="modal-content-abm">
-        <Form Model="@movilSalidaView" Layout="FormLayout.Vertical" OnFinish="AgregarMovilSalida">
+        <Form Model="@movilForm" Layout="FormLayout.Vertical" OnFinish="AgregarMovilSalida">
             <div class="section-header">
                 <Icon Type="fire" Class="section-icon" />
                 <h5>Información del Combustible</h5>
@@ -226,14 +211,14 @@
             <Row Gutter="16">
                 <AntDesign.Col Xs="24" Sm="12">
                     <FormItem Label="Número de Remito" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="@movilSalidaView.NumeroFactura"
+                        <Input @bind-Value="@movilForm.NumeroFactura"
                                Placeholder="Ingrese el número de remito" />
                     </FormItem>
                 </AntDesign.Col>
                 <AntDesign.Col Xs="24" Sm="12">
                     <FormItem Label="Fecha de la Factura" Required Class="modal-form-item-abm">
                         <DatePicker Mask="dd/MM/yyyy" TValue="DateTime?"
-                                    @bind-Value="@movilSalidaView.FechaFactura"
+                                    @bind-Value="@movilForm.FechaFactura"
                                     Placeholder="@("Seleccione la fecha")" />
                     </FormItem>
                 </AntDesign.Col>
@@ -242,13 +227,13 @@
             <Row Gutter="16">
                 <AntDesign.Col Xs="24" Sm="12">
                     <FormItem Label="Tipo de Combustible" Required Class="modal-form-item-abm">
-                        <Input @bind-Value="@movilSalidaView.TipoConbustible"
+                        <Input @bind-Value="@movilForm.TipoConbustible"
                                Placeholder="Ej: Nafta Super, Gasoil" />
                     </FormItem>
                 </AntDesign.Col>
                 <AntDesign.Col Xs="24" Sm="12">
                     <FormItem Label="Cantidad de Litros" Required Class="modal-form-item-abm">
-                        <AntDesign.Input @bind-Value="@movilSalidaView.CantidadLitros"
+                        <AntDesign.Input @bind-Value="@movilForm.CantidadLitros"
                                          Placeholder="Cantidad en litros">
                         </AntDesign.Input>
                     </FormItem>
@@ -258,11 +243,12 @@
             <Row>
                 <AntDesign.Col Span="24">
                     <FormItem Label="Quien llenó el tanque" Required Class="modal-form-item-abm">
-                        <Select TItem="BomberoViweModel"
-                                TItemValue="BomberoViweModel"
-                                DataSource="@bomberoChoferes"
-                                @bind-Value="@movilSalidaView.QuienLleno"
-                                LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
+                        <Select TItem="BomberoParaSalida"
+                                TItemValue="int?"
+                                DataSource="@Choferes"
+                                @bind-Value="@movilForm.QuienLlenoId"
+                                LabelName="@nameof(BomberoParaSalida.ApellidoYNombre)"
+                                ValueName="@nameof(BomberoParaSalida.Id)"
                                 Placeholder="Seleccione a un bombero"
                                 DefaultActiveFirstOption="false"
                                 AllowClear="true"
@@ -282,108 +268,57 @@
 
 
 @code {
-    [Parameter, EditorRequired] public SalidasViewModels Model { get; set; } = null!;
-    [Parameter, EditorRequired] public List<Bombero> BomberosTodos { get; set; } = null!;
-    [Parameter, EditorRequired] public List<VehiculoSalida> Flota { get; set; } = null!;
-    private List<BomberoViweModel> bomberoChoferes { get; set; } = new();
-    private List<BomberoViweModel> bomberoChoferesSalir { get; set; } = new();
-    private List<BomberoViweModel> BomberosViewModelTodos { get; set; } = null!;
+    [Parameter, EditorRequired] public DatosDeSalida Model { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<BomberoParaSalida> Bomberos { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<MovilParaSalida> Flota { get; set; } = null!;
 
-    private List<Movil> Moviles { get; set; } = new();
+    /// <summary>Lo que se tipea para agregar un móvil a la salida.</summary>
+    private sealed class MovilForm
+    {
+        public int? ChoferId { get; set; }
+        public int? MovilId { get; set; }
+        public int KmLlegada { get; set; }
+        public string? NumeroFactura { get; set; }
+        public DateTime? FechaFactura { get; set; }
+        public string? TipoConbustible { get; set; }
+        public string? CantidadLitros { get; set; }
+        public int? QuienLlenoId { get; set; }
+        public string? TelefonoQuienLleno { get; set; }
+    }
 
-    private MovilSalidaViewModels movilSalidaView = new MovilSalidaViewModels();
-
+    private MovilForm movilForm = new();
     private bool switchMoviles = false;
     private bool _visible = false;
-    private bool _bloquearSwitchVisible = false;
-    private bool loading = false;
     private bool participaronVehiculos = false;
 
-    protected override async Task OnParametersSetAsync()
+    private IEnumerable<BomberoParaSalida> Choferes => Bomberos.Where(b => b.EsChofer);
+
+    // Un chofer y un móvil se cargan una sola vez por salida.
+    private IEnumerable<BomberoParaSalida> ChoferesDisponibles =>
+        Choferes.Where(b => Model.Moviles.All(m => m.ChoferId != b.Id));
+
+    private IEnumerable<MovilParaSalida> MovilesDisponibles =>
+        Flota.Where(f => Model.Moviles.All(m => m.MovilId != f.Id));
+
+    private int KmSalida => Flota.FirstOrDefault(f => f.Id == movilForm.MovilId)?.Kilometraje ?? 0;
+
+    protected override void OnParametersSet()
     {
-        // Inicializar la lista de moviles si es null
-        if (Model.Moviles == null)
-        {
-            Model.Moviles = new List<MovilSalida>();
-        }
-
-        // Clonar la lista para que el componente hijo trabaje con una copia
-        BomberosViewModelTodos = BomberosTodos.ToBomberoViewModelList().ToList();
-
-        // Filtrar los moviles de la flota
-        Moviles = Flota.OfType<Movil>().ToList();
-
-        // Obtener las listas de bomberos choferes y móviles
-        bomberoChoferes = await FiltrarBomberosChoferesAsync(BomberosViewModelTodos);
-        bomberoChoferesSalir = bomberoChoferes.ToList();
-
-        // Verificar si hay móviles en el modelo
         if (Model.Moviles.Any())
-        {
-            var bomberosToRemove = new List<BomberoViweModel>();
-            var movilesToRemove = new List<Movil>();
-
-            // Recorrer los móviles en el modelo
-            foreach (var movil in Model.Moviles)
-            {
-                // Buscar el móvil correspondiente en la lista de todos los móviles
-                Movil? movilRem = Moviles.FirstOrDefault(m => m.NumeroMovil == movil.Movil.NumeroMovil);
-
-                // Buscar el chofer correspondiente en la lista de bomberos choferes
-                BomberoViweModel? bombero = bomberoChoferes.FirstOrDefault(b => b.NumeroLegajo == movil.Chofer.NumeroLegajo);
-
-                if (movilRem != null)
-                {
-                    movilesToRemove.Add(movilRem);
-                }
-
-                if (bombero != null)
-                {
-                    bomberosToRemove.Add(bombero);
-                }
-            }
-
-            // Eliminar los móviles que están en la lista de removibles
-            Moviles.RemoveAll(m => movilesToRemove.Contains(m));
-
-            // Eliminar los bomberos que están en la lista de removibles
-            bomberoChoferesSalir.RemoveAll(b => bomberosToRemove.Contains(b));
-
-            // Mostrar el modal si hay móviles en el modelo
-            if (Model.Moviles?.Any() == true)
-            {
-                _visible = true;
-                _bloquearSwitchVisible = true;
-            }
-            else
-            {
-				_bloquearSwitchVisible = false;
-            }
-        }
-    }
-
-    private void toggle(bool value) => loading = value;
-
-    private void HandleCancel(MouseEventArgs e)
-    {
-        _visible = false;
-    }
-
-    private void OnFinishModel(EditContext editContext)
-    {
-        _visible = false;
+            participaronVehiculos = true;
+        if (!Choferes.Any())
+            MessageService.Warning("No se encontraron bomberos con el rol de chofer.");
     }
 
     private void HandleCancelMovil(MouseEventArgs e)
     {
         _visible = false;
         switchMoviles = false;
-
-        movilSalidaView.NumeroFactura = null;
-        movilSalidaView.FechaFactura = null;
-        movilSalidaView.TipoConbustible = null;
-        movilSalidaView.CantidadLitros = null;
-        movilSalidaView.QuienLleno = null;
+        movilForm.NumeroFactura = null;
+        movilForm.FechaFactura = null;
+        movilForm.TipoConbustible = null;
+        movilForm.CantidadLitros = null;
+        movilForm.QuienLlenoId = null;
     }
 
     private void OnChangeSwitch()
@@ -391,119 +326,42 @@
         _visible = switchMoviles;
     }
 
-    private async Task<List<BomberoViweModel>> FiltrarBomberosChoferesAsync(List<BomberoViweModel> bomberos)
+    private void QuitarMovil(MovilEnSalida movil)
     {
-        if (bomberos == null || !bomberos.Any())
-        {
-            await MessageService.ErrorAsync("No hay bomberos disponibles para filtrar.");
-            return new List<BomberoViweModel>(); // Retorna lista vacía para evitar errores
-        }
-
-        // Filtra los choferes y crea copias independientes de cada objeto
-        var choferes = bomberos
-            .Where(b => b.EsChofer)
-            .ToList();
-
-
-        if (!choferes.Any())
-        {
-            await MessageService.WarningAsync("No se encontraron bomberos con el rol de chofer.");
-        }
-
-        await MessageService.SuccessAsync("Bomberos choferes filtrados correctamente.");
-        return choferes;
+        Model.Moviles.Remove(movil);
     }
 
-    private void OnFinishFailed(EditContext editContext)
+    private void AgregarMovilSalida()
     {
-        Console.WriteLine($"Failed:{JsonSerializer.Serialize(movilSalidaView)}");
-    }
-
-    private async Task DeleteRowMovil(MovilSalida movil_Salida)
-    {
-        string? numeroMovil = movil_Salida.Movil.NumeroMovil;
-
-        var movilToDelete = Model.Moviles.FirstOrDefault(m => m.Movil.NumeroMovil == numeroMovil);
-
-        if (movilToDelete != null)
+        _visible = false;
+        var chofer = Bomberos.FirstOrDefault(b => b.Id == movilForm.ChoferId);
+        var movil = Flota.FirstOrDefault(f => f.Id == movilForm.MovilId);
+        if (chofer is null || movil is null)
         {
-            // Obtener el chofer y el móvil antes de eliminarlos de la lista
-            var chofer = movilToDelete.Chofer;
-            var movil = movilToDelete.Movil;
-
-            var choferview = bomberoChoferes.FirstOrDefault(b => b.NumeroLegajo == chofer.NumeroLegajo);
-
-            // Eliminar el móvil de la lista
-            Model.Moviles.Remove(movilToDelete);
-
-            // Añadir el chofer nuevamente a la lista de choferes disponibles
-            if (chofer != null && choferview != null)
-            {
-                bomberoChoferesSalir.Add(choferview);
-            }
-
-            // Añadir el móvil a la lista de móviles disponibles
-            Moviles.Add(movil);
-
-            // Notificar que el estado ha cambiado
-            StateHasChanged();
+            MessageService.Error("Elegí el chofer y el móvil.");
+            return;
         }
-        else
+
+        var quienLleno = Bomberos.FirstOrDefault(b => b.Id == movilForm.QuienLlenoId);
+        Model.Moviles.Add(new MovilEnSalida
         {
-            await MessageService.ErrorAsync($"El móvil con número {numeroMovil} no fue encontrado.");
-        }
-    }
+            MovilId = movil.Id,
+            NumeroMovil = movil.NumeroMovil,
+            ChoferId = chofer.Id,
+            ChoferLegajo = chofer.NumeroLegajo,
+            ChoferApellidoYNombre = chofer.ApellidoYNombre,
+            CargoCombustible = switchMoviles,
+            NumeroFactura = movilForm.NumeroFactura,
+            FechaFactura = movilForm.FechaFactura,
+            TipoConbustible = movilForm.TipoConbustible,
+            CantidadLitros = movilForm.CantidadLitros,
+            QuienLleno = quienLleno?.ApellidoYNombre,
+            TelefonoQuienLleno = movilForm.TelefonoQuienLleno,
+            KmLlegada = movilForm.KmLlegada
+        });
 
-    private async Task AgregarMovilSalida()
-    {
-        try
-        {
-            _visible = false;
-            Bombero? bomberoChofer = BomberosTodos.FirstOrDefault(b => b.NumeroLegajo == movilSalidaView.Chofer.NumeroLegajo);
-
-            Movil? Movilsalida = Moviles.FirstOrDefault(m => m.NumeroMovil == movilSalidaView.NumeroMovil);
-
-            if (bomberoChofer == null || Movilsalida == null)
-            {
-                await MessageService.ErrorAsync("No se encontraron los datos ingresados");
-                return;
-            }
-
-            // Elimina el bombero y movil seleccionado de la lista
-            bomberoChoferesSalir.RemoveAll(b => b.NumeroLegajo == bomberoChofer.NumeroLegajo);
-            Moviles.RemoveAll(m => m.NumeroMovil == Movilsalida.NumeroMovil);
-
-            string? QuienLleno = movilSalidaView.QuienLleno != null ? $"{movilSalidaView.QuienLleno.Apellido}, {movilSalidaView.QuienLleno.Nombre}" : null;
-
-            // Crear el Objeto Movil Salida
-            MovilSalida m = new()
-            {
-                Movil = Movilsalida,
-                CargoCombustible = switchMoviles,
-                NumeroFactura = movilSalidaView.NumeroFactura,
-                FechaFactura = movilSalidaView.FechaFactura,
-                TipoConbustible = movilSalidaView.TipoConbustible,
-                CantidadLitros = movilSalidaView.CantidadLitros,
-                QuienLleno = QuienLleno,
-                TelefonoQuienLleno = movilSalidaView.TelefonoQuienLleno,
-                KmLlegada = movilSalidaView.KmLlegada,
-                Chofer = bomberoChofer
-            };
-
-            // Añade el MovilSalida a la Salida
-            Model.Moviles.Add(m);
-
-            // Limpiar el formulario
-            movilSalidaView = new MovilSalidaViewModels();
-            switchMoviles = false;
-
-            StateHasChanged(); // Notifica el Cambio y Actualiza
-            await MessageService.SuccessAsync("Móvil añadido correctamente");
-        }
-        catch (Exception e)
-        {
-            StateHasChanged();
-            await MessageService.ErrorAsync(e.InnerException?.Message ?? e.Message, 5);
-        }
+        movilForm = new MovilForm();
+        switchMoviles = false;
+        MessageService.Success("Móvil añadido correctamente");
     }
 }

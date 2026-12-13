@@ -2,15 +2,15 @@
 @using System.Web
 @using FireForce.Shared.DTOs.Nominatim
 @using FireForce.Shared.Enums.Salidas
-@using FireForce.Client.Data.ViewModels
-@using FireForce.Data.Models.Grupos.FuerzasIntervinientes
+@using FireForce.Shared.DTOs.Salidas
 
 @*Servicios Utilizados*@
 @using FireForce.Client.Services
 @using FireForce.Shared.Services
 @inject INominatimService GeorefService
-@inject IFuerzaIntervinienteService FuerzaIntervinienteService
+@using Microsoft.Extensions.Logging
 @inject IMessageService MessageService
+@inject ILogger<DatosGenerales> Logger
 @implements IDisposable
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
@@ -176,7 +176,7 @@
 </div>
 
 @code {
-    [Parameter] public required SalidasViewModels Model { get; set; } // Modelo de datos para el formulario
+    [Parameter] public required DatosDeSalida Model { get; set; } // Modelo de datos para el formulario
     [Parameter] public bool MostrarOpcionDepartamento { get; set; } = true; // Indica si se muestra la opción de departamento (En algunos casos es imposible que sea un deparatamento)
 
     private bool isApiAvailable;
@@ -186,7 +186,6 @@
 
     private bool esDepartamento;
     private bool SeConvocoGuardia;
-    private bool IntervencionDeFuerzasIntervinientes;
 
     private List<Direccion> direcciones = new();
 
@@ -212,7 +211,7 @@
                 {
                     if (Model.Departamentos.Count == 0)
                     {
-                        Model.Departamentos.Add(new DepartamentoViewModel
+                        Model.Departamentos.Add(new DepartamentoDeSalida
                         {
                             PisoNumero = Model.PisoNumero,
                             Depto = Model.Depto
@@ -228,7 +227,7 @@
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"Error: {ex.Message}");
+            MessageService.ErrorInesperado(Logger, ex, "No se pudo consultar la búsqueda de direcciones");
         }
         finally
         {
@@ -321,7 +320,7 @@
             // Solo mostrar el error si no fue cancelado
             if (!cancellationToken.IsCancellationRequested)
             {
-                Console.Error.WriteLine($"Error al buscar direcciones: {ex.Message}");
+                MessageService.ErrorInesperado(Logger, ex, "No se pudo buscar la dirección");
                 direcciones.Clear();
             }
         }
@@ -343,15 +342,6 @@
                 Model.FechaSalida = value[0];
             }
         }
-    }
-
-    public async Task<List<SimpleFuerzaViewModel>> MapearFuerzasAsync(List<FuerzaInterviniente> fuerzas)
-    {
-        return await Task.Run(() => fuerzas.Select(f => new SimpleFuerzaViewModel
-        {
-            Id = f.Id,
-            Nombre = f.NombreFuerza ?? string.Empty
-        }).ToList());
     }
 
     private string GetGoogleMapsSatelliteUrl(double latitud, double longitud)
@@ -378,11 +368,11 @@
 
     private void AgregarDepartamento()
     {
-        Model.Departamentos.Add(new DepartamentoViewModel());
+        Model.Departamentos.Add(new DepartamentoDeSalida());
         StateHasChanged();
     }
 
-    private void EliminarDepartamento(DepartamentoViewModel depto)
+    private void EliminarDepartamento(DepartamentoDeSalida depto)
     {
         Model.Departamentos.Remove(depto);
         if (Model.Departamentos.Count == 0)

@@ -1,11 +1,6 @@
 ﻿@using FireForce.Shared.Enums;
 @using FireForce.Shared.Enums.Salidas;
-@using FireForce.Client.Data.ViewModels;
-@using FireForce.Client.Data.ViewModels.Incendios;
-@using FireForce.Client.Data.ViewModels.MaterialesPeligrosos;
-@using FireForce.Client.Data.ViewModels.Accidente;
-@using FireForce.Client.Data.ViewModels.FactorClimatico;
-@using FireForce.Client.Data.ViewModels.Servicios;
+@using FireForce.Shared.DTOs.Salidas
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -16,7 +11,7 @@
 
 
         @* --- INCENDIOS --- *@
-        @if (Model is IncendioViewModels incendioView)
+        @if (Model is DatosDeIncendio incendioView)
         {
              <div class="ts-block">
                 <div class="seccion-titulo">Datos del Incendio</div>
@@ -45,21 +40,21 @@
                     <TextArea Placeholder="Describí qué zonas fueron afectadas y en qué medida" @bind-Value="@incendioView.DetalleSuperficieAfectadaIncendio" />
                 </FormItem>
 
-                @if (incendioView is IncendioViviendaViewModels incendioViviendaView)
+                @if (incendioView is DatosDeIncendioVivienda incendioViviendaView)
                 {
                         <FormItem Label="Vivienda" Required>
                          <EnumSelect TEnum="TipoIncendioVivienda" @bind-Value="@incendioViviendaView.TipoLugar" />
                         </FormItem>
                 }
 
-                @if (incendioView is IncendioAeronavesViewModels incendioAeronavesView)
+                @if (incendioView is DatosDeIncendioAeronaves incendioAeronavesView)
                 {
                     <FormItem Label="Tipo de Aeronave" Required>
                         <EnumSelect TEnum="TipoIncendioAeronaves" @bind-Value="@incendioAeronavesView.TipoAeronave" />
                     </FormItem>
                 }
 
-                @if (incendioView is IncendioOtroViewModels incendioOtroView)
+                @if (incendioView is DatosDeIncendioOtro incendioOtroView)
                 {
                     <FormItem Label="Tipo de Incendio (Otro)" Required>
                         <EnumSelect TEnum="TipoIncendioOtro" @bind-Value="@incendioOtroView.OtroIncendio" />
@@ -69,7 +64,7 @@
         }
 
         @* --- MATERIALES PELIGROSOS --- *@
-        @if (Model is MaterialPeligrosoViewModels matpelView)
+        @if (Model is DatosDeMaterialPeligroso matpelView)
         {
             <div class="ts-block">
                 <div class="seccion-titulo">Materiales Peligrosos</div>
@@ -141,7 +136,7 @@
         }
 
         @* ACCIDENTES *@
-        @if (Model is AccidenteViewModels accidenteView)
+        @if (Model is DatosDeAccidente accidenteView)
         {
             <div class="ts-block">
                 <div class="seccion-titulo">Accidente</div>
@@ -157,7 +152,7 @@
         }
 
         @* FACTORES CLIMÁTICOS *@
-        @if (Model is FactorClimaticoViewModel factorClimaticoView)
+        @if (Model is DatosDeFactorClimatico factorClimaticoView)
         {
             <div class="ts-block">
 
@@ -182,7 +177,7 @@
         }
 
         @* SERVICIOS ESPECIALES *@
-        @if (Model is ServicioEspecialViewModel servicioEspecialView)
+        @if (Model is DatosDeServicioEspecial servicioEspecialView)
         {
             <div class="ts-block">
                 <div class="seccion-titulo">Servicio Especial</div>
@@ -190,7 +185,7 @@
                 @switch (servicioEspecialView.Tipo)
                 {
                     case ServicioEspecialTipo.Representacion:
-                        var rep = (ServicioEspecialRepresentacionViewModels)servicioEspecialView;
+                        var rep = (DatosDeServicioEspecialRepresentacion)servicioEspecialView;
                         <FormItem Label="Tipo de Representación" Required>
                             <EnumSelect TEnum="TipoServicioRepresentaciones" @bind-Value="@rep.TipoServicioRepresentacion" />
                         </FormItem>
@@ -208,7 +203,7 @@
                         break;
 
                     case ServicioEspecialTipo.Prevencion:
-                        var prev = (ServicioEspecialPrevencionViewModels)servicioEspecialView;
+                        var prev = (DatosDeServicioEspecialPrevencion)servicioEspecialView;
                         <FormItem Label="Tipo de Prevención" Required>
                             <EnumSelect TEnum="TipoServicioPrevencion?" @bind-Value="@prev.TipoPrevencion" />
                         </FormItem>
@@ -218,7 +213,7 @@
                         break;
 
                     case ServicioEspecialTipo.Capacitacion:
-                        var cap = (ServicioEspecialCapacitacionViewModel)servicioEspecialView;
+                        var cap = (DatosDeServicioEspecialCapacitacion)servicioEspecialView;
                         <FormItem Label="Nivel de Capacitación" Required>
                             <EnumSelect TEnum="TipoNivelCapacitacion" @bind-Value="@cap.NivelDeCapacitacion" />
                         </FormItem>
@@ -263,7 +258,5 @@
 
 
 @code {
-    [Parameter, EditorRequired] public SalidasViewModels Model { get; set; } = null!;
-    [Parameter, EditorRequired] public bool isUnlocked { get; set; } = false;
-    [Parameter, EditorRequired] public EventCallback<bool> OnCompleted { get; set; } // Evento para notificar que se ha completado el formulario
+    [Parameter, EditorRequired] public DatosDeSalida Model { get; set; } = null!;
 }

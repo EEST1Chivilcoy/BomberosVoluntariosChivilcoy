@@ -1,12 +1,5 @@
-﻿@using FireForce.Client.Data.ViewModels;
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Salidas;
-@using FireForce.Shared.Enums.Salidas;
-@using FireForce.Data.Models.Personas;
-@using System.Linq;
-
-@*Servicios utilizados*@
-@inject IMessageService MessageService
+﻿@using FireForce.Shared.DTOs.Salidas
+@using FireForce.Shared.Enums.Salidas
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -71,9 +64,9 @@
                             <Select Value="@Model.BomberoReceptor"
                                     Placeholder="Seleccione un bombero"
                                     TItemValue="int?"
-                                    TItem="BomberoViweModel"
-                                    ValueName="@nameof(BomberoViweModel.Id)"
-                                    LabelName="@nameof(BomberoViweModel.ApellidoYNombre)"
+                                    TItem="BomberoParaSalida"
+                                    ValueName="@nameof(BomberoParaSalida.Id)"
+                                    LabelName="@nameof(BomberoParaSalida.ApellidoYNombre)"
                                     DataSource="@BomberosTodos"
                                     DefaultActiveFirstOption="false"
                                     AllowClear="true" EnableSearch />
@@ -102,6 +95,6 @@
 </div>
 
 @code {
-    [Parameter] public required SalidasViewModels Model { get; set; }
-    [Parameter] public required List<BomberoViweModel> BomberosTodos { get; set; }
+    [Parameter, EditorRequired] public DatosDeSalida Model { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<BomberoParaSalida> BomberosTodos { get; set; } = null!;
 }

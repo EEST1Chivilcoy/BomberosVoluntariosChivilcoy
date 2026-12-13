@@ -27,6 +27,7 @@ using FireForce.Core.Services.Comunicaciones;
 using FireForce.Core.Services.Licencias;
 using FireForce.Core.Services.EquiposAutonomos;
 using FireForce.Core.Services.Personal;
+using FireForce.Core.Services.Salidas;
 using FireForce.Core.Services.SitioPublico;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
