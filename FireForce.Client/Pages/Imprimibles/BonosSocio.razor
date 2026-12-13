@@ -12,6 +12,9 @@
 @using Microsoft.JSInterop
 
 @inject ISocioService SocioService
+@inject IMessageService Mensajes
+@inject ILogger<BonosSocio> Logger
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JSRuntime
 
 <PageTitle>Bonos de Socios - Bomberos Voluntarios de Chivilcoy</PageTitle>
@@ -402,9 +405,10 @@ else
                 })
                 .ToList();
         }
-        catch
+        catch (Exception ex)
         {
             Bonos = new List<BonoImprimible>();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bonos");
         }
         finally
         {

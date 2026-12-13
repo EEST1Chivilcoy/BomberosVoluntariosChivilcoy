@@ -298,7 +298,7 @@
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "No se pudo consultar la API de direcciones");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo consultar la búsqueda de direcciones");
             isApiAvailable = false;
         }
 
@@ -398,7 +398,7 @@
         {
             if (!cancellationToken.IsCancellationRequested)
             {
-                Logger.LogWarning(ex, "Falló la búsqueda de direcciones");
+                Mensajes.ErrorInesperado(Logger, ex, "No se pudo buscar la dirección");
                 if (secundaria) direccionesSecundarias.Clear(); else direcciones.Clear();
             }
         }

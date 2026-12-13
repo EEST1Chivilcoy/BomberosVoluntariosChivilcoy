@@ -10,6 +10,9 @@
 @using Microsoft.JSInterop
 
 @inject ISocioService SocioService
+@inject IMessageService Mensajes
+@inject ILogger<ListaCobranzaAnualSocios> Logger
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JSRuntime
 
 <PageTitle>Lista de Cobranza Anual - Bomberos Voluntarios de Chivilcoy</PageTitle>
@@ -338,9 +341,10 @@ else
                 Filas.Add(fila);
             }
         }
-        catch
+        catch (Exception ex)
         {
             Filas = new List<FilaCobranzaImprimible>();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la lista de cobranza");
         }
         finally
         {
