@@ -72,7 +72,8 @@ namespace FireForce.Shared.Resultados
             Tipo = PrefijoDeTipo + "validacion",
             Titulo = "Los datos no son válidos.",
             Estado = 400,
-            Detalle = "Revisá los campos marcados.",
+            // Sin errores de un campo no hay nada marcado: el texto sale del título y los errores generales.
+            Detalle = errores.Keys.Any(campo => campo.Length > 0) ? "Revisá los campos marcados." : null,
             Codigo = codigo,
             Errores = errores,
         };
@@ -126,6 +127,6 @@ namespace FireForce.Shared.Resultados
         };
 
         private static IReadOnlyDictionary<string, string[]>? ErroresDeUnCampo(string? campo, string mensaje) =>
-            campo is null ? null : new Dictionary<string, string[]> { [campo] = new[] { mensaje } };
+            string.IsNullOrEmpty(campo) ? null : new Dictionary<string, string[]> { [campo] = new[] { mensaje } };
     }
 }

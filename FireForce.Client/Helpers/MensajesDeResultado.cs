@@ -4,7 +4,7 @@ using FireForce.Shared.Resultados;
 namespace FireForce.Client.Helpers
 {
     /// <summary>
-    /// Muestra un <see cref="Resultado"/> con los mensajes emergentes de Ant Design.
+    /// Muestra un <see cref="Resultado"/> o un <see cref="Resultado{T}"/> con los mensajes emergentes de Ant Design.
     /// </summary>
     /// <remarks>
     /// Los errores por campo los marca <c>ErroresDelServicio</c> dentro del formulario; acá van el
@@ -16,7 +16,7 @@ namespace FireForce.Client.Helpers
         /// Si la operación falló, muestra el error. Si salió bien, muestra <paramref name="exito"/>
         /// (cuando se indica) y una advertencia por cada una del resultado.
         /// </summary>
-        public static void Mostrar(this IMessageService mensajes, Resultado resultado, string? exito = null)
+        public static void Mostrar(this IMessageService mensajes, IResultado resultado, string? exito = null)
         {
             if (resultado.Problema is { } problema)
             {
