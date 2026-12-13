@@ -1,12 +1,10 @@
-﻿@using FireForce.Shared.Enums.Socios
+﻿@using FireForce.Shared.DTOs.Socios
 @using FireForce.Shared.Enums.Discriminadores
-@using FireForce.Data.Models.Socios
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject NavigationManager navigationManager
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject ISocioService SocioService
 @inject IMessageService message
+@inject ILogger<DetalleSocio> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -258,18 +256,20 @@
 
         try
         {
-            var socio = await SocioService.ObtenerSocioPorIdAsync(SocioId);
-
-            if (socio == null)
+            var resultado = await SocioService.ObtenerDetalleAsync(SocioId);
+            if (resultado.Valor is { } socio)
             {
-                throw new ArgumentNullException("El socio solicitado no existe o ha sido eliminado.");
+                MapToViewModel(socio);
             }
-
-            MapToViewModel(socio);
+            else
+            {
+                message.Mostrar(resultado);
+                await Cancelar();
+            }
         }
         catch (Exception ex)
         {
-            await message.ErrorAsync($"Error: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudo cargar el socio");
             await Cancelar();
         }
         finally
@@ -283,19 +283,12 @@
         await OnFinishCallback.InvokeAsync();
     }
 
-    private void MapToViewModel(Socio socio)
+    // Solo da formato para mostrar: fechas como texto y enums con su nombre.
+    private void MapToViewModel(SocioDetalle socio)
     {
         if (socio.Tipo == TipoSocio.Persona)
         {
-            string? edad = null;
-            if (socio.FechaNacimiento.HasValue)
-            {
-                var hoy = DateTime.Today;
-                var anos = hoy.Year - socio.FechaNacimiento.Value.Year;
-                if (socio.FechaNacimiento.Value.Date > hoy.AddYears(-anos))
-                    anos--;
-                edad = anos.ToString();
-            }
+            string? edad = socio.Edad?.ToString();
 
             socioView = new SocioPersonaViewModel
             {

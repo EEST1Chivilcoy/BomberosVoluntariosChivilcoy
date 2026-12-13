@@ -4,17 +4,18 @@
 @using System.ComponentModel
 @using AntDesign.TableModels
 @using System.Text.Json
-@using FireForce.Data.Models.Imagenes
 @using FireForce.Client.Pages.Socios.ABM.Componentes
 @using FireForce.Shared.Enums.Personal.Cobrador
 @using FireForce.Client.Data.Mappers
 
 @page "/fire-force/socios"
 
-@*Servicios utilizados*@
-@using FireForce.Client.Services
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IMessageService message
 @inject ISocioService SocioService
+@inject ILogger<Socios> Logger
 @inject NavigationManager navigationManager
 
 @using Microsoft.AspNetCore.Authorization
@@ -76,7 +77,7 @@
                 </div>
             </div>
             <Table @ref="table"
-                   TItem="SocioTableViewModel"
+                   TItem="SocioParaLista"
                    DataSource="@sociosFiltrados"
                    OnRow="@OnRowClick"
                    @bind-PageIndex="_pageIndex"
@@ -277,24 +278,11 @@
     private string searchString = string.Empty;
     private TipoEstadoSocio estadoSeleccionado = TipoEstadoSocio.Activo;
 
-    // Lista de Socios
-    private List<SocioTableViewModel> socios = new();
-    private List<SocioTableViewModel> sociosFiltrados = new();
-
-    // ViewModel de la Tabla
-    public class SocioTableViewModel
-    {
-        public int Id { get; set; }
-        public int NroSocio { get; set; }
-        public string? NombreYApellidoSiVa { get; set; }
-        public string? DocumentoOCUIT { get; set; }
-        public TipoSocio Tipo { get; set; }
-        public Zona Zona { get; set; }
-        public TipoEstadoSocio Estado { get; set; }
-    }
+    // Lista de Socios: el servicio la devuelve ya filtrada por estado y búsqueda.
+    private IReadOnlyList<SocioParaLista> sociosFiltrados = Array.Empty<SocioParaLista>();
 
     // Función para manejar el clic en una fila
-    private Dictionary<string, object> OnRowClick(RowData<SocioTableViewModel> rowData)
+    private Dictionary<string, object> OnRowClick(RowData<SocioParaLista> rowData)
     {
         return new Dictionary<string, object>
         {
@@ -371,37 +359,15 @@
         isModalPrintVisible = false;
     }
 
-    private void OnEstadoChanged(TipoEstadoSocio estado)
+    private async Task OnEstadoChanged(TipoEstadoSocio estado)
     {
         estadoSeleccionado = estado;
-        AplicarFiltros();
+        await LoadSocios();
     }
 
-    private void OnSearch()
+    private async Task OnSearch()
     {
-        AplicarFiltros();
-    }
-
-    private void AplicarFiltros()
-    {
-        var query = socios.AsEnumerable();
-
-        // Filtrar por estado
-        query = query.Where(s => s.Estado == estadoSeleccionado);
-
-        // Filtrar por búsqueda
-        if (!string.IsNullOrWhiteSpace(searchString))
-        {
-            var searchTerm = searchString.Trim().ToLower();
-            query = query.Where(s =>
-                (s.NombreYApellidoSiVa != null && s.NombreYApellidoSiVa.ToLower().Contains(searchTerm)) ||
-                (s.DocumentoOCUIT != null && s.DocumentoOCUIT.ToLower().Contains(searchTerm)) ||
-                s.NroSocio.ToString().Contains(searchTerm)
-            );
-        }
-
-        sociosFiltrados = query.ToList();
-        StateHasChanged();
+        await LoadSocios();
     }
 
     protected override async Task OnInitializedAsync()
@@ -414,43 +380,31 @@
         isLoading = true;
         try
         {
-            var sociosData = await SocioService.ObtenerSociosAsync();
-
-            if (sociosData == null)
-            {
-                socios = new List<SocioTableViewModel>();
-                sociosFiltrados = new List<SocioTableViewModel>();
-                return;
-            }
-
-            socios = sociosData.Select(s => new SocioTableViewModel
-            {
-                Id = s.Id,
-                NroSocio = s.NroSocio,
-                NombreYApellidoSiVa = s.Nombre + " " + s.Apellido,
-                DocumentoOCUIT = s.DocumentoOCUIT,
-                Tipo = s.Tipo!.Value,
-                Zona = s.Zona!.Value,
-                Estado = s.EstadoSocio!.Value
-            }).ToList();
-
-            // Aplicar filtros iniciales
-            AplicarFiltros();
+            sociosFiltrados = await SocioService.BuscarAsync(estadoSeleccionado, searchString);
+            // Con otro filtro la cantidad de páginas cambia: se vuelve a la primera.
+            _pageIndex = 1;
         }
         catch (Exception ex)
         {
-            message.Error($"Error al cargar los socios: {ex.Message}");
+            message.ErrorInesperado(Logger, ex, "No se pudieron cargar los socios");
         }
         finally
         {
             isLoading = false;
-            StateHasChanged();
         }
     }
-        private async Task CambiarEstadoSocio(int socioId, TipoEstadoSocio estado)
-    {
-        await SocioService.CambiarEstado(socioId, estado);
-        await LoadSocios();
-    }
 
+    private async Task CambiarEstadoSocio(int socioId, TipoEstadoSocio estado)
+    {
+        try
+        {
+            var resultado = await SocioService.CambiarEstadoAsync(socioId, estado);
+            await LoadSocios();
+            message.Mostrar(resultado, estado == TipoEstadoSocio.Activo ? "Socio activado." : "Socio dado de baja.");
+        }
+        catch (Exception ex)
+        {
+            message.ErrorInesperado(Logger, ex, "No se pudo cambiar el estado del socio");
+        }
+    }
 }

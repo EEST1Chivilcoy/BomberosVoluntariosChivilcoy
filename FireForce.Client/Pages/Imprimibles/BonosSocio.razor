@@ -7,11 +7,14 @@
 @using System.Globalization
 @using FireForce.Shared.Enums.Discriminadores
 @using FireForce.Shared.Enums.Socios
-@using FireForce.Data.Models.Socios
-@using FireForce.Client.Services
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Services
 @using Microsoft.JSInterop
 
 @inject ISocioService SocioService
+@inject IMessageService Mensajes
+@inject ILogger<BonosSocio> Logger
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JSRuntime
 
 <PageTitle>Bonos de Socios - Bomberos Voluntarios de Chivilcoy</PageTitle>
@@ -387,13 +390,10 @@ else
                 return;
             }
 
-            var socios = await SocioService.ObtenerSociosAsync() ?? new List<Socio>();
+            // Quién recibe bono (activos de la zona a los que les toca pagar en el mes) lo decide el servicio.
+            var socios = await SocioService.ObtenerParaBonosAsync(zonaFiltro, Mes);
 
             Bonos = socios
-                .Where(s => s.EstadoSocio != TipoEstadoSocio.Inactivo)
-                .Where(s => s.Zona.HasValue && s.Zona.Value.HasFlag(zonaFiltro))
-                .Where(s => DebeEmitirBono(s.FrecuenciaDePago, Mes))
-                .OrderBy(s => s.NroSocio)
                 .Select(s => new BonoImprimible
                 {
                     NroSocio = s.NroSocio,
@@ -405,26 +405,15 @@ else
                 })
                 .ToList();
         }
-        catch
+        catch (Exception ex)
         {
             Bonos = new List<BonoImprimible>();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar los bonos");
         }
         finally
         {
             IsLoading = false;
         }
-    }
-
-    private static bool DebeEmitirBono(FrecuenciaPago? frecuenciaPago, int mes)
-    {
-        return frecuenciaPago switch
-        {
-            FrecuenciaPago.Mensual => true,
-            FrecuenciaPago.Trimestral => mes is 1 or 4 or 7 or 10,
-            FrecuenciaPago.Semestral => mes is 1 or 7,
-            FrecuenciaPago.Anual => mes == 1,
-            _ => false
-        };
     }
 
     private static string ObtenerFrecuenciaPagoTexto(FrecuenciaPago? frecuenciaPago)
@@ -439,7 +428,7 @@ else
         };
     }
 
-    private static string ObtenerNombreSocio(Socio socio)
+    private static string ObtenerNombreSocio(SocioParaImprimir socio)
     {
         if (socio.Tipo == TipoSocio.Persona)
         {
@@ -459,7 +448,7 @@ else
         return string.IsNullOrWhiteSpace(socio.Nombre) ? "-" : socio.Nombre.Trim();
     }
 
-    private static string ObtenerDireccionParaBono(Socio socio)
+    private static string ObtenerDireccionParaBono(SocioParaImprimir socio)
     {
         if (!string.IsNullOrWhiteSpace(socio.Direccion))
         {

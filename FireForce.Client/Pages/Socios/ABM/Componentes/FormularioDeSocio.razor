@@ -1,0 +1,426 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Nominatim
+@using FireForce.Shared.DTOs.Socios
+@using FireForce.Shared.Enums.Socios
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject INominatimService GeorefService
+@inject IMessageService Mensajes
+@inject ILogger<FormularioDeSocio> Logger
+@implements IDisposable
+
+@*
+    El formulario de un socio, para el alta y la edición. Lo usan AgregarSocio (página) y
+    EditarSocio (modal), que deciden qué hacer al guardar. Los datos de una persona y los de una
+    empresa son clases distintas del DTO: el formulario muestra los campos de la que recibe.
+*@
+
+<Form Model="@Datos"
+      Layout="FormLayout.Vertical"
+      OnFinish="GuardarAsync"
+      ValidateOnChange="@true"
+      Loading="_guardando">
+    <ErroresDelServicio Problema="@_problema" />
+
+    @*Información General (Común para todos)*@
+    <div class="card">
+        <div class="card-title">Información General</div>
+        <AntDesign.Row Gutter="24">
+            <AntDesign.Col Span="24">
+                <AntDesign.Row Gutter="16">
+                    <AntDesign.Col Span="4">
+                        <FormItem Label="Nro Socio">
+                            <Input @bind-Value="@Datos.NroSocio" Placeholder="Ingrese Nro Socio" />
+                        </FormItem>
+                    </AntDesign.Col>
+                    <AntDesign.Col Span="10">
+                        <FormItem Label="Nombre">
+                            <Input @bind-Value="@Datos.Nombre" />
+                        </FormItem>
+                    </AntDesign.Col>
+                    @if (Datos is DatosDeSocioPersona sociopersonaView)
+                    {
+                        <AntDesign.Col Span="10">
+                            <FormItem Label="Apellido">
+                                <Input @bind-Value="@sociopersonaView.Apellido" />
+                            </FormItem>
+                        </AntDesign.Col>
+                    }
+                </AntDesign.Row>
+
+                <AntDesign.Row Gutter="16">
+
+                    @if (Datos is DatosDeSocioPersona personalView)
+                    {
+                        <AntDesign.Col Span="8">
+                            <FormItem Label="DNI">
+                                <Input @bind-Value="@personalView.Documento" Placeholder="Ingrese el DNI" AllowClear="true" />
+                            </FormItem>
+                        </AntDesign.Col>
+
+                        <AntDesign.Col Span="8">
+                            <FormItem Label="Fecha de Nacimiento">
+                                <DatePicker Mask="dd/MM/yyyy" @bind-Value="@personalView.FechaNacimiento"
+                                            Picker="@DatePickerType.Date"
+                                            Style="width: 100%;"
+                                            Placeholder="@("Seleccione fecha")"
+                                            AllowClear />
+                            </FormItem>
+                        </AntDesign.Col>
+                    }
+                    else if (Datos is DatosDeSocioEmpresa empresaView)
+                    {
+                        <AntDesign.Col Span="8">
+                            <FormItem Label="CUIT">
+                                <Input @bind-Value="@empresaView.CUIT" Placeholder="Ingrese el CUIT" AllowClear="true" />
+                            </FormItem>
+                        </AntDesign.Col>
+                    }
+
+                    <AntDesign.Col Span="8">
+                        <FormItem Label="Fecha de Ingreso">
+                            <DatePicker Mask="dd/MM/yyyy" @bind-Value="@Datos.FechaIngreso"
+                                        Picker="@DatePickerType.Date"
+                                        Style="width: 100%;"
+                                        Placeholder="@("Seleccione fecha")"
+                                        AllowClear />
+                        </FormItem>
+                    </AntDesign.Col>
+                </AntDesign.Row>
+
+                <AntDesign.Row Gutter="16">
+                    <AntDesign.Col Span="12">
+                        <FormItem Label="Dirección">
+                            <Select TItem="Direccion"
+                                    TItemValue="string"
+                                    DataSource="@direcciones"
+                                    @bind-Value="@Datos.Direccion"
+                                    Placeholder="Ingrese una direccion o coordenadas"
+                                    LabelName="@nameof(Direccion.Descripcion)"
+                                    ValueName="@nameof(Direccion.Descripcion)"
+                                    OnSearch="OnSearch"
+                                    SearchDebounceMilliseconds="2000"
+                                    EnableSearch
+                                    Loading="@_loading"
+                                    OnSelectedItemChanged="OnStreetSelected"
+                                    AllowClear="true">
+                            </Select>
+                        </FormItem>
+                    </AntDesign.Col>
+                    <AntDesign.Col Span="12">
+                        <FormItem Label="Zona">
+                            <EnumSelect TEnum="Zona ?" @bind-Value="@Datos.Zona" />
+                        </FormItem>
+                    </AntDesign.Col>
+                </AntDesign.Row>
+
+                @if (Datos.Latitud.HasValue && Datos.Longitud.HasValue)
+                {
+                    <AntDesign.Row Gutter="16">
+                        <AntDesign.Col Span="24">
+                            <Button Type="@ButtonType.Primary"
+                                    OnClick="() => mostrarMapa = !mostrarMapa"
+                                    Icon="@(mostrarMapa ? "eye-invisible" : "eye")"
+                                    Class="map-toggle-button"
+                                    Style="margin-bottom: 12px;">
+                                @(mostrarMapa ? "Ocultar Mapa" : "Mostrar Mapa")
+                            </Button>
+                        </AntDesign.Col>
+                    </AntDesign.Row>
+                    @if (mostrarMapa)
+                    {
+                        <AntDesign.Row Gutter="16">
+                            <div class="map-container">
+                                <iframe style="border:0; width: 100%; height: 100%;"
+                                        src="@GetGoogleMapsSatelliteUrl(Datos.Latitud.Value, Datos.Longitud.Value)"
+                                        frameborder="0"
+                                        allowfullscreen>
+                                </iframe>
+                            </div>
+                        </AntDesign.Row>
+                    }
+                }
+
+                <AntDesign.Row Gutter="16">
+                    <AntDesign.Col Span="12">
+                        <FormItem Label="Dirección Secundaria">
+                            <Select TItem="Direccion"
+                                    TItemValue="string"
+                                    DataSource="@direccionesSecundarias"
+                                    @bind-Value="@Datos.DireccionSecundaria"
+                                    Placeholder="Ingrese una dirección secundaria (opcional)"
+                                    LabelName="@nameof(Direccion.Descripcion)"
+                                    ValueName="@nameof(Direccion.Descripcion)"
+                                    OnSearch="OnSearchSecundaria"
+                                    SearchDebounceMilliseconds="2000"
+                                    EnableSearch
+                                    AllowClear="true"
+                                    Loading="@_loadingSecundaria"
+                                    OnSelectedItemChanged="OnStreetSecundariaSelected">
+                            </Select>
+                        </FormItem>
+                    </AntDesign.Col>
+                    <AntDesign.Col Span="12">
+                        <FormItem Label="Nota Adicional">
+                            <TextArea @bind-Value="@Datos.NotaAdicional" Placeholder="Ingrese una nota adicional (opcional)" AllowClear="true" />
+                        </FormItem>
+                    </AntDesign.Col>
+                </AntDesign.Row>
+
+                @if (Datos.LatitudSecundaria.HasValue && Datos.LongitudSecundaria.HasValue)
+                {
+                    <AntDesign.Row Gutter="16">
+                        <AntDesign.Col Span="24">
+                            <Button Type="@ButtonType.Primary"
+                                    OnClick="() => mostrarMapaSecundario = !mostrarMapaSecundario"
+                                    Icon="@(mostrarMapaSecundario ? "eye-invisible" : "eye")"
+                                    Class="map-toggle-button"
+                                    Style="margin-bottom: 12px;">
+                                @(mostrarMapaSecundario ? "Ocultar Mapa Secundario" : "Mostrar Mapa Secundario")
+                            </Button>
+                        </AntDesign.Col>
+                    </AntDesign.Row>
+                    @if (mostrarMapaSecundario)
+                    {
+                        <AntDesign.Row Gutter="16">
+                            <div class="map-container">
+                                <iframe style="border:0; width: 100%; height: 100%;"
+                                        src="@GetGoogleMapsSatelliteUrl(Datos.LatitudSecundaria.Value, Datos.LongitudSecundaria.Value)"
+                                        frameborder="0"
+                                        allowfullscreen>
+                                </iframe>
+                            </div>
+                        </AntDesign.Row>
+                    }
+                }
+
+                <AntDesign.Row Gutter="16">
+                    <AntDesign.Col Span="24">
+                        <FormItem Label="Ocupación">
+                            <Input @bind-Value="@Datos.Ocupacion" Placeholder="Ingrese ocupación" AllowClear="true" />
+                        </FormItem>
+                        <FormItem Label="Estado">
+                            <EnumSelect TEnum="TipoEstadoSocio ?" @bind-Value="@Datos.EstadoSocio" AllowClear/>
+                        </FormItem>
+                    </AntDesign.Col>
+                </AntDesign.Row>
+
+
+            </AntDesign.Col>
+        </AntDesign.Row>
+    </div>
+
+    @*Información Profesional*@
+    <div class="card">
+        <div class="card-title">Información Cuota</div>
+
+        <AntDesign.Row Gutter="16">
+            <AntDesign.Col Span="8">
+                <FormItem Label="Frecuencia de Pago">
+                    <EnumSelect TEnum="FrecuenciaPago ?" @bind-Value="@Datos.FrecuenciaPago" Placeholder="Ingrese la frecuencia de pago" />
+                </FormItem>
+            </AntDesign.Col>
+            <AntDesign.Col Span="8">
+                <FormItem Label="Monto">
+                    <Input @bind-Value="@Datos.CuotaValor" Placeholder="Ingrese el monto de la cuota" />
+                </FormItem>
+            </AntDesign.Col>
+            <AntDesign.Col Span="8">
+                <FormItem Label="Forma de Pago">
+                    <EnumSelect TEnum="FormaDePago ?" @bind-Value="@Datos.FormaPago" Placeholder="Seleccione forma de pago" />
+                </FormItem>
+            </AntDesign.Col>
+        </AntDesign.Row>
+    </div>
+
+    @*Información de Contacto*@
+    <div class="card">
+        <div class="card-title">Información de Contacto</div>
+        <AntDesign.Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <FormItem Label="Teléfono">
+                    <Input @bind-Value="@Datos.Telefono" Placeholder="Ingrese teléfono celular" AllowClear="true" />
+                </FormItem>
+            </AntDesign.Col>
+            <AntDesign.Col Span="12">
+                <FormItem Label="Email">
+                    <Input @bind-Value="@Datos.Email" Placeholder="Ingrese correo electrónico" AllowClear="true" />
+                </FormItem>
+            </AntDesign.Col>
+        </AntDesign.Row>
+    </div>
+
+    @*Botones de Acción*@
+    <div class="action-buttons">
+        <Button Type="@ButtonType.Default" OnClick="CancelarAsync">
+            Cancelar
+        </Button>
+        <Button Type="@ButtonType.Primary" HtmlType="submit" Class="primary-button" Loading="_guardando">
+            @TextoDelBoton
+        </Button>
+    </div>
+</Form>
+
+@code {
+    /// <summary>Los datos que se editan: un <see cref="DatosDeSocioPersona"/> o un <see cref="DatosDeSocioEmpresa"/>.</summary>
+    [Parameter, EditorRequired] public DatosDeSocio Datos { get; set; } = null!;
+
+    /// <summary>El texto del botón de guardar.</summary>
+    [Parameter, EditorRequired] public string TextoDelBoton { get; set; } = null!;
+
+    /// <summary>
+    /// Llama al servicio con los datos y devuelve su resultado. Si salió bien, quien lo pasa avisa
+    /// y cierra; si no, el formulario marca los campos del problema.
+    /// </summary>
+    [Parameter, EditorRequired] public Func<DatosDeSocio, Task<IResultado>> Guardar { get; set; } = null!;
+
+    [Parameter] public EventCallback AlCancelar { get; set; }
+
+    private Problema? _problema;
+    private bool _guardando;
+
+    private List<Direccion> direcciones = new();
+    private List<Direccion> direccionesSecundarias = new();
+    private bool _loading;
+    private bool _loadingSecundaria;
+    private bool mostrarMapa;
+    private bool mostrarMapaSecundario;
+    private CancellationTokenSource? _searchCancellationTokenSource;
+    private CancellationTokenSource? _searchSecundariaCancellationTokenSource;
+    private bool isApiAvailable;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            isApiAvailable = await GeorefService.CheckApiConnectionAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo consultar la búsqueda de direcciones");
+            isApiAvailable = false;
+        }
+
+        // Sin la API se puede guardar igual: la dirección es opcional y la búsqueda queda apagada.
+        if (!isApiAvailable)
+            Mensajes.Warning("La búsqueda de direcciones no está disponible: se puede guardar el socio sin cambiar su dirección.");
+    }
+
+    private async Task GuardarAsync(EditContext editContext)
+    {
+        if (_guardando)
+            return;
+        _guardando = true;
+
+        try
+        {
+            var resultado = await Guardar(Datos);
+            _problema = resultado.Problema;
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar el socio");
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task CancelarAsync()
+    {
+        if (AlCancelar.HasDelegate)
+            await AlCancelar.InvokeAsync();
+    }
+
+    private void OnStreetSelected(Direccion selectedStreet)
+    {
+        if (selectedStreet != null)
+        {
+            Datos.Latitud = selectedStreet.Lat;
+            Datos.Longitud = selectedStreet.Lon;
+        }
+    }
+
+    private void OnStreetSecundariaSelected(Direccion selectedStreet)
+    {
+        if (selectedStreet != null)
+        {
+            Datos.LatitudSecundaria = selectedStreet.Lat;
+            Datos.LongitudSecundaria = selectedStreet.Lon;
+        }
+        else
+        {
+            Datos.DireccionSecundaria = null;
+            Datos.LatitudSecundaria = null;
+            Datos.LongitudSecundaria = null;
+        }
+    }
+
+    private void OnSearch(string value) => _ = BuscarDireccionesAsync(value, secundaria: false);
+
+    private void OnSearchSecundaria(string value) => _ = BuscarDireccionesAsync(value, secundaria: true);
+
+    // La búsqueda corre en segundo plano; una búsqueda nueva cancela la anterior.
+    private async Task BuscarDireccionesAsync(string value, bool secundaria)
+    {
+        var anterior = secundaria ? _searchSecundariaCancellationTokenSource : _searchCancellationTokenSource;
+        anterior?.Cancel();
+        anterior?.Dispose();
+        var fuente = new CancellationTokenSource();
+        if (secundaria) _searchSecundariaCancellationTokenSource = fuente; else _searchCancellationTokenSource = fuente;
+        var cancellationToken = fuente.Token;
+
+        if (string.IsNullOrWhiteSpace(value) || value.Length < 3 || !isApiAvailable)
+        {
+            if (secundaria) { direccionesSecundarias.Clear(); _loadingSecundaria = false; }
+            else { direcciones.Clear(); _loading = false; }
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (secundaria) _loadingSecundaria = true; else _loading = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var resultado = await GeorefService.GetSuggestionsAsync(value);
+            if (cancellationToken.IsCancellationRequested)
+                return;
+            if (secundaria) direccionesSecundarias = resultado; else direcciones = resultado;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                Mensajes.ErrorInesperado(Logger, ex, "No se pudo buscar la dirección");
+                if (secundaria) direccionesSecundarias.Clear(); else direcciones.Clear();
+            }
+        }
+        finally
+        {
+            if (secundaria) _loadingSecundaria = false; else _loading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static string GetGoogleMapsSatelliteUrl(double latitud, double longitud)
+    {
+        string latString = Math.Round(latitud, 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string lonString = Math.Round(longitud, 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return $"https://www.google.com/maps?q={latString},{lonString}&t=k&z=18&output=embed";
+    }
+
+    public void Dispose()
+    {
+        _searchCancellationTokenSource?.Cancel();
+        _searchCancellationTokenSource?.Dispose();
+        _searchSecundariaCancellationTokenSource?.Cancel();
+        _searchSecundariaCancellationTokenSource?.Dispose();
+    }
+}
