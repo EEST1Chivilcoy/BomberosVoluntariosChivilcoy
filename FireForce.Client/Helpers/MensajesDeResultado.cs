@@ -1,5 +1,6 @@
 using AntDesign;
 using FireForce.Shared.Resultados;
+using Microsoft.Extensions.Logging;
 
 namespace FireForce.Client.Helpers
 {
@@ -29,6 +30,17 @@ namespace FireForce.Client.Helpers
 
             foreach (var advertencia in resultado.Advertencias)
                 mensajes.Warning(advertencia.Mensaje);
+        }
+
+        /// <summary>
+        /// Avisa un error inesperado, que no es un <see cref="Problema"/> (por ejemplo, la base no
+        /// responde): a la persona, un texto fijo; al registro, la excepción completa.
+        /// </summary>
+        /// <param name="queFallo">Qué no se pudo hacer, sin punto final: "No se pudo guardar la parte del vehículo".</param>
+        public static void ErrorInesperado(this IMessageService mensajes, ILogger logger, Exception excepcion, string queFallo)
+        {
+            logger.LogError(excepcion, "{QueFallo}", queFallo);
+            mensajes.Error($"{queFallo}. Probá de nuevo y, si se repite, avisale al administrador.");
         }
 
         /// <summary>El texto para mostrarle a la persona: el detalle, o el título si no hay, más los errores generales.</summary>

@@ -262,8 +262,8 @@
                                     </FormItem>
                                 </AntDesign.Col>
                                 <AntDesign.Col Span="6">
-                                    <FormItem Label="Jerarquía">
-                                        <EnumSelect TEnum="EscalafonJerarquico?" @bind-Value="@context.Grado" />
+                                    <FormItem Label="Jerarquía" Help="@(usuario.Bombero is null ? "La ficha nace con el grado más bajo." : "Se cambia con un ascenso.")">
+                                        <Input TValue="string" Value="@((context.Grado ?? EscalafonJerarquico.Aspirante).GetDisplayName())" ReadOnly />
                                     </FormItem>
                                 </AntDesign.Col>
                                 <AntDesign.Col Span="6">

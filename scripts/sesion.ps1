@@ -15,6 +15,8 @@ Comandos:
                                  bomberos2_<nombre>. Queda en primer plano hasta que se detiene.
                                  En el navegador se entra por http://<nombre>.localhost:<n>, para
                                  que la sesión de una instancia no pise la de otra.
+  sql <nombre> "<consulta>"      Ejecuta una consulta contra bomberos2_<nombre> y muestra el resultado.
+                                 Sirve para comprobar lo que guardó la app o armar un escenario.
   pendientes <nombre>            Corre `dotnet ef migrations has-pending-model-changes` contra
                                  bomberos2_<nombre>.
   borrar <nombre>                Borra bomberos2_<nombre>.
@@ -29,11 +31,14 @@ Comandos:
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('crear', 'levantar', 'pendientes', 'borrar', 'listar', 'restaurar')]
+    [ValidateSet('crear', 'levantar', 'pendientes', 'sql', 'borrar', 'listar', 'restaurar')]
     [string]$Comando,
 
     [Parameter(Position = 1)]
     [string]$Nombre,
+
+    [Parameter(Position = 2)]
+    [string]$Consulta,
 
     [int]$Puerto,
 
@@ -235,6 +240,36 @@ switch ($Comando) {
         }
         Write-Host "Levantando $Raiz contra $base en http://$Nombre.localhost:$Puerto"
         Invoke-ConEntorno $entorno { dotnet run --project $ProyectoHost --no-launch-profile }
+    }
+
+    'sql' {
+        $base = Get-BaseDeSesion $Nombre
+        if ([string]::IsNullOrWhiteSpace($Consulta)) { throw 'Indicá la consulta, entre comillas.' }
+        if (-not (Test-Base $base)) { throw "No existe $base. Creala con: sesion.ps1 crear $Nombre" }
+        $partes = Get-PartesDeCadena (Get-CadenaDeConexion)
+        $mysql = Get-Herramienta @('mariadb', 'mysql')
+        # La consulta va por la entrada estándar, en UTF-8: como argumento, PowerShell 5.1 le quita
+        # las comillas dobles; leída de un archivo con "source", un error no cambia el código de
+        # salida y la consulta parece haber andado.
+        $proceso = [Diagnostics.ProcessStartInfo]::new($mysql)
+        $proceso.Arguments = ((Get-ArgumentosDeConexion $partes) + @('--default-character-set=utf8mb4', '--table', $base) |
+            ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }) -join ' '
+        $proceso.UseShellExecute = $false
+        $proceso.RedirectStandardInput = $true
+        $proceso.RedirectStandardOutput = $true
+        $proceso.RedirectStandardError = $true
+        $proceso.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
+        $proceso.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+        $proceso.EnvironmentVariables['MYSQL_PWD'] = $partes.Clave
+        $ejecucion = [Diagnostics.Process]::Start($proceso)
+        $salida = $ejecucion.StandardOutput.ReadToEndAsync()
+        $errores = $ejecucion.StandardError.ReadToEndAsync()
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($Consulta + "`n")
+        $ejecucion.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $ejecucion.StandardInput.Close()
+        $ejecucion.WaitForExit()
+        if ($salida.Result) { $salida.Result.TrimEnd() }
+        if ($ejecucion.ExitCode -ne 0) { throw "Falló la consulta (código $($ejecucion.ExitCode)): $($errores.Result.Trim())" }
     }
 
     'pendientes' {

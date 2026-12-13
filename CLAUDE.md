@@ -43,6 +43,22 @@ de nada de la interfaz ni entregarle entidades de EF.
   ubicación anterior: los servicios salen de ahí módulo por módulo.
 - **DTO de entrada y de salida.** El servicio recibe y devuelve DTO, nunca entidades. Tampoco
   recibe entidades de otro servicio: entre servicios se pasan ids o DTO.
+  - **Nombres:** `DatosDe<Entidad>` para lo que carga un formulario (el mismo DTO sirve para el
+    alta y la edición; el id va como parámetro aparte), `<Entidad>ParaLista` para una fila de una
+    lista, `<Entidad>Detalle` para la lectura completa de una, `<Entidad>ParaSelector` para un
+    `Select`, y `<Entidad>Para<Uso>` cuando un formulario necesita algo propio
+    (`BomberoParaAscenso`).
+  - **Enums:** toda propiedad enum de un DTO de entrada lleva `[EnumDataType(typeof(...))]`,
+    además de `[Required]` si es obligatoria: `[Required]` solo pide que haya un valor y deja
+    pasar números que no son del enum.
+  - **Texto de un enum:** el DTO de salida trae una propiedad calculada
+    (`CategoriaParaMostrar => Categoria.GetDisplayName()`), así la pantalla no arma un ViewModel.
+  - **Lecturas:** una lista devuelve la lista, sin `Resultado`. Una lectura por id devuelve
+    `Resultado<T>`, con `NoEncontrado` si no existe.
+  - **Consultas sobre un record:** un `OrderBy`, `Where` o `Select` encadenado después de
+    proyectar a un `record` posicional (`new XParaLista(...)`) no se traduce a SQL y falla recién
+    al ejecutar: ordená y filtrá antes de proyectar, o proyectá con inicializador de
+    propiedades. La compilación no lo detecta, así que cada consulta nueva se prueba una vez.
 - **Un contexto por operación.** El servicio inyecta `IDbContextFactory<BomberosDbContext>` y
   crea el contexto en cada método (`await using var context = await
   _fabrica.CreateDbContextAsync()`). En Blazor Server el contexto scoped se comparte entre todos
@@ -57,6 +73,10 @@ de nada de la interfaz ni entregarle entidades de EF.
     actividad que no puede integrar la comisión). Nunca confía en que la pantalla ya validó.
   - El formulario y el servicio comparten el mismo DTO, así las reglas de formato se escriben
     una sola vez.
+  - **El `Form` de Ant Design no ejecuta `IValidatableObject`:** solo valida las Data
+    Annotations de cada campo. Una regla entre dos campos ("hasta" no anterior a "desde", el
+    móvil obligatorio si el incidente es de un móvil) va en el `Validate` del DTO, con el nombre
+    del campo en `MemberNames`: la frena el servicio y `ErroresDelServicio` la marca en el campo.
 - **Errores como resultado, no como excepción.** Una operación devuelve un `Resultado` basado en
   RFC 9457 (Problem Details), con extensiones propias. Un error corta la operación y viaja como
   Problem Details. Una advertencia no corta: va en una lista dentro del resultado exitoso, con
@@ -68,7 +88,9 @@ de nada de la interfaz ni entregarle entidades de EF.
   - `Problema` es el error, creado por categoría: `Validacion` (400), `SinPermiso` (403),
     `NoEncontrado` (404), `Conflicto` (409, por ejemplo un valor repetido) y `ReglaDeNegocio`
     (422). Lleva un `Codigo` estable con la forma `modulo.motivo` (`partes-vehiculo.nombre-repetido`)
-    y, si corresponde, el campo del DTO que la pantalla tiene que marcar.
+    y, si corresponde, el campo del DTO que la pantalla tiene que marcar. Los códigos del módulo
+    son constantes de una clase `CodigosDe<Módulo>` en `FireForce.Shared`, junto a sus DTO, así
+    el servicio y la pantalla no repiten el texto.
   - `Advertencia(Codigo, Mensaje)` va en `Resultado.Advertencias`.
   - Para la validación del DTO: `ValidationHelper.ProblemaDeValidacion(dto)`
     (`FireForce.Shared/Validacion`) devuelve el `Problema` con los mensajes por campo, o `null`.
@@ -76,19 +98,46 @@ de nada de la interfaz ni entregarle entidades de EF.
     campos (necesita `@using FireForce.Client.Components`, que no está en `_Imports.razor`), y
     `Mensajes.Mostrar(resultado, "Guardado.")` (`MensajesDeResultado`) avisa el error o el éxito
     con sus advertencias. Cada respuesta tiene que traer un `Problema` nuevo, no uno guardado en
-    un campo `static`.
+    un campo `static`. Un error de un campo aparece dos veces, debajo del campo y en el mensaje:
+    es a propósito, así no se pierde si el campo está en otra pestaña o fuera de la vista.
+- **Errores inesperados en la pantalla.** Lo que no es un `Problema` (la base no responde, un
+  error de programación) llega como excepción. La pantalla envuelve cada llamada al servicio en
+  `try`/`catch` y avisa con `Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la parte")`
+  (`MensajesDeResultado`, con `@inject ILogger<Componente> Logger`): la persona ve un texto fijo
+  y el detalle queda en el registro. Cada `catch` de una pantalla del patrón usa este aviso.
+- **Envío del formulario.** El botón de guardar no se deshabilita con `IsModified`: el campo de
+  texto marca el cambio recién al perder el foco, así que el primer clic después de tipear y la
+  tecla Enter no hacían nada. El doble envío se frena con una bandera (`guardando`) en la
+  pantalla.
+- **Valores que no se repiten.** El servicio comprueba en la base antes de guardar y, si hay un
+  índice único, atrapa además la carrera entre la comprobación y el guardado:
+  `catch (DbUpdateException ex) when (ErroresDeBase.EsValorRepetido(ex))`
+  (`FireForce.Core/Services/Comun`) devuelve el mismo `Conflicto`.
+- **Concurrencia sin columna de versión.** Cuando una regla depende de un valor que otro puede
+  cambiar mientras tanto, hay dos recetas, las dos dentro de una transacción:
+  - **Un solo valor** (el grado de un bombero): un `ExecuteUpdateAsync` condicionado al valor que
+    se leyó. Si no actualiza ninguna fila, no se guarda nada y se devuelve un `Conflicto` con un
+    código propio, con el que la pantalla sabe que tiene que recargar
+    (`AscensoService.RegistrarAsync`).
+  - **Varias operaciones sobre el mismo registro** (aprobar, derivar y cambiar una tarea de un
+    incidente): cada una bloquea primero la fila con `SELECT ... FOR UPDATE` y recién después
+    comprueba y guarda. Así se hacen de a una, siempre en el mismo orden, y no se trancan entre
+    sí (`IncidenteService.BloquearIncidenteAsync`). No depende de cómo cuenta MySQL las filas
+    actualizadas.
 - **Selectores compartidos.** Para llenar un `Select` de bomberos, móviles o dependencias se usa
   `ISelectorService` (`FireForce.Shared/Services`), que devuelve DTO. Un filtro propio de un
   módulo se aplica sobre esa lista o va en un método del servicio del módulo.
 - **Autoría.** Quién hace una acción sale de `IUsuarioActual` dentro del servicio; nunca llega
-  como dato desde la pantalla.
+  como dato desde la pantalla. Si la entidad no tiene columna de autor, el servicio registra en
+  el log quién la hizo (agregar la columna es un cambio de esquema).
 
-Ningún módulo cumple todavía el patrón completo. Los dos más cercanos sirven de referencia
-parcial: **Incidentes** (`IncidenteService`: contexto por operación, autoría y reglas en el
-servicio, pero devuelve entidades, lanza excepciones y vive en `FireForce.Client`) y **Usuarios**
-(`DatosPersonales` en `IUsuarioService.cs` y `UsuarioService.CrearAsync`: DTO compartido,
-validación doble y resultado sin excepciones, con su propio `ResultadoDeUsuarios`, que el
-`Resultado` común reemplaza en la tanda de cierre). Lo que le falta a cada módulo está en el plan.
+**Módulos de referencia**, que ya cumplen el patrón: **Partes de vehículo** (el caso más simple:
+alta y edición con un DTO, valor que no se repite con índice único), **Sanciones y Ascensos**
+(regla entre campos, advertencia, concurrencia sobre el grado) e **Incidentes** (autoridad del
+encargado, máquina de estados, tareas en árbol y concurrencia). **Usuarios** tiene DTO
+compartido, validación doble y resultado sin excepciones, pero con su propio
+`ResultadoDeUsuarios`, que el `Resultado` común reemplaza en la tanda de cierre. Lo que le falta
+a cada módulo está en el plan.
 
 ### Reglas mientras dura el refactor
 
@@ -141,7 +190,11 @@ no lo usa.
 4. **Abrir en el navegador `http://<nombre>.localhost:<puerto>`, nunca `http://localhost`.** Las
    cookies no distinguen puertos: con `localhost`, ingresar en una instancia cierra la sesión de
    la otra. Con un subdominio de `localhost` cada instancia tiene su cookie (probado con dos
-   instancias a la vez). Se ingresa como siempre en desarrollo (ver "Otros detalles").
+   instancias a la vez). Se ingresa como siempre en desarrollo (ver "Otros detalles"). Para
+   probar con dos personas a la vez en la misma instancia, la segunda entra por
+   `http://b.<nombre>.localhost:<puerto>`: cada subdominio guarda su propia sesión.
+   `.\scripts\sesion.ps1 sql <nombre> "<consulta>"` consulta la copia, para comprobar lo que
+   se guardó o armar un escenario.
 5. **Esquema sin cambios:** `.\scripts\sesion.ps1 pendientes <nombre>`.
 6. **Al terminar:** detener la app que levantaste y `.\scripts\sesion.ps1 borrar <nombre>`.
 
@@ -288,7 +341,8 @@ administra el sistema sin ser personal), pero no dos del mismo tipo.
 - `ficha.Usuario` se carga siempre junto con la ficha (`AutoInclude`), así que
   `bombero.Usuario.Nombre` sirve en una consulta y en memoria. Consecuencia: **no hagas
   `Users.Include(u => u.Fichas)`** en una consulta sin seguimiento, porque cierra un ciclo; pedí
-  las fichas aparte con `IgnoreAutoIncludes()`.
+  las fichas aparte con `IgnoreAutoIncludes()`. Un `ExecuteUpdateAsync` sobre fichas también lo
+  necesita: sin él, el `AutoInclude` agrega un `INNER JOIN AspNetUsers` al `UPDATE`.
 - **Tener usuario no da acceso.** Para ingresar hace falta que un administrador le dé una
   contraseña o le cargue el correo institucional. El nombre de usuario de Identity es siempre el
   documento como texto; se muestra el claim `ClaimsDeCuenta.NombreParaMostrar`.

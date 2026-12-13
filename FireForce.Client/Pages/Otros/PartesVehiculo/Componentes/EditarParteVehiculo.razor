@@ -1,126 +1,108 @@
-﻿@using FireForce.Shared.Enums.Discriminadores;
-@using FireForce.Data.Models.Otros.Partes;
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IMessageService message
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.PartesVehiculo
+@using FireForce.Shared.Enums.Discriminadores
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<EditarParteVehiculo> Logger
 @inject IParteVehiculoService ParteVehiculoService
 
-<Form @ref="@_form"
-      Model="@agregarParteVehiculoViewModel"
-      Loading="_isLoading"
-      Layout="FormLayout.Vertical"
-      OnFinish="OnFinish">
-    <Row Gutter="16">
-        <FormItem Label="Nombre"
-                  Class="modal-form-item-abm">
+@if (_datos is null)
+{
+    <Spin />
+}
+else
+{
+    <Form Model="@_datos"
+          Loading="_guardando"
+          Layout="FormLayout.Vertical"
+          ValidateOnChange
+          OnFinish="GuardarAsync">
+        <ErroresDelServicio Problema="@_problema" />
+        <Row Gutter="16">
             <AntDesign.Col Span="24">
-                <Input @bind-Value="@agregarParteVehiculoViewModel.Nombre"
-                       AllowClear Size="InputSize.Large" />
+                <FormItem Label="Nombre" Class="modal-form-item-abm">
+                    <Input @bind-Value="@_datos.Nombre" AllowClear Size="InputSize.Large" />
+                </FormItem>
             </AntDesign.Col>
-        </FormItem>
-    </Row>
-    <Row Gutter="16">
-        <AntDesign.Col Span="24">
-            <FormItem Label="Tipo de Parte"
-                      Class="modal-form-item-abm">
-                <EnumSelect TEnum="CategoriaParteVehiculo ?" @bind-Value="@agregarParteVehiculoViewModel.Categoria" AllowClear Size="InputSize.Large" />
-            </FormItem>
-        </AntDesign.Col>
-    </Row>
+        </Row>
+        <Row Gutter="16">
+            <AntDesign.Col Span="24">
+                <FormItem Label="Categoría" Class="modal-form-item-abm">
+                    <EnumSelect TEnum="CategoriaParteVehiculo?" @bind-Value="@_datos.Categoria" AllowClear Size="InputSize.Large" />
+                </FormItem>
+            </AntDesign.Col>
+        </Row>
 
-    <div class="modal-footer-abm">
-        <Button Type="ButtonType.Primary" HtmlType="submit" Disabled="!_form.IsModified">
-            Editar Parte del Vehículo
-        </Button>
-    </div>
-</Form>
+        <div class="modal-footer-abm">
+            <Button Type="ButtonType.Primary" HtmlType="submit" Loading="_guardando">
+                Editar Parte del Vehículo
+            </Button>
+        </div>
+    </Form>
+}
 
 @code {
     [Parameter] public required int ParteVehiculoId { get; set; }
+
+    /// <summary>Se llama al terminar o si la parte no se puede cargar, para cerrar el modal y recargar la lista.</summary>
     [Parameter] public required EventCallback OnCancel { get; set; }
 
-    private EditarParteVehiculoViewModel agregarParteVehiculoViewModel = new();
-    private Form<EditarParteVehiculoViewModel> _form = new();
-    private bool _isLoading = true;
-
-    public class EditarParteVehiculoViewModel
-    {
-        [Required(ErrorMessage = "El nombre de la parte es obligatorio.")]
-        [StringLength(100, ErrorMessage = "El nombre no puede exceder los 100 caracteres.")]
-        public string? Nombre { get; set; }
-
-        [Required(ErrorMessage = "Debe seleccionar la categoría de la parte del vehículo.")]
-        public CategoriaParteVehiculo? Categoria { get; set; }
-    }
-
-    public async Task CancelarAsync()
-    {
-        if (OnCancel.HasDelegate)
-        {
-            await OnCancel.InvokeAsync(null);
-        }
-    }
+    private DatosDeParteVehiculo? _datos;
+    private Problema? _problema;
+    private bool _guardando;
 
     protected override async Task OnInitializedAsync()
     {
-        await CargarParteVehiculoAsync();
-    }
-
-    private async Task OnFinish(EditContext editContext)
-    {
-        _isLoading = true;
-
         try
         {
-            // Preparamos el modelo para enviar al servicio
-            var nuevaParteVehiculo = new ParteVehiculo
+            var resultado = await ParteVehiculoService.ObtenerParaEditarAsync(ParteVehiculoId);
+            if (resultado.Exitoso)
             {
-                Id = ParteVehiculoId,
-                Nombre = agregarParteVehiculoViewModel.Nombre!,
-                Tipo = agregarParteVehiculoViewModel.Categoria!.Value
-            };
+                _datos = resultado.Valor;
+                return;
+            }
 
-            // Llamamos al servicio para editar la parte del vehículo
-            message.Success("Parte del vehículo editada exitosamente.");
-            await CancelarAsync();
+            Mensajes.Mostrar(resultado);
         }
         catch (Exception ex)
         {
-            message.Error($"Error: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la parte del vehículo");
         }
-        finally
-        {
-            _isLoading = false;
-        }
+
+        await CerrarAsync();
     }
 
-    private async Task CargarParteVehiculoAsync()
+    private async Task GuardarAsync(EditContext editContext)
     {
-        _isLoading = true;
+        if (_guardando || _datos is null)
+            return;
+        _guardando = true;
+
         try
         {
-            var parteVehiculo = await ParteVehiculoService.ObtenerParteVehiculoPorIdAsync(ParteVehiculoId, asNoTrack: false);
+            var resultado = await ParteVehiculoService.EditarAsync(ParteVehiculoId, _datos);
+            _problema = resultado.Problema;
 
-            if (parteVehiculo != null)
-            {
-                agregarParteVehiculoViewModel.Nombre = parteVehiculo.Nombre;
-                agregarParteVehiculoViewModel.Categoria = parteVehiculo.Tipo;
-            }
-            else
-            {
-                message.Error("No se encontró la parte del vehículo.");
-                await CancelarAsync();
-            }
+            if (resultado.Exitoso)
+                await CerrarAsync();
+
+            Mensajes.Mostrar(resultado, "Parte del vehículo editada.");
         }
         catch (Exception ex)
         {
-            message.Error($"Error al cargar la parte del vehículo: {ex.Message}");
-            await CancelarAsync();
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar la parte del vehículo");
         }
         finally
         {
-            _isLoading = false;
+            _guardando = false;
         }
+    }
+
+    private async Task CerrarAsync()
+    {
+        if (OnCancel.HasDelegate)
+            await OnCancel.InvokeAsync();
     }
 }

@@ -2,9 +2,11 @@
 
 @page "/fire-force/partes-vehiculos"
 
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IMessageService MessageService
+@using FireForce.Shared.DTOs.PartesVehiculo
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IMessageService Mensajes
+@inject ILogger<PartesVehiculosABM> Logger
 @inject IParteVehiculoService ParteVehiculoService
 
 @using Microsoft.AspNetCore.Authorization
@@ -40,7 +42,7 @@
                 </div>
             </div>
             <div class="abm-table-container">
-                <Table DataSource="@parteVehiculoViewModels"
+                <Table DataSource="@_partes"
                        @bind-PageIndex="_pageIndex"
                        @bind-PageSize="_pageSize"
                        Loading="_isLoading"
@@ -53,7 +55,7 @@
                                         Width="220px"
                                         Fixed="ColumnFixPlacement.Left" />
                         <PropertyColumn Title="🚗 Tipo de Parte"
-                                        Property="p => p.Tipo"
+                                        Property="p => p.CategoriaParaMostrar"
                                         Align="ColumnAlign.Center"
                                         Sortable
                                         Width="220px" />
@@ -102,7 +104,7 @@
 </Modal>
 
 @code {
-    private List<ParteVehiculoViewModel> parteVehiculoViewModels = new();
+    private IReadOnlyList<ParteVehiculoParaLista> _partes = Array.Empty<ParteVehiculoParaLista>();
 
     // Variables de Tamaño de la Tabla
     int _pageIndex = 1;
@@ -117,14 +119,6 @@
 
     // Selected Parte Vehiculo Id para Editar
     private int ParteSel;
-
-    // ViewModel
-    public class ParteVehiculoViewModel
-    {
-        public int Id { get; set; }
-        public string Nombre { get; set; } = string.Empty;
-        public string Tipo { get; set; } = string.Empty;
-    }
 
     // Close Modals
     public async Task CloseModals()
@@ -145,18 +139,11 @@
 
         try
         {
-            var partes = await ParteVehiculoService.ObtenerTodasLasPartesVehiculoAsync();
-
-            parteVehiculoViewModels = partes.Select(p => new ParteVehiculoViewModel
-            {
-                Id = p.Id,
-                Nombre = p.Nombre,
-                Tipo = p.Tipo.GetDisplayName()
-            }).ToList();
+            _partes = await ParteVehiculoService.ObtenerTodasAsync();
         }
         catch (Exception ex)
         {
-            await MessageService.ErrorAsync($"Error: No se pudieron cargar las partes del vehículo: {ex.Message}");
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudieron cargar las partes del vehículo");
         }
         finally
         {
