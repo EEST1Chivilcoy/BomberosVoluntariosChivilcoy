@@ -58,6 +58,10 @@ namespace FireForce.Shared.DTOs.Incidentes
         IReadOnlyList<TareaDeIncidente> Tareas,
         IReadOnlyList<MovimientoDeIncidente> Movimientos)
     {
+        public string EstadoParaMostrar => Estado.GetDisplayName();
+
+        public string CategoriaParaMostrar => Categoria.GetDisplayName();
+
         public bool EstaResuelto => Estado is EstadoIncidente.Aprobado or EstadoIncidente.Desaprobado;
 
         /// <summary>Solo un bombero recibe firmas, y nunca por una novedad.</summary>
@@ -101,11 +105,5 @@ namespace FireForce.Shared.DTOs.Incidentes
         public const string NovedadSinFirmas = "incidentes.novedad-sin-firmas";
         public const string FirmasSoloBomberos = "incidentes.firmas-solo-bomberos";
         public const string TareaPadreAjena = "incidentes.tarea-padre-ajena";
-
-        /// <summary>
-        /// Otra persona resolvió, derivó o cambió el incidente mientras tanto: la pantalla tiene
-        /// que volver a cargarlo.
-        /// </summary>
-        public const string CambioConcurrente = "incidentes.cambio-concurrente";
     }
 }

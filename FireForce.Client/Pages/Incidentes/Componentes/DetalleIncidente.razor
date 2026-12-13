@@ -26,12 +26,12 @@ else
             <div class="abm-detalle-item">
                 <span class="abm-detalle-label">Estado</span>
                 <span class="abm-badge @ClaseDeEstado(incidente.Estado)">
-                    @incidente.Estado.GetDisplayName()
+                    @incidente.EstadoParaMostrar
                 </span>
             </div>
             <div class="abm-detalle-item">
                 <span class="abm-detalle-label">Categoría</span>
-                <span class="abm-detalle-valor">@incidente.Categoria.GetDisplayName()</span>
+                <span class="abm-detalle-valor">@incidente.CategoriaParaMostrar</span>
             </div>
             <div class="abm-detalle-item">
                 <span class="abm-detalle-label">Afectado</span>
@@ -341,9 +341,14 @@ else
             return;
 
         idEnCarga = IncidenteId;
+        incidente = null;
         await CargarAsync();
     }
 
+    /// <summary>
+    /// Carga el incidente y la lista de dependencias. Si no se puede (no existe o la base no
+    /// responde), avisa y cierra el detalle, para no dejarlo cargando para siempre.
+    /// </summary>
     private async Task CargarAsync()
     {
         estaCargando = true;
@@ -358,13 +363,12 @@ else
             }
 
             incidente = resultado.Valor;
-
-            if (dependencias.Count == 0)
-                dependencias = await Selectores.ObtenerDependenciasAsync();
+            dependencias = await Selectores.ObtenerDependenciasAsync();
         }
         catch (Exception ex)
         {
             message.ErrorInesperado(Logger, ex, "No se pudo cargar el incidente");
+            await OnCerrar.InvokeAsync();
         }
         finally
         {
@@ -466,10 +470,15 @@ else
             problema = resultado.Problema;
             message.Mostrar(resultado, mensajeExito);
 
-            var desactualizado = resultado.Problema?.Codigo is CodigosDeIncidentes.CambioConcurrente
-                or CodigosDeIncidentes.YaResuelto
+            // Problemas que se deben a un detalle cargado antes de un cambio de otra persona: se
+            // cierra el formulario y se recarga para mostrar cómo quedó.
+            var desactualizado = resultado.Problema?.Codigo is CodigosDeIncidentes.YaResuelto
                 or CodigosDeIncidentes.TareasAbiertas
-                or CodigosDeIncidentes.NoEsEncargado;
+                or CodigosDeIncidentes.NoEsEncargado
+                or CodigosDeIncidentes.NoEncontrado
+                or CodigosDeIncidentes.TareaNoEncontrada
+                or CodigosDeIncidentes.TareaPadreAjena
+                or CodigosDeIncidentes.DependenciaInexistente;
 
             if (resultado.Exitoso || desactualizado)
             {

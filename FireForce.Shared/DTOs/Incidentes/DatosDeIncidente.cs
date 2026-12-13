@@ -38,6 +38,10 @@ namespace FireForce.Shared.DTOs.Incidentes
 
             if (Tipo == TipoDeIncidente.Dependencia && DependenciaId is null or <= 0)
                 yield return new ValidationResult("Seleccioná la dependencia afectada.", new[] { nameof(DependenciaId) });
+
+            // El largo mínimo cuenta sin los espacios de los extremos, que no se guardan.
+            if (Descripcion is not null && Descripcion.Trim().Length < 5)
+                yield return new ValidationResult("La descripción debe tener entre 5 y 1000 caracteres.", new[] { nameof(Descripcion) });
         }
     }
 
@@ -53,7 +57,7 @@ namespace FireForce.Shared.DTOs.Incidentes
     }
 
     /// <summary>Lo que se carga al derivar un incidente o una tarea a otra dependencia.</summary>
-    public sealed class DatosDeDerivacion
+    public sealed class DatosDeDerivacion : IValidatableObject
     {
         [Required(ErrorMessage = "Seleccioná el departamento destino.")]
         [Range(1, int.MaxValue, ErrorMessage = "Seleccioná el departamento destino.")]
@@ -69,6 +73,16 @@ namespace FireForce.Shared.DTOs.Incidentes
 
         /// <summary>La tarea que se deriva, en una cadena de derivaciones; <c>null</c> si se deriva el incidente.</summary>
         public int? TareaPadreId { get; set; }
+
+        /// <summary>El largo mínimo cuenta sin los espacios de los extremos, que no se guardan.</summary>
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (Nombre is not null && Nombre.Trim().Length < 3)
+                yield return new ValidationResult("El nombre debe tener entre 3 y 150 caracteres.", new[] { nameof(Nombre) });
+
+            if (Descripcion is not null && Descripcion.Trim().Length < 5)
+                yield return new ValidationResult("La descripción debe tener entre 5 y 1000 caracteres.", new[] { nameof(Descripcion) });
+        }
     }
 
     /// <summary>Lo que se carga al cambiar el estado de una tarea.</summary>

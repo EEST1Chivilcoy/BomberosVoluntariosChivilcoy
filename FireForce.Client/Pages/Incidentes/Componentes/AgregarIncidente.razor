@@ -20,6 +20,10 @@
         <Spin Tip="Cargando datos..." />
     </div>
 }
+else if (cargaFallida)
+{
+    <Result Status="ResultStatus.Error" Title="No se pudo cargar el formulario." SubTitle="Cerralo y volvé a abrirlo; si se repite, avisale al administrador." />
+}
 else
 {
     <Form Model="@modelo"
@@ -129,14 +133,14 @@ else
     private ActorDeIncidentes? actor;
 
     private bool estaCargando = true;
+    private bool cargaFallida;
     private bool estaGuardando;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            moviles = await IncidenteService.ObtenerMovilesConEncargadoAsync();
-            dependencias = await Selectores.ObtenerDependenciasAsync();
+            await CargarListasAsync();
 
             // Quien reporta es quien tiene la sesión iniciada; no se elige.
             actor = await IncidenteService.ObtenerActorAsync();
@@ -144,12 +148,19 @@ else
         }
         catch (Exception ex)
         {
+            cargaFallida = true;
             message.ErrorInesperado(Logger, ex, "No se pudieron cargar los datos del formulario");
         }
         finally
         {
             estaCargando = false;
         }
+    }
+
+    private async Task CargarListasAsync()
+    {
+        moviles = await IncidenteService.ObtenerMovilesConEncargadoAsync();
+        dependencias = await Selectores.ObtenerDependenciasAsync();
     }
 
     /// <summary>Quien no es bombero solo puede reportar novedades: la categoría queda fija.</summary>
@@ -171,6 +182,13 @@ else
             {
                 modelo = NuevoModelo();
                 await OnFinishCallback.InvokeAsync();
+            }
+            else if (resultado.Problema?.Codigo is CodigosDeIncidentes.MovilInexistente
+                or CodigosDeIncidentes.MovilSinEncargado
+                or CodigosDeIncidentes.DependenciaInexistente)
+            {
+                // La lista de móviles o de dependencias es de antes de un cambio: se recarga.
+                await CargarListasAsync();
             }
 
             message.Mostrar(resultado, "El incidente se registró correctamente.");

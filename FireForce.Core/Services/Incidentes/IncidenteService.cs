@@ -106,10 +106,15 @@ namespace FireForce.Core.Services.Incidentes
                 .ToListAsync();
 
             var resuelto = EstaResuelto(cabecera.Estado);
-            int EncargadoDeTarea(FilaDeTarea t) => resuelto ? t.EncargadoGuardado : t.EncargadoDeLaDependencia;
+
+            // Una tarea abierta de un incidente sin resolver está a nombre del encargado actual de
+            // su dependencia; una cerrada, a nombre de quien la cerró. La gestiona, abierta o
+            // cerrada, el encargado actual de la dependencia.
+            int EncargadoMostrado(FilaDeTarea t) =>
+                !resuelto && EstaAbierta(t.Estado) ? t.EncargadoDeLaDependencia : t.EncargadoGuardado;
 
             var nombres = await NombresDeFichasAsync(context,
-                tareas.Select(EncargadoDeTarea)
+                tareas.Select(EncargadoMostrado)
                     .Concat(movimientos.Select(m => m.AutorId))
                     .Append(cabecera.EncargadoVigente));
 
@@ -119,14 +124,25 @@ namespace FireForce.Core.Services.Incidentes
             var abiertas = tareas.Count(t => EstaAbierta(t.Estado));
             var esEncargado = !resuelto && EsDelActuante(cabecera.EncargadoVigente);
 
-            var porPadre = tareas.ToLookup(t => tareas.Any(p => p.Id == t.TareaPadreId) ? t.TareaPadreId : null);
-            IReadOnlyList<TareaDeIncidente> Arbol(int? padreId) => porPadre[padreId]
-                .Select(t => new TareaDeIncidente(
-                    t.Id, t.Nombre, t.Descripcion, t.Fecha, t.Estado, t.DependenciaNombre,
-                    Nombre(nombres, EncargadoDeTarea(t)),
-                    PuedeGestionar: !resuelto && EsDelActuante(EncargadoDeTarea(t)),
-                    Arbol(t.Id)))
+            TareaDeIncidente ATarea(FilaDeTarea t, IReadOnlyList<TareaDeIncidente> subtareas) => new(
+                t.Id, t.Nombre, t.Descripcion, t.Fecha, t.Estado, t.DependenciaNombre,
+                Nombre(nombres, EncargadoMostrado(t)),
+                PuedeGestionar: !resuelto && EsDelActuante(t.EncargadoDeLaDependencia),
+                subtareas);
+
+            // Árbol de derivaciones. Una tarea cuyo padre no está, o que quedó en un ciclo por un
+            // dato corrupto, va como raíz: ninguna tarea desaparece de la vista.
+            var porPadre = tareas.ToLookup(t => t.TareaPadreId);
+            var visitadas = new HashSet<int>();
+            IReadOnlyList<TareaDeIncidente> Ramas(IEnumerable<FilaDeTarea> filas) => filas
+                .Where(t => visitadas.Add(t.Id))
+                .ToList()
+                .Select(t => ATarea(t, Ramas(porPadre[t.Id])))
                 .ToList();
+
+            var arbol = Ramas(tareas.Where(t => t.TareaPadreId is null || tareas.All(p => p.Id != t.TareaPadreId))).ToList();
+            foreach (var huerfana in tareas.Where(t => !visitadas.Contains(t.Id)).ToList())
+                arbol.AddRange(Ramas(new[] { huerfana }));
 
             return Resultado.ConValor(new IncidenteDetalle(
                 cabecera.Id, cabecera.Fecha, cabecera.Descripcion, cabecera.Categoria, cabecera.Estado, cabecera.Tipo,
@@ -139,7 +155,7 @@ namespace FireForce.Core.Services.Incidentes
                 abiertas,
                 PuedeResolver: esEncargado && abiertas == 0,
                 PuedeDerivar: esEncargado,
-                Arbol(null),
+                arbol,
                 movimientos
                     .Select(m => new MovimientoDeIncidente(m.Fecha, m.Tipo, m.Descripcion ?? string.Empty, Nombre(nombres, m.AutorId)))
                     .ToList()));
@@ -249,18 +265,22 @@ namespace FireForce.Core.Services.Incidentes
                 return invalido;
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var incidente = await context.Incidentes
-                .AsNoTracking()
-                .Where(i => i.Id == incidenteId)
-                .Select(i => new { i.Id, i.Estado, i.Categoria, i.SolicitanteId, SolicitanteTipo = i.Solicitante.Tipo })
-                .FirstOrDefaultAsync();
-            if (incidente is null)
+            // Con la fila del incidente bloqueada, nadie lo resuelve, lo deriva ni le cambia una
+            // tarea hasta que esta operación termine: lo que se comprueba abajo no cambia antes de
+            // guardar.
+            var estado = await BloquearIncidenteAsync(context, incidenteId);
+            if (estado is null)
                 return NoEncontrado();
-            if (EstaResuelto(incidente.Estado))
-                return YaResuelto(incidente.Estado);
+            if (EstaResuelto(estado.Value))
+                return YaResuelto(estado.Value);
 
-            var encargadoId = await EncargadoVigenteDelIncidenteAsync(context, incidenteId);
+            var incidente = await ConsultarCabeceras(context.Incidentes.AsNoTracking().Where(i => i.Id == incidenteId))
+                .Select(c => new { c.EncargadoVigente, c.Categoria, c.SolicitanteEsBombero })
+                .FirstAsync();
+
+            var encargadoId = incidente.EncargadoVigente;
             if (await ExigirEncargadoAsync(encargadoId, aprobar ? "aprobar el incidente" : "rechazar el incidente") is { } sinPermiso)
                 return sinPermiso;
 
@@ -277,27 +297,19 @@ namespace FireForce.Core.Services.Incidentes
                 if (incidente.Categoria == CategoriaIncidente.Novedad)
                     return Problema.ReglaDeNegocio(CodigosDeIncidentes.NovedadSinFirmas,
                         "Las novedades no otorgan firmas.", nameof(DatosDeResolucion.CantidadFirmas));
-                if (incidente.SolicitanteTipo != TipoFicha.Bombero)
+                if (!incidente.SolicitanteEsBombero)
                     return Problema.ReglaDeNegocio(CodigosDeIncidentes.FirmasSoloBomberos,
                         "Solo se otorgan firmas a un bombero.", nameof(DatosDeResolucion.CantidadFirmas));
             }
 
+            // El incidente queda registrado con el encargado que lo resolvió.
             var estadoNuevo = aprobar ? EstadoIncidente.Aprobado : EstadoIncidente.Desaprobado;
-
-            // El cambio de estado se guarda solo si el incidente sigue sin resolver y sin tareas
-            // abiertas: si otro lo resolvió o lo derivó mientras tanto, no se guarda nada. El
-            // incidente queda registrado con el encargado que lo resolvió.
-            await using var transaccion = await context.Database.BeginTransactionAsync();
-            var actualizados = await context.Incidentes
-                .Where(i => i.Id == incidenteId
-                    && (i.Estado == EstadoIncidente.Pendiente || i.Estado == EstadoIncidente.EnProceso)
-                    && !i.Tareas.Any(t => t.Estado == EstadoTarea.Pendiente || t.Estado == EstadoTarea.EnProceso))
+            await context.Incidentes
+                .Where(i => i.Id == incidenteId)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(i => i.Estado, estadoNuevo)
                     .SetProperty(i => i.CantidadFirmas, firmas)
                     .SetProperty(i => i.EncargadoId, encargadoId));
-            if (actualizados == 0)
-                return CambioConcurrente();
 
             var detalle = !aprobar ? "Se rechazó el incidente."
                 : firmas > 0 ? $"Se aprobó el incidente y se otorgaron {firmas} firma(s)."
@@ -327,11 +339,9 @@ namespace FireForce.Core.Services.Incidentes
                 return invalido;
 
             await using var context = await _fabrica.CreateDbContextAsync();
+            await using var transaccion = await context.Database.BeginTransactionAsync();
 
-            var estado = await context.Incidentes
-                .Where(i => i.Id == incidenteId)
-                .Select(i => (EstadoIncidente?)i.Estado)
-                .FirstOrDefaultAsync();
+            var estado = await BloquearIncidenteAsync(context, incidenteId);
             if (estado is null)
                 return NoEncontrado();
             if (EstaResuelto(estado.Value))
@@ -347,8 +357,9 @@ namespace FireForce.Core.Services.Incidentes
                     "La dependencia elegida ya no existe.", nameof(DatosDeDerivacion.DependenciaDestinoId));
 
             // Deriva quien tiene el asunto: el encargado del incidente o, en una cadena de
-            // derivaciones, el encargado de la tarea que se deriva.
+            // derivaciones, el encargado actual de la dependencia que tiene la tarea.
             int autorId;
+            var derivaElIncidente = datos.TareaPadreId is null;
             if (datos.TareaPadreId is int tareaPadreId)
             {
                 var encargadoDeLaTarea = await context.Tareas
@@ -365,20 +376,29 @@ namespace FireForce.Core.Services.Incidentes
             }
             else
             {
-                autorId = await EncargadoVigenteDelIncidenteAsync(context, incidenteId);
+                autorId = await ConsultarCabeceras(context.Incidentes.AsNoTracking().Where(i => i.Id == incidenteId))
+                    .Select(c => c.EncargadoVigente)
+                    .FirstAsync();
                 if (await ExigirEncargadoAsync(autorId, "derivar el incidente") is { } sinPermiso)
                     return sinPermiso;
             }
 
-            // Derivar pasa el incidente a "en proceso". La actualización solo vale si sigue sin
-            // resolver: así una aprobación simultánea no deja una tarea abierta en un incidente cerrado.
-            await using var transaccion = await context.Database.BeginTransactionAsync();
-            var actualizados = await context.Incidentes
-                .Where(i => i.Id == incidenteId
-                    && (i.Estado == EstadoIncidente.Pendiente || i.Estado == EstadoIncidente.EnProceso))
-                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Estado, EstadoIncidente.EnProceso));
-            if (actualizados == 0)
-                return CambioConcurrente();
+            // Derivar pasa el incidente a "en proceso". Si deriva el encargado del incidente, el
+            // incidente queda a su nombre: es el último que lo gestionó.
+            if (derivaElIncidente)
+            {
+                await context.Incidentes
+                    .Where(i => i.Id == incidenteId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(i => i.Estado, EstadoIncidente.EnProceso)
+                        .SetProperty(i => i.EncargadoId, autorId));
+            }
+            else if (estado == EstadoIncidente.Pendiente)
+            {
+                await context.Incidentes
+                    .Where(i => i.Id == incidenteId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Estado, EstadoIncidente.EnProceso));
+            }
 
             var tarea = new Tarea
             {
@@ -413,20 +433,29 @@ namespace FireForce.Core.Services.Incidentes
 
             await using var context = await _fabrica.CreateDbContextAsync();
 
+            var incidenteId = await context.Tareas
+                .Where(t => t.Id == tareaId)
+                .Select(t => (int?)t.IncidenteId)
+                .FirstOrDefaultAsync();
+            if (incidenteId is null)
+                return TareaNoEncontrada();
+
+            await using var transaccion = await context.Database.BeginTransactionAsync();
+
+            // Primero el incidente y después la tarea, en el mismo orden que aprobar y derivar.
+            var estadoDelIncidente = await BloquearIncidenteAsync(context, incidenteId.Value);
+            if (estadoDelIncidente is null)
+                return TareaNoEncontrada();
+            if (EstaResuelto(estadoDelIncidente.Value))
+                return YaResuelto(estadoDelIncidente.Value);
+
             var tarea = await context.Tareas
                 .AsNoTracking()
                 .Where(t => t.Id == tareaId)
-                .Select(t => new
-                {
-                    t.Id, t.Nombre, t.Estado, t.IncidenteId,
-                    EstadoDelIncidente = t.Incidente.Estado,
-                    EncargadoActual = t.Dependencia.EncargadoId
-                })
+                .Select(t => new { t.Nombre, t.Estado, EncargadoActual = t.Dependencia.EncargadoId })
                 .FirstOrDefaultAsync();
             if (tarea is null)
-                return Problema.NoEncontrado(CodigosDeIncidentes.TareaNoEncontrada, "No se encontró la tarea.");
-            if (EstaResuelto(tarea.EstadoDelIncidente))
-                return YaResuelto(tarea.EstadoDelIncidente);
+                return TareaNoEncontrada();
 
             if (await ExigirEncargadoAsync(tarea.EncargadoActual, "cambiar el estado de esta tarea") is { } sinPermiso)
                 return sinPermiso;
@@ -434,22 +463,16 @@ namespace FireForce.Core.Services.Incidentes
             if (tarea.Estado == datos.Estado)
                 return Resultado.Ok();
 
-            // El cambio vale solo si el incidente sigue sin resolver; la tarea queda a nombre del
-            // encargado que la gestionó.
-            await using var transaccion = await context.Database.BeginTransactionAsync();
-            var actualizadas = await context.Tareas
-                .Where(t => t.Id == tareaId
-                    && t.Estado == tarea.Estado
-                    && (t.Incidente.Estado == EstadoIncidente.Pendiente || t.Incidente.Estado == EstadoIncidente.EnProceso))
+            // La tarea queda a nombre del encargado que la gestionó.
+            await context.Tareas
+                .Where(t => t.Id == tareaId)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(t => t.Estado, datos.Estado)
                     .SetProperty(t => t.EncargadoId, tarea.EncargadoActual));
-            if (actualizadas == 0)
-                return CambioConcurrente();
 
             context.MovimientosIncidente.Add(new MovimientoIncidente
             {
-                IncidenteId = tarea.IncidenteId,
+                IncidenteId = incidenteId.Value,
                 Tipo = TipoMovimiento.CambioDeEstado,
                 AutorId = tarea.EncargadoActual,
                 Descripcion = Combinar(
@@ -529,10 +552,18 @@ namespace FireForce.Core.Services.Incidentes
                     CantidadTareas = x.CantidadTareas
                 });
 
-        private static async Task<int> EncargadoVigenteDelIncidenteAsync(BomberosDbContext context, int incidenteId) =>
-            await ConsultarCabeceras(context.Incidentes.AsNoTracking().Where(i => i.Id == incidenteId))
-                .Select(c => c.EncargadoVigente)
-                .FirstAsync();
+        /// <summary>
+        /// Bloquea la fila del incidente hasta el fin de la transacción y devuelve su estado, o
+        /// <c>null</c> si no existe. Aprobar, rechazar, derivar y cambiar una tarea la bloquean
+        /// primero, así se hacen de a una por incidente y lo que comprueban no cambia antes de guardar.
+        /// </summary>
+        private static async Task<EstadoIncidente?> BloquearIncidenteAsync(BomberosDbContext context, int incidenteId)
+        {
+            var estado = await context.Database
+                .SqlQuery<string>($"SELECT Estado AS Value FROM Incidentes WHERE Id = {incidenteId} FOR UPDATE")
+                .ToListAsync();
+            return estado.Count == 0 ? null : Enum.Parse<EstadoIncidente>(estado[0]);
+        }
 
         /// <summary>
         /// <c>null</c> si quien tiene la sesión es el encargado indicado; si no, el problema que
@@ -572,6 +603,9 @@ namespace FireForce.Core.Services.Incidentes
         private static string Combinar(string detalle, string? observaciones) =>
             string.IsNullOrWhiteSpace(observaciones) ? detalle : $"{detalle} {observaciones.Trim()}";
 
+        private static Problema TareaNoEncontrada() =>
+            Problema.NoEncontrado(CodigosDeIncidentes.TareaNoEncontrada, "No se encontró la tarea.");
+
         private static Problema NoEncontrado() =>
             Problema.NoEncontrado(CodigosDeIncidentes.NoEncontrado, "No se encontró el incidente.");
 
@@ -584,9 +618,5 @@ namespace FireForce.Core.Services.Incidentes
                 cantidad == 1
                     ? "El incidente tiene una tarea abierta: se resuelve cuando su encargado la cierre."
                     : $"El incidente tiene {cantidad} tareas abiertas: se resuelve cuando sus encargados las cierren.");
-
-        private static Problema CambioConcurrente() =>
-            Problema.Conflicto(CodigosDeIncidentes.CambioConcurrente,
-                "El incidente cambió mientras tanto. Volvé a abrirlo para ver cómo quedó.");
     }
 }
