@@ -53,10 +53,17 @@ function Get-CadenaDeConexion {
     return $linea.Substring('ConnectionString = '.Length)
 }
 
+# Separa la cadena en claves y valores. Un valor entre comillas que contiene ';' no se admite.
 function Get-PartesDeCadena([string]$Cadena) {
     $partes = @{}
     foreach ($p in $Cadena.Split(';')) {
-        if ($p -match '^\s*([^=]+?)\s*=(.*)$') { $partes[$Matches[1].ToLowerInvariant()] = $Matches[2] }
+        if ($p -match '^\s*([^=]+?)\s*=\s*(.*?)\s*$') {
+            $valor = $Matches[2]
+            if ($valor.Length -ge 2 -and ($valor[0] -eq '"' -or $valor[0] -eq "'") -and $valor[-1] -eq $valor[0]) {
+                $valor = $valor.Substring(1, $valor.Length - 2)
+            }
+            $partes[$Matches[1].ToLowerInvariant()] = $valor
+        }
     }
     $buscar = { param($claves) foreach ($c in $claves) { if ($partes.ContainsKey($c)) { return $partes[$c] } } }
     return @{
@@ -71,6 +78,20 @@ function Set-BaseEnCadena([string]$Cadena, [string]$Base) {
     $patron = '(?i)(^|;)\s*(database|initial catalog)\s*=[^;]*'
     if ($Cadena -match $patron) { return [regex]::Replace($Cadena, $patron, "`$1Database=$Base") }
     return $Cadena.TrimEnd(';') + ";Database=$Base"
+}
+
+# Ejecuta la acción con esas variables de entorno y deja las anteriores al terminar, aunque falle:
+# la cadena de conexión tiene la contraseña y no tiene que quedar en la terminal de quien llama.
+function Invoke-ConEntorno([hashtable]$Variables, [scriptblock]$Accion) {
+    $anteriores = @{}
+    foreach ($nombre in $Variables.Keys) {
+        $anteriores[$nombre] = [Environment]::GetEnvironmentVariable($nombre, 'Process')
+        [Environment]::SetEnvironmentVariable($nombre, $Variables[$nombre], 'Process')
+    }
+    try { & $Accion }
+    finally {
+        foreach ($nombre in $anteriores.Keys) { [Environment]::SetEnvironmentVariable($nombre, $anteriores[$nombre], 'Process') }
+    }
 }
 
 function Get-Herramienta([string[]]$Nombres) {
@@ -99,13 +120,11 @@ function Invoke-Sql([string]$Sql, [string]$Base) {
     $mysql = Get-Herramienta @('mariadb', 'mysql')
     $argumentos = (Get-ArgumentosDeConexion $partes) + @('--default-character-set=utf8mb4', '-N', '-B')
     if ($Base) { $argumentos += $Base }
-    $env:MYSQL_PWD = $partes.Clave
-    try {
+    Invoke-ConEntorno @{ MYSQL_PWD = $partes.Clave } {
         $salida = & $mysql @argumentos -e $Sql
         if ($LASTEXITCODE -ne 0) { throw "Falló la consulta (código $LASTEXITCODE)." }
-        return $salida
+        $salida
     }
-    finally { Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue }
 }
 
 function Test-Base([string]$Base) {
@@ -115,19 +134,29 @@ function Test-Base([string]$Base) {
 
 function Get-BaseDeSesion([string]$NombreDeSesion) {
     if (-not $NombreDeSesion) { throw 'Falta el nombre de la sesión.' }
-    if ($NombreDeSesion -notmatch '^[a-z0-9_]{1,40}$') {
-        throw 'El nombre de la sesión lleva solo minúsculas, números y guion bajo (por ejemplo, partes).'
+    # Sin mayúsculas ni guion bajo: el nombre también es un subdominio de localhost.
+    if ($NombreDeSesion -cnotmatch '^[a-z0-9]{1,40}\z') {
+        throw 'El nombre de la sesión lleva solo minúsculas y números (por ejemplo, partes).'
     }
     return "${BaseDeTrabajo}_$NombreDeSesion"
 }
 
 function Get-ArchivoTemporal([string]$Prefijo) {
-    # Los volcados tienen datos personales: van a la carpeta temporal del usuario y se borran al terminar.
-    return Join-Path ([IO.Path]::GetTempPath()) "$Prefijo-$PID-$([Guid]::NewGuid().ToString('N')).sql"
+    # Los volcados tienen datos personales: van a la carpeta temporal del usuario y se borran al
+    # terminar. Si el proceso se corta de golpe, quedan como sesion-*.sql en esa carpeta.
+    return Join-Path ([IO.Path]::GetTempPath()) "sesion-$Prefijo-$PID-$([Guid]::NewGuid().ToString('N')).sql"
 }
 
-function Import-Volcado([string]$Ruta, [string]$Base) {
-    Invoke-Sql "SET NAMES utf8mb4; source $($Ruta.Replace('\', '/'));" $Base | Out-Null
+# Crea la base e importa el volcado. Si algo falla, borra la base a medio cargar.
+function New-BaseDesdeVolcado([string]$Ruta, [string]$Base) {
+    Invoke-Sql "CREATE DATABASE ``$Base`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+    try {
+        Invoke-Sql "SET NAMES utf8mb4; source $($Ruta.Replace('\', '/'));" $Base | Out-Null
+    }
+    catch {
+        Invoke-Sql "DROP DATABASE IF EXISTS ``$Base``;" | Out-Null
+        throw
+    }
 }
 
 switch ($Comando) {
@@ -138,27 +167,24 @@ switch ($Comando) {
     'crear' {
         $base = Get-BaseDeSesion $Nombre
         if (-not (Test-Base $BaseDeTrabajo)) { throw "No existe la base de trabajo $BaseDeTrabajo. Creala con: sesion.ps1 restaurar -Archivo <dump.sql>" }
-        if (Test-Base $base) {
-            if (-not $Reemplazar) { throw "Ya existe $base. Para empezar de nuevo, agregá -Reemplazar." }
-            Invoke-Sql "DROP DATABASE ``$base``;"
-        }
+        $existe = Test-Base $base
+        if ($existe -and -not $Reemplazar) { throw "Ya existe $base. Para empezar de nuevo, agregá -Reemplazar." }
+
         $partes = Get-PartesDeCadena (Get-CadenaDeConexion)
         $dump = Get-Herramienta @('mariadb-dump', 'mysqldump')
         $temporal = Get-ArchivoTemporal "copia-$base"
         Write-Host "Copiando $BaseDeTrabajo en $base..."
-        $env:MYSQL_PWD = $partes.Clave
         try {
-            $argumentos = (Get-ArgumentosDeConexion $partes) + @('--single-transaction', '--routines', '--triggers', '--default-character-set=utf8mb4', "--result-file=$temporal", $BaseDeTrabajo)
-            & $dump @argumentos
-            if ($LASTEXITCODE -ne 0) { throw "Falló el volcado de $BaseDeTrabajo (código $LASTEXITCODE)." }
-            Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
-            Invoke-Sql "CREATE DATABASE ``$base`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-            Import-Volcado $temporal $base
+            # Primero el volcado: si falla, la copia anterior sigue intacta.
+            $argumentos = (Get-ArgumentosDeConexion $partes) + @('--single-transaction', '--routines', '--triggers', '--hex-blob', '--default-character-set=utf8mb4', "--result-file=$temporal", $BaseDeTrabajo)
+            Invoke-ConEntorno @{ MYSQL_PWD = $partes.Clave } {
+                & $dump @argumentos
+                if ($LASTEXITCODE -ne 0) { throw "Falló el volcado de $BaseDeTrabajo (código $LASTEXITCODE)." }
+            }
+            if ($existe) { Invoke-Sql "DROP DATABASE ``$base``;" }
+            New-BaseDesdeVolcado $temporal $base
         }
-        finally {
-            Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
-            Remove-Item $temporal -ErrorAction SilentlyContinue
-        }
+        finally { Remove-Item $temporal -ErrorAction SilentlyContinue }
         Write-Host "Lista: $base"
     }
 
@@ -170,23 +196,22 @@ switch ($Comando) {
     }
 
     'restaurar' {
-        if (-not $Archivo -or -not (Test-Path $Archivo)) { throw 'Indicá el dump con -Archivo <ruta>.' }
-        if (Test-Base $BaseDeTrabajo) {
-            if (-not $Reemplazar) { throw "Ya existe $BaseDeTrabajo. Para reemplazarla, agregá -Reemplazar." }
-            Invoke-Sql "DROP DATABASE ``$BaseDeTrabajo``;"
-        }
-        # Los dumps de producción usan utf8mb4_0900_ai_ci, que MariaDB 10.11 no conoce.
+        if (-not $Archivo -or -not (Test-Path $Archivo -PathType Leaf)) { throw 'Indicá el archivo del dump con -Archivo <ruta>.' }
+        $existe = Test-Base $BaseDeTrabajo
+        if ($existe -and -not $Reemplazar) { throw "Ya existe $BaseDeTrabajo. Para reemplazarla, agregá -Reemplazar." }
+
         $temporal = Get-ArchivoTemporal "restaurar-$BaseDeTrabajo"
         try {
-            $lector = [IO.StreamReader]::new((Resolve-Path $Archivo).Path, [Text.UTF8Encoding]::new($false))
-            $escritor = [IO.StreamWriter]::new($temporal, $false, [Text.UTF8Encoding]::new($false))
-            try {
-                while ($null -ne ($linea = $lector.ReadLine())) { $escritor.WriteLine($linea.Replace('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_ci')) }
-            }
-            finally { $lector.Dispose(); $escritor.Dispose() }
-            Invoke-Sql "CREATE DATABASE ``$BaseDeTrabajo`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+            # Los dumps de producción usan utf8mb4_0900_ai_ci, que MariaDB 10.11 no conoce. Se
+            # lee y se escribe en Latin-1, que conserva cada byte tal cual: los binarios de las
+            # imágenes pueden venir crudos y otra codificación los corrompe.
+            $bytes = [Text.Encoding]::GetEncoding(28591)
+            $texto = [IO.File]::ReadAllText((Resolve-Path $Archivo).Path, $bytes)
+            [IO.File]::WriteAllText($temporal, $texto.Replace('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_ci'), $bytes)
+            $texto = $null
+            if ($existe) { Invoke-Sql "DROP DATABASE ``$BaseDeTrabajo``;" }
             Write-Host "Restaurando $Archivo en $BaseDeTrabajo..."
-            Import-Volcado $temporal $BaseDeTrabajo
+            New-BaseDesdeVolcado $temporal $BaseDeTrabajo
         }
         finally { Remove-Item $temporal -ErrorAction SilentlyContinue }
         Write-Host "Lista: $BaseDeTrabajo. La app le aplica las migraciones pendientes al arrancar."
@@ -199,22 +224,28 @@ switch ($Comando) {
         $ocupado = Get-NetTCPConnection -State Listen -LocalPort $Puerto -ErrorAction SilentlyContinue
         if ($ocupado) { throw "El puerto $Puerto ya está en uso (proceso $($ocupado[0].OwningProcess)). Elegí otro; no detengas un servidor que no levantaste vos." }
 
-        $env:ConnectionString = Set-BaseEnCadena (Get-CadenaDeConexion) $base
-        $env:ASPNETCORE_ENVIRONMENT = 'Development'
-        $env:ASPNETCORE_URLS = "http://localhost:$Puerto"
+        $entorno = @{
+            ConnectionString       = Set-BaseEnCadena (Get-CadenaDeConexion) $base
+            ASPNETCORE_ENVIRONMENT = 'Development'
+            ASPNETCORE_URLS        = "http://localhost:$Puerto"
+        }
         Write-Host "Levantando $Raiz contra $base en http://$Nombre.localhost:$Puerto"
-        dotnet run --project $ProyectoHost --no-launch-profile
+        Invoke-ConEntorno $entorno { dotnet run --project $ProyectoHost --no-launch-profile }
     }
 
     'pendientes' {
         $base = Get-BaseDeSesion $Nombre
         if (-not (Test-Base $base)) { throw "No existe $base. Creala con: sesion.ps1 crear $Nombre" }
-        $env:ConnectionString = Set-BaseEnCadena (Get-CadenaDeConexion) $base
-        $env:ASPNETCORE_ENVIRONMENT = 'Development'
+        $entorno = @{
+            ConnectionString       = Set-BaseEnCadena (Get-CadenaDeConexion) $base
+            ASPNETCORE_ENVIRONMENT = 'Development'
+        }
         Push-Location $Raiz
         try {
-            dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core
-            if ($LASTEXITCODE -ne 0) { throw "El modelo tiene cambios sin migración, o el comando falló (código $LASTEXITCODE)." }
+            Invoke-ConEntorno $entorno {
+                dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core
+                if ($LASTEXITCODE -ne 0) { throw "El modelo tiene cambios sin migración, o el comando falló (código $LASTEXITCODE)." }
+            }
         }
         finally { Pop-Location }
     }
