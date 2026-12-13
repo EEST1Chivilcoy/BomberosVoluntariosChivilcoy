@@ -1,0 +1,178 @@
+@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Licencias
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject ILicenciaService LicenciaService
+@inject IMessageService Mensajes
+@inject ILogger<RechazarLicencia> Logger
+
+@* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
+
+@* Rechazo de una licencia pendiente, con su motivo. Va fuera del desplegable de pendientes: dentro
+   de él, el desplegable quedaba por encima del modal y tapaba sus botones. *@
+<Modal Visible="Visible"
+       VisibleChanged="CambiarVisibilidadAsync"
+       Closable="!procesando"
+       MaskClosable="!procesando"
+       Keyboard="!procesando"
+       Title="❌ Rechazar Licencia"
+       Width="@("90%")"
+       Style="max-width: 900px;"
+       Footer="null"
+       DestroyOnClose
+       Centered
+       WrapClassName="modal-abm modal-rechazo modal-rechazar-licencia">
+    <div class="modal-rechazo-content">
+        @if (Licencia is { } licencia)
+        {
+            <div class="rechazo-info-card">
+                <div class="rechazo-info-title">
+                    📋 Información de la Licencia a Rechazar
+                </div>
+
+                <Row Gutter="12">
+                    <AntDesign.Col Xs="24" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">👤 Bombero</span>
+                            <div class="rechazo-info-value">@licencia.ApellidoYNombre</div>
+                        </div>
+                    </AntDesign.Col>
+
+                    <AntDesign.Col Xs="12" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">📋 Legajo</span>
+                            <div class="rechazo-info-value">@licencia.NumeroLegajo</div>
+                        </div>
+                    </AntDesign.Col>
+
+                    <AntDesign.Col Xs="24" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">🏷️ Tipo</span>
+                            <div class="rechazo-info-value">@licencia.TipoParaMostrar</div>
+                        </div>
+                    </AntDesign.Col>
+
+                    <AntDesign.Col Xs="12" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">⏱️ Duración</span>
+                            <div class="rechazo-info-value">@licencia.Dias días</div>
+                        </div>
+                    </AntDesign.Col>
+
+                    <AntDesign.Col Xs="12" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">📅 Desde</span>
+                            <div class="rechazo-info-value">@licencia.Desde.ToString("dd/MM/yyyy")</div>
+                        </div>
+                    </AntDesign.Col>
+
+                    <AntDesign.Col Xs="12" Sm="12" Md="8">
+                        <div class="rechazo-info-item">
+                            <span class="rechazo-info-label">📅 Hasta</span>
+                            <div class="rechazo-info-value">@licencia.Hasta.ToString("dd/MM/yyyy")</div>
+                        </div>
+                    </AntDesign.Col>
+                </Row>
+            </div>
+
+            <Form Model="rechazo"
+                  Layout="FormLayout.Vertical"
+                  ValidateOnChange
+                  OnFinish="RechazarAsync"
+                  Loading="procesando">
+                <ErroresDelServicio Problema="@problema" />
+                <FormItem Label="📝 Motivo del rechazo" Class="reason-form-item">
+                    <TextArea @bind-Value="context.Motivo"
+                              Placeholder="Ingresá el motivo detallado por el cual se rechaza esta licencia..."
+                              Rows="4"
+                              ShowCount
+                              MaxLength="DatosDeLicencia.LargoMaximoDescripcion"
+                              Class="reason-textarea" />
+                </FormItem>
+                <div style="margin-top: -8px; margin-bottom: 16px; color: #666; font-size: 0.9rem;">
+                    💡 Proporcioná una explicación clara y detallada para que el bombero comprenda la razón del rechazo.
+                </div>
+
+                <Row Gutter="12" Class="button-row-right">
+                    <div class="button-container-right">
+                        <Button Class="btn-confirm-reject"
+                                HtmlType="submit"
+                                Loading="procesando">
+                            ✅ Confirmar Rechazo
+                        </Button>
+
+                        <Button Class="btn-cancel-reject"
+                                Disabled="procesando"
+                                OnClick="CerrarAsync">
+                            ↩️ Cancelar
+                        </Button>
+                    </div>
+                </Row>
+            </Form>
+        }
+    </div>
+</Modal>
+
+@code {
+    /// <summary>La licencia pendiente que se va a rechazar.</summary>
+    [Parameter] public LicenciaParaLista? Licencia { get; set; }
+
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>Se invoca cuando la licencia se rechazó, o cuando la lista quedó vieja.</summary>
+    [Parameter, EditorRequired] public EventCallback OnCambio { get; set; }
+
+    private DatosDeRechazoDeLicencia rechazo = new();
+    private Problema? problema;
+    private bool procesando;
+    private bool estabaVisible;
+
+    protected override void OnParametersSet()
+    {
+        // Cada vez que se abre, el formulario arranca vacío.
+        if (Visible && !estabaVisible)
+        {
+            rechazo = new();
+            problema = null;
+        }
+        estabaVisible = Visible;
+    }
+
+    private Task CerrarAsync() => CambiarVisibilidadAsync(false);
+
+    // Mientras se guarda, el modal no se cierra: la respuesta podría caer sobre otra licencia.
+    private Task CambiarVisibilidadAsync(bool visible) =>
+        procesando && !visible ? Task.CompletedTask : VisibleChanged.InvokeAsync(visible);
+
+    private async Task RechazarAsync(EditContext _)
+    {
+        if (procesando || Licencia is not { } licencia)
+            return;
+
+        procesando = true;
+        try
+        {
+            var resultado = await LicenciaService.RechazarAsync(licencia.Id, rechazo);
+            problema = resultado.Problema;
+            Mensajes.Mostrar(resultado, $"Se rechazó la licencia de {licencia.ApellidoYNombre}.");
+            // Se recarga también si otra persona la resolvió mientras tanto o si ya no existe.
+            if (resultado.Exitoso || resultado.Problema?.Codigo is CodigosDeLicencias.YaResuelta or CodigosDeLicencias.NoEncontrada)
+            {
+                procesando = false;
+                await CerrarAsync();
+                await OnCambio.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo rechazar la licencia");
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+}

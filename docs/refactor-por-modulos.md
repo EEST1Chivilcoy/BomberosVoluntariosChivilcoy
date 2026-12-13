@@ -222,6 +222,11 @@ Reglas de negocio sin definir. Una sesión de módulo no las inventa: aplica lo 
 - **Incidentes:** ¿el encargado puede aprobar un incidente que reportó él mismo y otorgarse firmas? Mientras tanto, el servicio lo permite.
 - **Incidentes:** si un móvil se queda sin encargado, ¿quién resuelve sus incidentes pendientes? Mientras tanto, conserva la autoridad el encargado que tenía el incidente.
 - **Legajo:** ¿qué tiene que mostrar la pantalla?
+- **Licencias:** ¿hay que adjuntar un certificado médico a una licencia por razones de salud, y es obligatorio? El formulario mostraba un adjunto que no guardaba nada y se quitó. Mientras tanto, no se adjunta nada.
+- **Licencias:** ¿una licencia pendiente que no se aprobó antes de su primer día se rechaza sola, y con qué motivo? Mientras tanto, se rechaza sin motivo, como hacía el servicio anterior.
+- **Licencias:** ¿un bombero puede tener dos licencias que se superponen? Mientras tanto, no se controla.
+- **Licencias:** ¿qué bomberos pueden pedir licencia según su estado (de baja, en reserva, fallecido)? Mientras tanto, el formulario muestra a todos.
+- **Licencias:** ¿hay una duración máxima por tipo de licencia? Mientras tanto, no se controla.
 
 ### 6.2 Fuera de este plan
 
