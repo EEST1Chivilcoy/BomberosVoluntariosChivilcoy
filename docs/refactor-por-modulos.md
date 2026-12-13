@@ -87,7 +87,7 @@ Una sola sesión, después del cierre, en serie, cada cambio con su migración y
 | Depósito | 1.025 | **EF directo** en dos pantallas; regla de stock duplicada | Scoped, incompleto | No | Parcial | **Hecho** (tanda 2) |
 | Equipos autónomos | 1.213 | Reglas duplicadas en pantalla y servicio | Scoped, dos servicios; uno inyecta otros cuatro | Mínima | Sí | **Hecho** (tanda 3) |
 | Licencias | 1.074 | Reglas de fechas y de bombero en `@code` | Scoped | No | Parcial | **Hecho** (tanda 2) |
-| Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | Mediano |
+| Personal (listas) y sitio público | 1.353 | Filtro, orden y agrupación en `@code` | Scoped, tres servicios | No | Sí | **Hecho** (tanda 3) |
 | Socios ABM | 2.235 | Arma entidades; ViewModels en tres copias dentro de los `.razor` | Scoped | Sobre la entidad | Sí | **Hecho** (tanda 3) |
 | Pagos | 1.063 | Filtros en el cliente; mapper duplicado | Scoped | Sobre la entidad | Parcial | **Hecho** (tanda 3) |
 | Imprimibles de socios | 2.046 | Reglas de bonos y zonas repetidas en tres páginas | Usan `ISocioService` | — | HTML propio (documentos de impresión) | **Hecho** (tanda 3) |
@@ -173,6 +173,7 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 | 3 | Vehículos | `vehiculos` | 5222 |
 | 3 | Equipos autónomos | `equipos` | 5223 |
 | 3 | Personal y sitio público | `personal` | 5224 |
+| 3 | Cierre de la tanda 3 | `tanda3` | 5220 |
 | 4 | Salidas | `salidas` | 5231 |
 | 5 | Cierre | `cierre` | 5241 |
 | 6 | Esquema | `esquema` | 5251 |
@@ -223,8 +224,6 @@ Ya conocidos, anotados el 13 de agosto y sin corregir: el subtipo Rescate de per
 **Corregidos en Personal y sitio público (tanda 3):** buscar por legajo o por documento encuentra a la persona. La página pública Cuerpo activo dejó de cortar la conexión al abrirse: con los 77 bomberos de la copia de producción, el estado que la página manda del primer render al circuito pasaba los 32 KB que admite un mensaje del circuito, y las pestañas Reserva, Comisión directiva y Aspirantes no respondían.
 
 **Corregidos en Socios (tanda 3):** registrar un pago en Cobranza fallaba siempre (salía sin cobrador); ahora el pago es de la ficha de cobrador de quien tiene la sesión, y las observaciones se guardan. La grilla de Pagos muestra el estado y el tipo en español (`EstadoPago` y `TipoPagoSocio` no tenían `Display`). Los imprimibles ya no muestran un documento vacío sin aviso si falla la carga. Editar un socio muestra la dirección guardada, que antes se veía vacía, y la tabla de pagos pendientes pagina cuando hay más de cinco: antes escondía el paginador y no se llegaba a los demás. El cálculo del saldo se movió sin cambios: el de los 1100 socios de la copia de trabajo dio igual antes y después. Para la revisión del saldo: el primer movimiento de cuota y de estado de un alta usa la hora local (`DateTime.Now`) y los siguientes, UTC (`DateTime.UtcNow`), como antes; de los dos métodos con el signo opuesto de la fila de Socios, el de `ObtenerResumenSaldoAsync` no tenía llamadores y se borró (sección 5).
-
-`ListaDeSocios.razor`, `RegistrarPago.razor` y `CobranzaViewModel.cs` están en Windows-1252. Hay que convertirlos a UTF-8 antes de editarlos.
 
 ### 6.1 Preguntas para el PO
 
