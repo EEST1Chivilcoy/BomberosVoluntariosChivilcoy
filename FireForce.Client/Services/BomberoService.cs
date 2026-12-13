@@ -27,9 +27,7 @@ namespace FireForce.Client.Services
         /// </summary>
         Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync();
         Task<bool> BorrarBombero(Bombero bombero);
-        Task<Sancion> SancionarBombero(Sancion sancion);
         Task<bool> CambiarEstado(int id, EstadoBombero estado);
-        Task<AscensoBombero> AscenderBombero(AscensoBombero ascenso);
         Task<List<Bombero>> ObtenerTodosLosBomberosAsync(
             bool ConImagenes = false,
             bool ConTodasLasDemasRelaciones = false,
@@ -119,37 +117,6 @@ namespace FireForce.Client.Services
                 Console.WriteLine($"ERROR: Ocurrió un error inesperado. {ex.Message}");
                 return false;
             }
-        }
-
-        public async Task<Sancion> SancionarBombero(Sancion sancion)
-        {
-            Bombero? BomberoSancionado = await _context.Bomberos.Where(b => b.NumeroLegajo == sancion.PersonalSancionado.NumeroLegajo).SingleOrDefaultAsync();
-
-            if (BomberoSancionado == null)
-            {
-                throw new InvalidOperationException("No se pudieron encontrar los bomberos.");
-            }
-
-            sancion.PersonalSancionado = BomberoSancionado;
-
-            _context.Sanciones.Add(sancion);
-            await _context.SaveChangesAsync();
-            return sancion;
-        }
-
-        public async Task<AscensoBombero> AscenderBombero(AscensoBombero ascenso)
-        {
-            Bombero? BomberoAfectado = await _context.Bomberos.Where(b => b.NumeroLegajo == ascenso.PersonalAfectado.NumeroLegajo).SingleOrDefaultAsync();
-
-            if (BomberoAfectado == null)
-            {
-                throw new InvalidOperationException("No se pudo encontrar el BomberoAfectado.");
-            }
-            BomberoAfectado.Grado = ascenso.GradoAscenso;
-            ascenso.PersonalAfectado = BomberoAfectado;
-            _context.AscensoBomberos.Add(ascenso);
-            await _context.SaveChangesAsync();
-            return ascenso;
         }
 
         public async Task<List<BomberoPublico>> ObtenerBomberosParaSitioPublicoAsync()

@@ -258,8 +258,12 @@ namespace FireForce.Core.Services.Cuentas
                 if (EstaEnActividad(datos.Estado!.Value) && fichas.OfType<ComisionDirectiva>().Any(c => c.Estado == EstadoComisionDirectiva.Activo))
                     return BomberoActivoEnComision;
 
+                // El grado no se edita acá: la ficha nace con el más bajo y después cambia solo
+                // con un ascenso, que queda registrado.
+                if (ficha.FichaId == 0)
+                    ficha.Grado = EscalafonJerarquico.Aspirante;
+
                 ficha.NumeroLegajo = datos.NumeroLegajo!.Value;
-                ficha.Grado = datos.Grado!.Value;
                 ficha.Dotacion = datos.Dotacion!.Value;
                 ficha.Estado = datos.Estado.Value;
                 ficha.FechaAceptacion = datos.FechaAceptacion;
