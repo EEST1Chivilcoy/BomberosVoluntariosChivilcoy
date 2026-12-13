@@ -19,8 +19,8 @@ namespace FireForce.Client.Services
         /// <c>null</c>.
         /// </summary>
         /// <remarks>
-        /// El criterio es el de <c>ObtenerBomberosParaSitioPublicoAsync</c> y
-        /// <c>ObtenerComisionParaSitioPublicoAsync</c>: si cambia ahí, tiene que cambiar acá.
+        /// El criterio es el de <c>ISitioPublicoService.ObtenerPersonalAsync</c>: si cambia ahí,
+        /// tiene que cambiar acá.
         /// </remarks>
         Task<ImagenResultado?> ObtenerFotoDelSitioPublicoAsync(int id);
 

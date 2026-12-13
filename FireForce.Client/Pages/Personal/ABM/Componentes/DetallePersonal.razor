@@ -1,75 +1,39 @@
-﻿@using FireForce.Shared.ViewModels.Personal
-@using Microsoft.AspNetCore.Components.Forms
-@using Microsoft.AspNetCore.Components
-@using System.ComponentModel.DataAnnotations
-@using System.Text.Json
-@using FireForce.Client.Data.Mappers
-@using System.ComponentModel
-@using FireForce.Data.Models.Fichas
-@using FireForce.Data.Models.Fichas.Componentes
-@using FireForce.Data.Models.Imagenes
-@using FireForce.Client.Data.ViewModels.Personal
-@using FireForce.Shared.Enums.Personal.ComisionDirectiva
-@using FireForce.Shared.Enums.Socios
-@using FireForce.Shared.Enums.Personal.Cobrador
+﻿@using FireForce.Shared.DTOs.Personal
 @using FireForce.Shared.Enums.Discriminadores
-@using AntDesign
-
-@*Servicios Utilizados*@
-@using FireForce.Client.Services
-@inject IMessageService message
-@inject NavigationManager navigationManager
-
-@inject IBomberoService BomberoService
-@inject IComisionDirectivaService ComisionDirectivaService
-@inject ICobradorService CobradorService
-
-@implements IDisposable
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
+@inject IPersonalService PersonalService
+@inject IMessageService Mensajes
+@inject ILogger<DetallePersonal> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
 <div class="abm-page abm-page--personal-form">
 	<div class="page-title">
-		@if (Tipo == TipoFicha.Bombero || Tipo == TipoFicha.ComisionDirectiva)
-		{
-			<div>
-				<Icon Type="info-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
-				<span>@(Tipo == TipoFicha.ComisionDirectiva ? "Detalles Comisión Directiva" : "Detalles Bombero")</span>
-			</div>
-		}
-		else if (Tipo == TipoFicha.Cobrador)
-		{
-			<div>
-				<Icon Type="info-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
-				<span>Detalles Cobrador</span>
-			</div>
-		}
-		else
-		{
-			<div>
-				<Icon Type="close-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
-				<span>ERROR</span>
-			</div>
-		}
+		<div>
+			<Icon Type="info-circle" Theme="IconThemeType.Outline" Class="page-title-icon" />
+			<span>@Titulo</span>
+		</div>
 	</div>
 
-	@if (personalView != null)
+	@if (cargando)
 	{
-		<Form Model="@personalView"
-			  Layout="FormLayout.Vertical"
-			  Loading="isLoading">
+		<Spin Size="SpinSize.Large" />
+	}
+	else if (ficha is { } f)
+	{
+		<Form Model="f" Layout="FormLayout.Vertical">
 
-			@*Información Personal (Común para todos)*@
-
+			@* Información personal (común a todas las fichas) *@
 			<div class="card">
 				<div class="card-title">Información Personal</div>
 				<AntDesign.Row Gutter="24">
 					<AntDesign.Col Span="6">
 						<div class="profile-photo-container">
 							<div class="photo-preview">
-								@if (!string.IsNullOrWhiteSpace(personalView.UrlImagen))
+								@if (f.ImagenId is int imagenId)
 								{
-									<Avatar Src="@personalView.UrlImagen" Alt="Foto de perfil" Size="@("10rem")" />
+									<Avatar Src="@($"/api/imagenes/{imagenId}")" Alt="Foto de perfil" Size="@("10rem")" />
 								}
 								else
 								{
@@ -82,12 +46,12 @@
 						<AntDesign.Row Gutter="16">
 							<AntDesign.Col Span="12">
 								<FormItem Label="Nombre">
-									<Input @bind-Value="@personalView.Nombre" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.Nombre" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 							<AntDesign.Col Span="12">
 								<FormItem Label="Apellido">
-									<Input @bind-Value="@personalView.Apellido" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.Apellido" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 						</AntDesign.Row>
@@ -95,20 +59,17 @@
 						<AntDesign.Row Gutter="16">
 							<AntDesign.Col Span="8">
 								<FormItem Label="DNI">
-									<Input @bind-Value="@personalView.Documento" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.Documento.ToString()" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 							<AntDesign.Col Span="8">
 								<FormItem Label="Fecha de Nacimiento">
-									<Input Value="@personalView.FechaNacimiento?.ToString("dd/MM/yyyy")"
-										   Placeholder="No disponible"
-										   ReadOnly
-										   Style="width:100%;" />
+									<Input TValue="string" Value="@f.FechaNacimiento?.ToString("dd/MM/yyyy")" Placeholder="No disponible" ReadOnly Style="width:100%;" />
 								</FormItem>
 							</AntDesign.Col>
 							<AntDesign.Col Span="8">
 								<FormItem Label="Lugar de nacimiento">
-									<Input @bind-Value="@personalView.LugarNacimiento" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.LugarNacimiento" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 						</AntDesign.Row>
@@ -116,17 +77,17 @@
 						<AntDesign.Row Gutter="16">
 							<AntDesign.Col Span="12">
 								<FormItem Label="Dirección">
-									<Input @bind-Value="@personalView.Direccion" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.Direccion" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 							<AntDesign.Col Span="6">
 								<FormItem Label="Sexo">
-									<Input Value="@personalView.Sexo.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.SexoParaMostrar" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 							<AntDesign.Col Span="6">
 								<FormItem Label="Grupo Sanguíneo">
-									<Input Value="@personalView.GrupoSanguineo.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+									<Input TValue="string" Value="@f.GrupoSanguineoParaMostrar" Placeholder="No disponible" ReadOnly />
 								</FormItem>
 							</AntDesign.Col>
 						</AntDesign.Row>
@@ -138,28 +99,27 @@
 			<div class="card">
 				<div class="card-title">Información Profesional</div>
 
-				@if (Tipo == TipoFicha.Bombero && personalView is BomberoViweModel bomberoView)
+				@if (f.Bombero is { } bombero)
 				{
-					<!-- Campos específicos para Bombero -->
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="6">
 							<FormItem Label="Número Legajo">
-								<Input @bind-Value="@bomberoView.NumeroLegajo" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@bombero.NumeroLegajo.ToString()" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Dotación">
-								<Input Value="@bomberoView.Dotacion.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@bombero.DotacionParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Jerarquía">
-								<Input Value="@bomberoView.Grado.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@bombero.GradoParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Estado">
-								<Input Value="@bomberoView.Estado.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@bombero.EstadoParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
@@ -167,15 +127,12 @@
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="8">
 							<FormItem Label="Fecha de Aceptación">
-								<Input Value="@bomberoView.FechaAceptacion?.ToString("dd/MM/yyyy")"
-									   Placeholder="No disponible"
-									   ReadOnly
-									   Style="width:100%;" />
+								<Input TValue="string" Value="@f.FechaAceptacion?.ToString("dd/MM/yyyy")" Placeholder="No disponible" ReadOnly Style="width:100%;" />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="8">
 							<FormItem Label="Número IOMA">
-								<Input @bind-Value="@bomberoView.NumeroIoma" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@bombero.NumeroIoma" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
@@ -183,15 +140,12 @@
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="12">
 							<FormItem Label="¿Es chofer?">
-								<Switch @bind-Checked="bomberoView.EsChofer" Disabled></Switch>
-								@if (bomberoView.EsChofer)
+								<Switch Checked="bombero.EsChofer" Disabled></Switch>
+								@if (bombero.EsChofer)
 								{
 									<div class="conditional-field">
 										<FormItem Label="Fecha vencimiento del carnet">
-											<Input Value="@bomberoView.VencimientoRegistro?.ToString("dd/MM/yyyy")"
-												   Placeholder="No disponible"
-												   ReadOnly
-												   Style="width:100%;" />
+											<Input TValue="string" Value="@bombero.VencimientoRegistro?.ToString("dd/MM/yyyy")" Placeholder="No disponible" ReadOnly Style="width:100%;" />
 										</FormItem>
 									</div>
 								}
@@ -199,18 +153,17 @@
 						</AntDesign.Col>
 					</AntDesign.Row>
 				}
-				else if (Tipo == TipoFicha.ComisionDirectiva && personalView is ComisionDirectivaViewModel comisionDirectivaView)
+				else if (f.Comision is { } miembro)
 				{
-					<!-- Campos específicos para Comisión Directiva -->
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="6">
 							<FormItem Label="Jerarquía">
-								<Input Value="@comisionDirectivaView.Grado.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@miembro.GradoParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Estado">
-								<Input Value="@comisionDirectivaView.Estado.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@miembro.EstadoParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
@@ -218,219 +171,133 @@
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="8">
 							<FormItem Label="Fecha de Aceptación">
-								<Input Value="@comisionDirectivaView.FechaAceptacion?.ToString("dd/MM/yyyy")"
-									   Placeholder="No disponible"
-									   ReadOnly
-									   Style="width:100%;" />
+								<Input TValue="string" Value="@f.FechaAceptacion?.ToString("dd/MM/yyyy")" Placeholder="No disponible" ReadOnly Style="width:100%;" />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
 				}
-				else if (Tipo == TipoFicha.Cobrador && personalView is CobradorViewModel cobradorView)
+				else if (f.Cobrador is { } cobrador)
 				{
-					<!-- Campos específicos para Cobrador -->
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="6">
 							<FormItem Label="Estado">
-								<Input Value="@cobradorView.Estado.GetDisplayName()" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@cobrador.EstadoParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Zonas asignadas">
-								<Input Value="@cobradorView.ZonasAsignadasAsString" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@cobrador.ZonasParaMostrar" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="8">
 							<FormItem Label="Fecha de Aceptación">
-								<Input Value="@cobradorView.FechaAceptacion?.ToString("dd/MM/yyyy")"
-									   Placeholder="No disponible"
-									   ReadOnly
-									   Style="width:100%;" />
+								<Input TValue="string" Value="@f.FechaAceptacion?.ToString("dd/MM/yyyy")" Placeholder="No disponible" ReadOnly Style="width:100%;" />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
 				}
 			</div>
 
-			<!-- Información Adicional (Solo para Bomberos) -->
-			@if (Tipo == TipoFicha.Bombero && personalView is BomberoViweModel bomberoViweModel)
+			<!-- Información Adicional (solo bomberos) -->
+			@if (f.Bombero is { } adicional)
 			{
 				<div class="card">
 					<div class="card-title">Información Adicional</div>
 					<AntDesign.Row Gutter="16">
 						<AntDesign.Col Span="6">
 							<FormItem Label="Altura (cm)">
-								<Input @bind-Value="@bomberoViweModel.Altura" Style="width: 100%;" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@adicional.Altura?.ToString()" Style="width: 100%;" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Peso (kg)">
-								<Input @bind-Value="@bomberoViweModel.Peso" Style="width: 100%;" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@adicional.Peso?.ToString()" Style="width: 100%;" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Nivel de estudio">
-								<Input @bind-Value="@bomberoViweModel.NivelEstudios" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@adicional.NivelEstudios" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 						<AntDesign.Col Span="6">
 							<FormItem Label="Profesión">
-								<Input @bind-Value="@bomberoViweModel.Profesion" Placeholder="No disponible" ReadOnly />
+								<Input TValue="string" Value="@adicional.Profesion" Placeholder="No disponible" ReadOnly />
 							</FormItem>
 						</AntDesign.Col>
 					</AntDesign.Row>
 
 					<FormItem Label="Observaciones">
-						<TextArea @bind-Value="@bomberoViweModel.Observaciones" Rows="4" Placeholder="No disponible" ReadOnly />
+						<TextArea Value="@adicional.Observaciones" Rows="4" Placeholder="No disponible" ReadOnly />
 					</FormItem>
 				</div>
 			}
 
-			<!-- Información de Contacto (Común para todos) -->
+			<!-- Información de Contacto (común a todas las fichas) -->
 			<div class="card">
 				<div class="card-title">Información de Contacto</div>
 				<AntDesign.Row Gutter="16">
 					<AntDesign.Col Span="6">
 						<FormItem Label="Teléfono Celular">
-							<Input @bind-Value="@personalView.TelefonoCel" Placeholder="No disponible" ReadOnly />
+							<Input TValue="string" Value="@f.TelefonoCelular" Placeholder="No disponible" ReadOnly />
 						</FormItem>
 					</AntDesign.Col>
 					<AntDesign.Col Span="6">
 						<FormItem Label="Teléfono Laboral">
-							<Input @bind-Value="@personalView.TelefonoLaboral" Placeholder="No disponible" ReadOnly />
+							<Input TValue="string" Value="@f.TelefonoLaboral" Placeholder="No disponible" ReadOnly />
 						</FormItem>
 					</AntDesign.Col>
 					<AntDesign.Col Span="6">
 						<FormItem Label="Email">
-							<Input @bind-Value="@personalView.Email" Placeholder="No disponible" ReadOnly />
+							<Input TValue="string" Value="@f.Email" Placeholder="No disponible" ReadOnly />
 						</FormItem>
 					</AntDesign.Col>
 				</AntDesign.Row>
 			</div>
 		</Form>
 	}
-	else
-	{
-		<div>
-			<p>Error: No se ha inicializado correctamente el formulario.</p>
-		</div>
-	}
 </div>
 
 @code {
-	[Parameter] public required int PersonalId { get; set; }
-	[Parameter] public required TipoFicha Tipo { get; set; } // Puede ser "bombero" o "comisiondirectiva" o "cobrador"
-	[Parameter] public required EventCallback OnFinishCallback { get; set; }
+	/// <summary>La ficha que se muestra.</summary>
+	[Parameter, EditorRequired] public int FichaId { get; set; }
 
-	private PersonalViewModel? personalView = new(); // ViewModel base para el personal
-	private bool isLoading = true;
-	private bool isInitialized = false;
-	private CancellationTokenSource? cts;
+	/// <summary>Se invoca si la ficha no se pudo mostrar (ya no existe o falló la carga).</summary>
+	[Parameter, EditorRequired] public EventCallback OnNoDisponible { get; set; }
 
+	private FichaDetalle? ficha;
+	private bool cargando = true;
+
+	private string Titulo => ficha?.Tipo switch
+	{
+		TipoFicha.ComisionDirectiva => "Detalles Comisión Directiva",
+		TipoFicha.Cobrador => "Detalles Cobrador",
+		TipoFicha.Bombero => "Detalles Bombero",
+		_ => "Detalles"
+	};
+
+	// La pantalla crea un componente por ficha (con @key), así que se carga una sola vez.
 	protected override async Task OnInitializedAsync()
 	{
-		// Solo cargar datos una vez cuando el componente se inicializa
-		if (!isInitialized)
-		{
-			await LoadDataAsync();
-		}
-	}
-
-	protected override async Task OnParametersSetAsync()
-	{
-		// Si los parámetros clave cambian, recargar datos
-		// Pero evitar recargas innecesarias
-		if (isInitialized && personalView?.Id != PersonalId)
-		{
-			await LoadDataAsync();
-		}
-	}
-
-	private async Task LoadDataAsync()
-	{
-		// Cancelar cualquier operación pendiente
-		cts?.Cancel();
-		cts?.Dispose();
-		cts = new CancellationTokenSource();
-
-		isLoading = true;
-		personalView = null;
-
 		try
 		{
-			switch (Tipo)
+			var resultado = await PersonalService.ObtenerDetalleAsync(FichaId);
+			if (resultado.Exitoso)
 			{
-				case TipoFicha.Bombero:
-					{
-						var bombero = await BomberoService.ObtenerBomberoPorIdAsync(PersonalId, true, true);
-						if (bombero == null)
-						{
-							await HandleErrorAndFinishAsync("No se encontró el bombero especificado.");
-							return;
-						}
-						personalView = bombero.ToBomberoViewModel();
-						break;
-					}
-
-				case TipoFicha.ComisionDirectiva:
-					{
-						var comision = await ComisionDirectivaService.ObtenerMiembroComisionDirectivaPorIdAsync(PersonalId, true, true);
-						if (comision == null)
-						{
-							await HandleErrorAndFinishAsync("No se encontró el miembro de comisión directiva especificado.");
-							return;
-						}
-						personalView = comision.ToComisionDirectivaViewModel();
-						break;
-					}
-
-				case TipoFicha.Cobrador:
-					{
-						var cobrador = await CobradorService.ObtenerCobradorPorIdAsync(PersonalId, true, true);
-						if (cobrador == null)
-						{
-							await HandleErrorAndFinishAsync("No se encontró el cobrador especificado.");
-							return;
-						}
-						personalView = cobrador.ToCobradorViewModel();
-						break;
-					}
-
-				default:
-					await HandleErrorAndFinishAsync("Tipo de personal no válido. Debe ser 'Bombero', 'Comisión Directiva' o 'Cobrador'.");
-					return;
+				ficha = resultado.Valor;
+				return;
 			}
-
-			isInitialized = true;
-			await Task.Delay(150);
-		}
-		catch (OperationCanceledException)
-		{
-			// Operación cancelada, no hacer nada
+			Mensajes.Mostrar(resultado);
 		}
 		catch (Exception ex)
 		{
-			await HandleErrorAndFinishAsync($"Error al obtener el {Tipo.ToString().ToLower()}: {ex.Message}");
-			return;
+			Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar la ficha");
 		}
 		finally
 		{
-			isLoading = false;
-			await InvokeAsync(StateHasChanged);
+			cargando = false;
 		}
-	}
-
-	private async Task HandleErrorAndFinishAsync(string mensaje)
-	{
-		await message.ErrorAsync(mensaje);
-		await OnFinishCallback.InvokeAsync();
-	}
-
-	public void Dispose()
-	{
-		cts?.Cancel();
-		cts?.Dispose();
+		await OnNoDisponible.InvokeAsync();
 	}
 }
