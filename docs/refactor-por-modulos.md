@@ -186,6 +186,8 @@ Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.
 
 ## 5. Código sin uso, a borrar en la sesión de su módulo
 
+Al cierre de la tanda 5 no queda nada de esta lista: se borró en la sesión de cada módulo o en el cierre.
+
 - `SancionService` y `AnimalService`: sin registrar y sin referencias.
 - `Salidas/Components/Seguro.razor` y `Deposito/MaterialesVista.razor` (ruta que nadie enlaza).
 - `Data/ViewModels/Personal/ComunicacionViewModel.cs` (borrado en la tanda 2).
@@ -275,7 +277,7 @@ Temas que quedan para etapas propias. Las sesiones del refactor no los resuelven
 El proyecto no tiene tests. Cada sesión cierra con estos pasos:
 
 1. Compilar con `dotnet build`, sin advertencias nuevas.
-2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` (`_Imports.razor` les da a todos los `using` de EF y de `FireForce.Data`, así que buscar solo el `using` no alcanza); cada `catch` de una pantalla usa `ErrorInesperado`; en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client`, salvo `IUsuarioActual`.
+2. Buscar en el módulo: en los `.razor`, ningún `IDbContextFactory`, `DbContext`, `FireForce.Data`, `ToListAsync`, `.Include(` (desde la tanda 5, `_Imports.razor` ya no da los `using` de EF ni de `FireForce.Data`, así que una pantalla que los necesite no compila); cada `catch` de una pantalla usa `ErrorInesperado`; en el servicio, la interfaz y los DTO, ningún `using` de UI ni de `FireForce.Client` (`IUsuarioActual` está en `FireForce.Shared.Services`).
 3. Probar el módulo de punta a punta en el navegador integrado, con la app en el puerto de la sesión y contra su copia de `bomberos2`: un alta, una edición, un envío inválido que frene el formulario y otro que frene el servicio. Corregir los errores que salgan, incluidos los de la sección 6 que correspondan al módulo.
 4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core` (`.\scripts\sesion.ps1 pendientes <nombre>` lo corre contra la copia de la sesión).
 5. Pedir una revisión adversarial del diff antes del PR a Gemini 4 Neon (High), con el conector Gemini Sidekick (`gemini-4-neon-high`), en modo de solo lectura. El encargo lleva el diff y los requisitos con su texto original, porque Gemini no ve la conversación. Reproducir cada hallazgo antes de corregirlo.

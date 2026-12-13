@@ -321,7 +321,7 @@ Cuatro proyectos. Flujo de referencias: `Shared` ← `Data` ← `Client` ← `Co
   por área: Usuarios, Fichas, Personas, Salidas, Vehiculos, Socios, Grupos, Objetos, Imagenes, Otros) y
   `Migrations/`.
 - **`FireForce.Shared`** — transversal: `Enums/` (muchísimos, con `[Display(Name=...)]`), `DTOs/`,
-  `ViewModels/`, `Extensions/` (`EnumExtensions.GetDisplayName()`) y las interfaces de servicio. No
+  `Extensions/` (`EnumExtensions.GetDisplayName()`) y las interfaces de servicio. No
   referencia a EF ni a `FireForce.Data`: por eso un DTO definido acá no puede exponer una entidad.
 
 ### Herencia TPH con discriminadores enum (lo más importante)
