@@ -22,7 +22,7 @@ Los dos pilotos comparten únicamente las líneas de registro de `Program.cs`, a
 | **2. Chicos y aislados** | Fuerzas intervinientes · Brigadas · Dependencias ABM · Comunicaciones · Depósito · Reportes · Licencias | Hasta siete sesiones en paralelo |
 | **3. Medianos y grandes** | Socios (bloque completo) · Vehículos · Equipos autónomos · Personal y sitio público | Cuatro sesiones en paralelo |
 | **4. Salidas** | Base → componentes → tipos de salida → impresión | Una sesión por vez |
-| **5. Cierre** | Quitar los métodos viejos de los servicios compartidos, limpiar `_Imports.razor`, Usuarios, tablero y menú | Una sesión |
+| **5. Cierre** | Quitar los métodos viejos de los servicios compartidos y `ValidationHelper.Validar`, limpiar `_Imports.razor`, Usuarios (que adopta el `Resultado` común en lugar de `ResultadoDeUsuarios`), tablero y menú | Una sesión |
 | **6. Esquema** | Renombres e índices (sección 2.1) | Una sesión, en serie, cada cambio con su migración |
 
 El piloto y el orden de las tandas están aprobados. La migración a PostgreSQL queda fuera de este plan.
@@ -43,7 +43,7 @@ La tanda 0 deja el código base que estas decisiones necesitan.
 | Alcance de la UI | El refactor es sobre la UI actual y puede modificar todo: `Form`, validaciones, estilos. Hay un rediseño visual propuesto, sin aprobar; el refactor no lo espera |
 | Errores de funcionamiento (sección 6) | No se corrigen antes. Cada módulo se refactoriza y después se corrigen los errores que salen en sus pruebas de punta a punta |
 | Esquema | Sin migraciones en las tandas 0 a 5 |
-| Entorno por sesión | Cada worktree levanta la app en su propio puerto, por variable de entorno y sin tocar `launchSettings.json`, y usa su propia copia de `bomberos2` (por ejemplo, `bomberos2_partes`), con la cadena de conexión por user-secrets o variable de entorno |
+| Entorno por sesión | Cada worktree levanta la app en su propio puerto, por variable de entorno y sin tocar `launchSettings.json`, y usa su propia copia de `bomberos2` (por ejemplo, `bomberos2_partes`), con la cadena de conexión por variable de entorno. Resuelto en la tanda 0 con `scripts/sesion.ps1`: ver "Entorno por sesión" en `CLAUDE.md` y la tabla de la sección 4.5 |
 
 Regla que se desprende del contexto por operación: los métodos nuevos reciben ids o DTO, nunca entidades de otro servicio, y ninguna transacción cruza servicios. Hay tres lugares que dependen del contexto compartido: `PagoService` llama a `SocioService` y `CobradorService` dentro de una transacción, `MovimientoEquipoAutonomoService` llama a cuatro servicios, y `DependenciasABM` y `BrigadasABM` piden un `Bombero` y lo asignan como encargado. Si un lado pasa a factory y el otro no, falla al ejecutar, sin conflicto de merge que avise.
 
@@ -100,11 +100,14 @@ Ningún servicio depende de Ant Design, `IJSRuntime` ni `NavigationManager`. La 
 
 ### 4.1 Cambios de la tanda 0
 
-- **Selectores compartidos.** Casi todos los módulos leen bomberos, móviles y dependencias solo para llenar un `Select`, con `BomberoViweModel` (nombre con error de tipeo) o con EF directo. Crear tres DTO de selector y un método que devuelva cada uno. Sin esto, Comunicaciones y Depósito, que corren en paralelo, agregan cada una su método a `VehiculoSalidaService.cs`.
-- **`ValidationHelper`.** Está en `FireForce.Client/Helpers` y lo usan ocho servicios: se muda junto con los servicios.
-- **`Resultado`.** Crear en `FireForce.Shared` el tipo de resultado basado en RFC 9457, con la lista de advertencias, y la forma en que una pantalla lo muestra. Ya existe un `record Resultado(bool Exitoso, string? Error, ...)` en `FireForce.Client/Services/IUsuarioService.cs`, que usa Usuarios: el tipo nuevo lo reemplaza o lleva otro nombre.
-- **Legajo.** Quitarle los datos fijos de la maqueta. Qué muestra la pantalla lo define el PO; es probable que buena parte salga de los datos que ya existen.
-- **Entorno por sesión.** Definir, probar y documentar en `CLAUDE.md` cómo una sesión elige su puerto y su copia de `bomberos2`, y cómo crea y borra esa copia. A resolver: `.claude/launch.json` está versionado y fija el puerto 5183 en cada configuración, y los user-secrets son los mismos para todos los worktrees, así que ninguno de los dos sirve tal cual para separar sesiones.
+Hechos en la tanda 0. Cada punto dice qué quedó.
+
+- **Selectores compartidos.** Casi todos los módulos leen bomberos, móviles y dependencias solo para llenar un `Select`, con `BomberoViweModel` (nombre con error de tipeo) o con EF directo. **Quedó:** `ISelectorService` (`FireForce.Shared/Services`), implementado en `FireForce.Core/Services/Selectores` con un contexto por operación, con `ObtenerBomberosAsync`, `ObtenerMovilesAsync` (móviles y embarcaciones, con su tipo y estado) y `ObtenerDependenciasAsync`. Los DTO (`BomberoParaSelector`, `MovilParaSelector`, `DependenciaParaSelector`) están en `FireForce.Shared/DTOs/Selectores` y traen solo lo que muestran los `Select` de hoy. Devuelven todo, sin filtros de un módulo: el que necesita solo los bomberos en actividad o los móviles sin equipo de comunicación filtra la lista o lo pide a su servicio. Ninguna pantalla los usa todavía: cada módulo cambia los suyos en su sesión.
+- **`ValidationHelper`.** Lo usan ocho servicios y tres pantallas. **Quedó** en `FireForce.Shared/Validacion`, con `ProblemaDeValidacion(dto)`, que devuelve el `Problema` con los mensajes por campo, para los servicios del patrón. `Validar`, que lanza una excepción, conserva su comportamiento para los servicios sin migrar y se quita en la tanda 5.
+- **`Resultado`.** **Quedó** en `FireForce.Shared/Resultados`: `Resultado`, `Resultado<T>`, `Problema` (Problem Details, con las extensiones `codigo` y `errores`) y `Advertencia`. En la pantalla, `ErroresDelServicio` marca los campos dentro del `Form` y `MensajesDeResultado.Mostrar` avisa el error o el éxito con sus advertencias. Cómo se usa está en "Patrón de un módulo" de `CLAUDE.md`. El `record Resultado` de Usuarios pasó a llamarse `ResultadoDeUsuarios`, para que no choque con el nuevo en las pantallas que usan los dos; Usuarios adopta el tipo común en la tanda 5.
+- **Legajo.** **Quedó** sin los datos fijos de la maqueta, con un aviso de que la pantalla está en definición. La ruta, la autorización y la entrada del menú no cambian. Qué muestra lo define el PO (sección 6.1).
+- **Entorno por sesión.** `.claude/launch.json` fija el puerto 5183 y los user-secrets son los mismos para todos los worktrees. **Quedó** `scripts/sesion.ps1`, que crea, levanta y borra la copia de cada sesión con el puerto y la cadena por variable de entorno, documentado en "Entorno por sesión" de `CLAUDE.md`. Probado con dos instancias a la vez, desde dos worktrees y contra dos copias: con `localhost` las dos se pisan la sesión, porque las cookies no distinguen puertos; con `http://<nombre>.localhost:<puerto>` cada una conserva la suya, y lo que se hace en una solo cambia su copia.
+- **Fotos del sitio público.** La página pública Cuerpo activo pide las fotos a `/api/Imagenes/publica/{id}`, que solo sirve las de las personas que esa página muestra (bomberos del cuerpo activo o de la reserva y miembros activos de la comisión), con el mismo criterio que sus consultas. El resto de las imágenes requiere sesión.
 - **PR abierto 312, "Imprimir Salida"** (`GG/fix/Imprimir_Salida`, del 26 de junio). Está 97 commits atrás, usa nombres que ya no existen y toca 24 archivos de Salidas, ocho de ellos modificados después en `master`. Al empezar la tanda 4, la sesión de Salidas revisa el PR y rescata a mano lo que sirva, reconociendo en el commit el trabajo del alumno que lo hizo. Si no hay nada útil, se cierra. No se mergea tal cual.
 
 ### 4.2 Contratos congelados hasta la tanda 5
@@ -122,6 +125,7 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 | `ICobradorService` | `ObtenerCobradorPorIdAsync` y el listado | `PagoService`, Pagos, Personal. Dueño: la sesión de Personal |
 | `IDependenciaService` | `ObtenerDependenciaPorIdAsync` | `MovimientoEquipoAutonomoService` |
 | `IImagenService` | Guardar y editar imagen | Vehículos, `UsuarioService`, `ImagenesController` |
+| | `ObtenerImagenAsync`, `ObtenerFotoDelSitioPublicoAsync` | `ImagenesController` |
 
 ### 4.3 Archivos que toca más de una sesión
 
@@ -141,6 +145,30 @@ Las sesiones agregan métodos nuevos con DTO al lado de estos, sin cambiarlos ni
 - **Dependencias ABM va antes que Equipos autónomos** (tandas 2 y 3).
 - **Salidas va al final:** consume los servicios de Bomberos, Vehículos y Fuerzas, que para entonces ya ofrecen DTO.
 - **Fuerzas intervinientes** no puede hacer obligatorio ni único el nombre sin una migración con SQL de datos. Queda como validación en el servicio hasta la tanda 6.
+
+### 4.5 Puerto y base de cada sesión
+
+Cada sesión usa su nombre en la base (`bomberos2_<nombre>`), en el worktree (`.claude/worktrees/<nombre>`) y en el navegador (`http://<nombre>.localhost:<puerto>`). Así no hace falta negociar puertos entre sesiones en paralelo.
+
+| Tanda | Sesión | Nombre | Puerto |
+|---|---|---|---|
+| 0 | Base compartida | `tanda0` | 5200 |
+| 1 | Partes de vehículo | `partes` | 5201 |
+| 1 | Sanciones y Ascensos | `sanciones` | 5202 |
+| 2 | Fuerzas intervinientes | `fuerzas` | 5211 |
+| 2 | Brigadas | `brigadas` | 5212 |
+| 2 | Dependencias ABM | `dependencias` | 5213 |
+| 2 | Comunicaciones | `comunicaciones` | 5214 |
+| 2 | Depósito | `deposito` | 5215 |
+| 2 | Reportes | `reportes` | 5216 |
+| 2 | Licencias | `licencias` | 5217 |
+| 3 | Socios (bloque completo) | `socios` | 5221 |
+| 3 | Vehículos | `vehiculos` | 5222 |
+| 3 | Equipos autónomos | `equipos` | 5223 |
+| 3 | Personal y sitio público | `personal` | 5224 |
+| 4 | Salidas | `salidas` | 5231 |
+| 5 | Cierre | `cierre` | 5241 |
+| 6 | Esquema | `esquema` | 5251 |
 
 ## 5. Código sin uso, a borrar en la sesión de su módulo
 
@@ -201,7 +229,7 @@ El proyecto no tiene tests. Cada sesión cierra con estos pasos:
 1. Compilar con `dotnet build`, sin advertencias nuevas.
 2. Buscar en el módulo: ningún `@inject IDbContextFactory` ni `using Microsoft.EntityFrameworkCore` en los `.razor`, y ningún `using` de UI en el servicio.
 3. Probar el módulo de punta a punta en el navegador integrado, con la app en el puerto de la sesión y contra su copia de `bomberos2`: un alta, una edición, un envío inválido que frene el formulario y otro que frene el servicio. Corregir los errores que salgan, incluidos los de la sección 6 que correspondan al módulo.
-4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core`.
+4. Confirmar que el esquema no cambió con `dotnet ef migrations has-pending-model-changes --project FireForce.Data --startup-project FireForce.Core` (`.\scripts\sesion.ps1 pendientes <nombre>` lo corre contra la copia de la sesión).
 5. Pedir una revisión adversarial del diff antes del PR a Gemini 4 Neon (High), con el conector Gemini Sidekick (`gemini-4-neon-high`), en modo de solo lectura. El encargo lleva el diff y los requisitos con su texto original, porque Gemini no ve la conversación. Reproducir cada hallazgo antes de corregirlo.
 
 ## Origen de los datos
