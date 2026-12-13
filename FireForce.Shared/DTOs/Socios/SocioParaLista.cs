@@ -1,5 +1,6 @@
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Socios;
+using FireForce.Shared.Extensions;
 
 namespace FireForce.Shared.DTOs.Socios
 {
@@ -16,5 +17,9 @@ namespace FireForce.Shared.DTOs.Socios
         public TipoSocio Tipo { get; init; }
         public Zona Zona { get; init; }
         public TipoEstadoSocio Estado { get; init; }
+
+        public string ZonaParaMostrar => Zona.GetDisplayName();
+        public string TipoParaMostrar => Tipo.GetDisplayName();
+        public string EstadoParaMostrar => Estado.GetDisplayName();
     }
 }

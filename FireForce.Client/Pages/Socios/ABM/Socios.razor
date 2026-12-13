@@ -88,9 +88,9 @@
                     <PropertyColumn Title="🆔 N° Socio" Property="s => s.NroSocio" Sortable />
                     <PropertyColumn Title="🏷️ Nombre / Razón Social" Property="s => s.NombreYApellidoSiVa" Sortable />
                     <PropertyColumn Title="📇 Documento / CUIT" Property="s => s.DocumentoOCUIT" Sortable />
-                    <PropertyColumn Title="🏘️ Zona" Property="@(c => c.Zona.GetDisplayName())" Sortable />
-                    <PropertyColumn Title="🗂️ Tipo" Property="@(c => c.Tipo.GetDisplayName())" Sortable />
-                    <PropertyColumn Title="📊 Estado" Property="@(c => c.Estado.GetDisplayName())" Sortable />
+                    <PropertyColumn Title="🏘️ Zona" Property="@(c => c.ZonaParaMostrar)" Sortable />
+                    <PropertyColumn Title="🗂️ Tipo" Property="@(c => c.TipoParaMostrar)" Sortable />
+                    <PropertyColumn Title="📊 Estado" Property="@(c => c.EstadoParaMostrar)" Sortable />
 
                     <ActionColumn Title="⚙️ Acciones" Align=ColumnAlign.Center>
                         <div class="abm-action-buttons" @onclick:stopPropagation>
@@ -375,22 +375,32 @@
         await LoadSocios();
     }
 
+    // Cada carga lleva un número: si mientras tanto empezó otra (cambiaron el estado o la
+    // búsqueda), su respuesta se descarta y no pisa la lista del filtro elegido.
+    private int _cargaActual;
+
     private async Task LoadSocios()
     {
+        var carga = ++_cargaActual;
         isLoading = true;
         try
         {
-            sociosFiltrados = await SocioService.BuscarAsync(estadoSeleccionado, searchString);
+            var socios = await SocioService.BuscarAsync(estadoSeleccionado, searchString);
+            if (carga != _cargaActual)
+                return;
+            sociosFiltrados = socios;
             // Con otro filtro la cantidad de páginas cambia: se vuelve a la primera.
             _pageIndex = 1;
         }
         catch (Exception ex)
         {
-            message.ErrorInesperado(Logger, ex, "No se pudieron cargar los socios");
+            if (carga == _cargaActual)
+                message.ErrorInesperado(Logger, ex, "No se pudieron cargar los socios");
         }
         finally
         {
-            isLoading = false;
+            if (carga == _cargaActual)
+                isLoading = false;
         }
     }
 

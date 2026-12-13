@@ -1,5 +1,6 @@
 using FireForce.Shared.Enums.Discriminadores;
 using FireForce.Shared.Enums.Socios;
+using FireForce.Shared.Extensions;
 
 namespace FireForce.Shared.DTOs.Socios
 {
@@ -32,6 +33,12 @@ namespace FireForce.Shared.DTOs.Socios
         public FrecuenciaPago? FrecuenciaDePago { get; init; }
         public FormaDePago? FormaPago { get; init; }
         public TipoEstadoSocio? EstadoSocio { get; init; }
+
+        public bool EsPersona => Tipo == TipoSocio.Persona;
+        public string? ZonaParaMostrar => Zona?.GetDisplayName();
+        public string? FrecuenciaDePagoParaMostrar => FrecuenciaDePago?.GetDisplayName();
+        public string? FormaPagoParaMostrar => FormaPago?.GetDisplayName();
+        public string? EstadoParaMostrar => EstadoSocio?.GetDisplayName();
 
         /// <summary>Edad en años cumplidos al día de hoy, si se cargó la fecha de nacimiento.</summary>
         public int? Edad
