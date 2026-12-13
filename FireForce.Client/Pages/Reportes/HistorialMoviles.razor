@@ -1,18 +1,12 @@
-﻿@implements IDisposable
-@inject NavigationManager navigationManager
-@inject IDbContextFactory<BomberosDbContext> DbFactory
-@inject IMessageService _message
-@inject IJSRuntime JSRuntime;
-
-@page "/fire-force/Reportes/HistorialMoviles"
-@using System.ComponentModel
-@using AntDesign.TableModels
-@using System.Text.Json;
-@using FireForce.Client.Data.ViewModels.Personal;
-@using FireForce.Data.Models.Vehiculos.Flota;
-
+﻿@page "/fire-force/Reportes/HistorialMoviles"
+@using FireForce.Shared.DTOs.Reportes
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = "AdminOnly")]
+@inject IReporteService ReporteService
+@inject IMessageService Mensajes
+@inject ILogger<HistorialMoviles> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
@@ -36,11 +30,11 @@
             </div>
 
             <div class="abm-table-container">
-                <Table DataSource="MovilesSalidas" PageSize="6" Bordered Responsive>
-                    <ColumnDefinitions Context="muestra">
-                        <PropertyColumn Property="c => c.NumeroMovil" Title="Numero de Movil" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.Kilometraje" Sortable></PropertyColumn>
-                        <PropertyColumn Property="c => c.CargoCombustibleTexto" Title="Cargo Combustible" Sortable></PropertyColumn>
+                <Table DataSource="moviles" PageSize="6" Bordered Responsive Loading="cargando">
+                    <ColumnDefinitions>
+                        <PropertyColumn Property="c => c.NumeroMovil" Title="Numero de Movil" Sortable />
+                        <PropertyColumn Property="c => c.KmLlegada" Title="Kilometraje" Sortable />
+                        <PropertyColumn Property="c => c.CargoCombustibleParaMostrar" Title="Cargo Combustible" Sortable />
                     </ColumnDefinitions>
                 </Table>
             </div>
@@ -49,114 +43,22 @@
 </div>
 
 @code {
-    BomberosDbContext Context;
-    List<MovilSalida> moviles = new List<MovilSalida>();
-    List<MovilSalidaViewModel> MovilesSalidas { get; set; } = new();
-    private MovilSalidaViewModel MovilSalidaViewModels { get; set; } = new();
-
-    DateTime FechaBuscarD;
-    DateTime FechaBuscarH;
-
-    private DateTime fechaInicio;
-    private DateTime fechaFin;
-
-    static DateTime hasta = DateTime.Now;
-    static DateTime desde = hasta.AddMonths(-1);
-
-    IEnumerable<Movil> dataSource;
-    IEnumerable<Movil> selectedRows;
-    ITable table;
-
-    int _pageIndex = 1;
-    int _pageSize = 10;
-    int _total = 0;
-
-    //Importar a Excel
-    private async Task GuardarEnExcel()
-    {
-        CrearExcel crear = new CrearExcel();
-        var datos = MovilesSalidas.Select(b => new
-        {
-            NumeroMovil = b.NumeroMovil,
-            Kilometraje = b.Kilometraje,
-            NumeroParte = b.NumeroParte,
-            Hrllegada = b.Hrllegada,
-            CargoCombustible = b.CargoCombustible
-        });
-        string ExcNombre = "DatosMoviles.xlsx";
-        byte[] fileBytes = crear.ExportarEnExcel(datos);
-        await JSRuntime.InvokeVoidAsync("guardarExcel", ExcNombre, Convert.ToBase64String(fileBytes), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    }
-
-    private class MovilSalidaViewModel
-    {
-
-        public bool CargoCombustible { get; set; }
-        public int Kilometraje { get; set; }
-        public int NumeroParte { get; set; }
-        public string NumeroMovil { get; set; }
-        public DateTime? Hrllegada { get; set; }
-
-        public string CargoCombustibleTexto
-        {
-            get
-            {
-                if (CargoCombustible)
-                    return "si";
-                else
-                    return "no";
-            }
-        }
-
-    }
-
-    private async Task CargarSalidasMovil()
-    {
-        MovilesSalidas.Clear();
-        var movilsalidaVM = await Context.Set<MovilSalida>().ToArrayAsync();
-        foreach (var s in movilsalidaVM)
-        {
-            var movil = await Context.Moviles.SingleOrDefaultAsync(m => m.VehiculoId == s.MovilId);
-            MovilSalidaViewModel msvm = new()
-            {
-                CargoCombustible = s.CargoCombustible,
-                Kilometraje = s.KmLlegada,
-                //NumeroParte = s.Salida.NumeroParte,
-                NumeroMovil = movil.NumeroMovil,
-                //Hrllegada = s.Salida.HoraSalida
-            };
-            MovilesSalidas.Add(msvm);
-        }
-        StateHasChanged();
-    }
-
-    private void FiltrarResultados(DateTime fechaInicio, DateTime fechaFin)
-    {
-        var resultadosFiltrados = MovilesSalidas.Where(m => m.Hrllegada >= fechaInicio && m.Hrllegada <= fechaFin).ToList();
-        MovilesSalidas = resultadosFiltrados;
-    }
-
-    private async Task Init()
-    {
-        //var moviles = await Context.Set<MovilSalida>().ToListAsync();
-        Context = DbFactory.CreateDbContext();
-        await CargarSalidasMovil();
-    }
+    private IReadOnlyList<MovilEnSalidaParaHistorial> moviles = Array.Empty<MovilEnSalidaParaHistorial>();
+    private bool cargando = true;
 
     protected override async Task OnInitializedAsync()
     {
-        await Init();
-    }
-
-    public void Dispose()
-    {
-        Context?.Dispose();
-    }
-
-    private void Cancel()
-    {
-        _message.Error("Operacion cancelada");
-    }
-}
+        try
+        {
+            moviles = await ReporteService.ObtenerHistorialDeMovilesAsync();
+        }
+        catch (Exception ex)
+        {
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo cargar el historial de móviles");
+        }
+        finally
+        {
+            cargando = false;
+        }
     }
 }
