@@ -25,6 +25,8 @@ using FireForce.Core.Services.Dependencias;
 using FireForce.Core.Services.Comunicaciones;
 using FireForce.Core.Services.Licencias;
 using FireForce.Core.Services.EquiposAutonomos;
+using FireForce.Core.Services.Personal;
+using FireForce.Core.Services.SitioPublico;
 using FireForce.Data.Models.Usuarios;
 using FireForce.Client.Services;
 using FireForce.Shared.Services;
@@ -181,8 +183,9 @@ builder.Services.AddHostedService<InitData>();
 
 // Servicios Scoped
 builder.Services.AddScoped<IBomberoService, BomberoService>();
-builder.Services.AddScoped<IComisionDirectivaService, ComisionDirectivaService>();
 builder.Services.AddScoped<ICobradorService, CobradorService>();
+builder.Services.AddScoped<IPersonalService, PersonalService>();
+builder.Services.AddScoped<ISitioPublicoService, SitioPublicoService>();
 builder.Services.AddScoped<IBrigadaService, BrigadaService>();
 builder.Services.AddScoped<IDepositoService, DepositoService>();
 builder.Services.AddScoped<IEquipoAutonomoService, EquipoAutonomoService>();
