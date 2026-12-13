@@ -1,120 +1,95 @@
-﻿@using FireForce.Data.Models.Objetos
-@using FireForce.Client.Services
+﻿@using FireForce.Client.Components
+@using FireForce.Shared.DTOs.Deposito
+@using FireForce.Shared.Resultados
+@using FireForce.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IDepositoService DepositoService
-@inject IMessageService message
-@using System.ComponentModel.DataAnnotations
+@inject IMessageService Mensajes
+@inject ILogger<AgregarMaterial> Logger
 
 @* Los estilos viven en wwwroot/css/abm.css. No agregar <style> acá. *@
 
-<div>
-    <div class="modal-content-abm">
-        <Form Model="@MaterialViewModel"
-                Style="max-width: 800px;"
-              Layout="FormLayout.Vertical"
-              OnFinish="OnFinish"
-              OnFinishFailed="OnFinishFailed"
-              Loading="isLoading">
+<div class="modal-content-abm">
+    <Form Model="@datos"
+          Style="max-width: 800px;"
+          Layout="FormLayout.Vertical"
+          OnFinish="GuardarAsync"
+          ValidateOnChange>
+        <ErroresDelServicio Problema="@problema" />
 
-            <Row Gutter="16">
-                <AntDesign.Col Span="12">
-                    <div class="modal-form-item-abm">
-                        <FormItem Label="🏷️ Material" Required>
-                            <Input @bind-Value="MaterialViewModel.Descripcion" Placeholder="Ingrese el nombre del producto" />
-                        </FormItem>
-                    </div>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <div class="modal-form-item-abm">
-                        <FormItem Label="📦 Cantidad" Required>
-                            <AntDesign.InputNumber @bind-Value="MaterialViewModel.Stock" Style="width: 100%;" />
-                        </FormItem>
-                    </div>
-                </AntDesign.Col>
-            </Row>
-            <Row Gutter="16">
-                <AntDesign.Col Span="12">
-                    <div class="modal-form-item-abm">
-                        <FormItem Label="🗂️ Rubro" Required>
-                            <EnumSelect TEnum="TipoRubro" @bind-Value="MaterialViewModel.Rubro" Style="width: 100%;" />
-                        </FormItem>
-                    </div>
-                </AntDesign.Col>
-                <AntDesign.Col Span="12">
-                    <div class="modal-form-item-abm">
-                        <FormItem Label="📅 Fecha" Required>
-                            <DatePicker Mask="dd/MM/yyyy" TValue="DateTime" DefaultValue="DateTime.Now" @bind-Value="MaterialViewModel.FechaAlta" Style="width: 100%;" />
-                        </FormItem>
-                    </div>
-                </AntDesign.Col>
-            </Row>
-            <Row Gutter="16">
-             
-            </Row>
+        <Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <div class="modal-form-item-abm">
+                    <FormItem Label="🏷️ Material">
+                        <Input @bind-Value="datos.Descripcion" Placeholder="Ingrese el nombre del producto" />
+                    </FormItem>
+                </div>
+            </AntDesign.Col>
+            <AntDesign.Col Span="12">
+                <div class="modal-form-item-abm">
+                    <FormItem Label="📦 Cantidad">
+                        <AntDesign.InputNumber @bind-Value="datos.Stock" Min="0" Style="width: 100%;" />
+                    </FormItem>
+                </div>
+            </AntDesign.Col>
+        </Row>
+        <Row Gutter="16">
+            <AntDesign.Col Span="12">
+                <div class="modal-form-item-abm">
+                    <FormItem Label="🗂️ Rubro">
+                        <EnumSelect TEnum="TipoRubro?" @bind-Value="datos.Rubro" Style="width: 100%;" />
+                    </FormItem>
+                </div>
+            </AntDesign.Col>
+            <AntDesign.Col Span="12">
+                <div class="modal-form-item-abm">
+                    <FormItem Label="📅 Fecha">
+                        <DatePicker TValue="DateTime?" Format="dd/MM/yyyy" @bind-Value="datos.FechaAlta" Style="width: 100%;" />
+                    </FormItem>
+                </div>
+            </AntDesign.Col>
+        </Row>
 
-            <div class="modal-footer-abm">
-                <Button Class="ant-btn-primary" HtmlType="submit">
-                    Cargar Material
-                </Button>
-            </div>
-        </Form>
-    </div>
+        <div class="modal-footer-abm">
+            <Button Class="ant-btn-primary" HtmlType="submit" Loading="guardando">
+                Cargar Material
+            </Button>
+        </div>
+    </Form>
 </div>
 
 @code {
-    [Parameter] public EventCallback OnFinishCallback { get; set; }
-    [Parameter] public List<Material>? MaterialesExistentes { get; set; }
-    bool isLoading = false;
+    /// <summary>Se invoca cuando el material quedó guardado.</summary>
+    [Parameter] public EventCallback OnGuardado { get; set; }
 
-    public class MaterialVM
+    private DatosDeMaterial datos = new();
+    private Problema? problema;
+    private bool guardando;
+
+    private async Task GuardarAsync(EditContext _)
     {
-        [Required(ErrorMessage = "El Producto es obligatorio")]
-        public string? Descripcion { get; set; }
-        [Required(ErrorMessage = "El Codigo es obligatorio")]
-        public string? Codigo { get; set; }
-        public DateTime FechaAlta { get; set; }
-        public int Stock { get; set; }
-        public TipoRubro Rubro { get; set; }
-    }
+        if (guardando)
+            return;
 
-    //variables locales
-    public MaterialVM MaterialViewModel { get; set; } = new();
-
-    private async void OnFinish()
-    {
+        guardando = true;
         try
         {
-            isLoading = true;
-            if (MaterialesExistentes.Any(m => m.Codigo == MaterialViewModel.Codigo)) 
+            var resultado = await DepositoService.AgregarMaterialAsync(datos);
+            problema = resultado.Problema;
+            Mensajes.Mostrar(resultado, "Material creado.");
+            if (resultado.Exitoso)
             {
-                await message.ErrorAsync("Ya existe un producto con ese Codigo");
-                return;
+                datos = new();
+                await OnGuardado.InvokeAsync();
             }
-            Material material = new Material()
-            {
-                Codigo = MaterialViewModel.Codigo,
-                Descripcion = MaterialViewModel.Descripcion,
-                FechaAlta = MaterialViewModel.FechaAlta,
-                Rubro = MaterialViewModel.Rubro,
-                Stock = MaterialViewModel.Stock
-            };
-            await DepositoService.AgregarMaterial(material);
-            message.Success("Material creado correctamente");
-            MaterialViewModel = new();
-            await OnFinishCallback.InvokeAsync(); 
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            await message.ErrorAsync(e.Message, 5);
+            Mensajes.ErrorInesperado(Logger, ex, "No se pudo guardar el material");
         }
         finally
         {
-            isLoading = false;
+            guardando = false;
         }
     }
-
-    private void OnFinishFailed(EditContext editContext)
-    {
-        message.Error("Error en el formulario. Verifique los datos");
-    }
-    
 }
